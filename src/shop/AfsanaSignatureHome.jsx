@@ -658,6 +658,7 @@ function ReferenceHero({ section, config, products }) {
 }
 
 function CmsSection({ section, products, faq, referenceAssets = {}, shopSettings = null }) {
+  const [objectsIndex, setObjectsIndex] = useState(0);
   const c = { ...referenceAssets, ...(section.config || {}) };
   const align = c.align === 'center' ? 'text-center items-center' : c.align === 'right' ? 'text-right items-end' : 'text-left items-start';
   const style = {
@@ -909,40 +910,48 @@ function CmsSection({ section, products, faq, referenceAssets = {}, shopSettings
   if (['featured_collection','best_sellers','new_arrivals','under_2000','gift_boxes'].includes(section.type)) {
     const picks=(products||[]).slice(0, Number(c.limit)||4);
     const isObjects=section.type==='best_sellers';
-    if(isObjects) return <section className="afsana-objects-of-desire relative overflow-hidden py-20 sm:py-28 text-white">
-      <div aria-hidden="true" className="pointer-events-none absolute -left-32 top-10 h-72 w-72 rounded-full bg-[#b99a68]/10 blur-3xl"/>
-      <div aria-hidden="true" className="pointer-events-none absolute -right-32 bottom-0 h-80 w-80 rounded-full bg-[#7357ff]/10 blur-3xl"/>
-      <div className="container-xl relative">
-        <div className="mb-12 flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="!text-white flex items-center gap-3 text-[9px] font-semibold uppercase tracking-[.35em]"><span className="h-px w-10 bg-white"/> THE AFSANA SELECTION</p>
-            <h2 className="!text-white mt-5 max-w-3xl font-display text-5xl leading-[.9] sm:text-7xl">Objects of <em className="!text-white">desire.</em></h2>
-            <p className="mt-5 max-w-xl text-sm leading-7 text-white/55">{c.subtitle || 'Signature fragrances chosen for presence, character and the memories they leave behind.'}</p>
+    if(isObjects && picks.length) {
+      const activeIndex=((objectsIndex % picks.length)+picks.length)%picks.length;
+      const active=picks[activeIndex];
+      const previous=picks[(activeIndex-1+picks.length)%picks.length];
+      const next=picks[(activeIndex+1)%picks.length];
+      const productImage=(p)=>{const media=(p?.media||[]).filter(m=>m?.url&&m?.kind!=='video');return media[0]?.url||p?.image?.url||'';};
+      const productPrice=(p)=>p?.priceFrom?'PKR '+Number(p.priceFrom).toLocaleString('en-PK'):'Price on request';
+      const sideCard=(p,index,label)=>p&&<button type="button" key={p.id||p.slug||label} onClick={()=>setObjectsIndex(index)} aria-label={'View '+p.name} className="afsana-objects-side-card group">
+        <span className="afsana-objects-side-image">{productImage(p)?<img src={productImage(p)} alt={p.name||'AFSANA fragrance'} loading="lazy"/>:<span>AFSANA</span>}</span>
+        <span className="afsana-objects-side-name">{p.name}</span>
+        <span className="afsana-objects-side-price">{productPrice(p)}</span>
+      </button>;
+      return <section className="afsana-objects-showcase" aria-label="The AFSANA selection">
+        <div className="afsana-objects-orb" aria-hidden="true"/>
+        <div className="container-xl relative">
+          <div className="afsana-objects-heading">
+            <div><p className="afsana-objects-eyebrow"><span/> THE AFSANA SELECTION</p>
+              <h2>Objects of <em>desire.</em></h2>
+              <p>{c.subtitle||'Discover the fragrances that define the house.'}</p>
+            </div>
+            <Link to="/shop" className="afsana-objects-all">VIEW FULL COLLECTION <span>↗</span></Link>
           </div>
-          <Link to="/shop" className="inline-flex w-fit items-center gap-3 border border-white/20 px-6 py-3 text-[9px] font-semibold uppercase tracking-[.2em] transition hover:border-[#c5a878] hover:text-[#e2c99d]">View full collection <ArrowRight className="h-3.5 w-3.5"/></Link>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {picks.map((p,i)=>{
-            const price=p.priceFrom ? `PKR ${Number(p.priceFrom).toLocaleString('en-PK')}` : 'Price on request';
-            const media=(p.media||[]).filter(m=>m?.url&&m?.kind!=='video');
-            const image=media[0]?.url || p.image?.url || '';
-            const second=media[1]?.url || '';
-            return <Link key={p.id||i} to={`/product/${p.slug}`} className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[.045] p-2 transition duration-500 hover:-translate-y-2 hover:border-[#c5a878]/45 hover:bg-white/[.07]">
-              <div className="relative aspect-[.82] overflow-hidden rounded-xl bg-[#f4f0e8]">
-                {image ? <><img src={image} srcSet={responsiveUnsplashSrcSet(image, 66)} sizes="(max-width: 640px) 48vw, (max-width: 1024px) 33vw, 25vw" alt={p.name||'AFSANA fragrance'} width="1000" height="1220" loading="lazy" decoding="async" className={`absolute inset-0 h-full w-full object-cover transition duration-700 ${second?'group-hover:opacity-0 group-hover:scale-105':'group-hover:scale-105'}`}/>{second&&<img src={second} srcSet={responsiveUnsplashSrcSet(second, 66)} sizes="(max-width: 640px) 48vw, (max-width: 1024px) 33vw, 25vw" alt="" width="1000" height="1220" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-700 group-hover:opacity-100 group-hover:scale-105"/>}</> : <div className="grid h-full place-items-center text-[#100d24] text-xs uppercase tracking-[.2em]">AFSANA</div>}
-                <span className="absolute left-3 top-3 rounded-full border border-[#100d24]/10 bg-white/90 px-3 py-1 text-[8px] font-semibold uppercase tracking-[.16em] text-[#100d24]">01 · Signature</span>
-                <span className="absolute bottom-3 right-3 rounded-full bg-[#c5a878] px-3 py-1.5 text-[9px] font-bold tracking-[.08em] text-[#171321]">View fragrance ↗</span>
+          <div className="afsana-objects-carousel">
+            <div className="afsana-objects-side afsana-objects-side-left">{sideCard(previous,(activeIndex-1+picks.length)%picks.length,'previous')}</div>
+            <article className="afsana-objects-featured">
+              <div className="afsana-objects-featured-top"><span>FEATURED FRAGRANCE</span><span>{String(activeIndex+1).padStart(2,'0')} / {String(picks.length).padStart(2,'0')}</span></div>
+              <div className="afsana-objects-featured-image">{productImage(active)?<img src={productImage(active)} alt={active.name||'AFSANA fragrance'} loading="lazy"/>:<span className="afsana-objects-image-fallback">AFSANA</span>}</div>
+              <div className="afsana-objects-featured-copy">
+                <p>{active.fragrance?.family||active.fragrance?.gender||'EXTRAIT DE PARFUM'}</p>
+                <h3>{active.name}</h3>
+                <span className="afsana-objects-featured-price">{productPrice(active)}</span>
+                <Link to={'/product/'+active.slug} className="afsana-objects-cta">DISCOVER FRAGRANCE <span>↗</span></Link>
               </div>
-              <div className="px-3 pb-4 pt-4">
-                <p className="text-[8px] uppercase tracking-[.22em] text-[#d9c29a]/80">{p.fragrance?.family || p.fragrance?.gender || 'Extrait de Parfum'}</p>
-                <div className="mt-1 flex items-start justify-between gap-3"><h3 className="font-display text-xl leading-tight">{p.name}</h3><span className="shrink-0 pt-1 text-[10px] font-semibold text-[#e2c99d]">{price}</span></div>
-                <p className="mt-2 line-clamp-2 text-[10px] leading-5 text-white/45">{p.content?.shortDescription || p.description || 'A signature AFSANA composition made to leave a lasting impression.'}</p>
-              </div>
-            </Link>
-          })}
+              <button type="button" className="afsana-objects-arrow afsana-objects-prev" onClick={()=>setObjectsIndex((activeIndex-1+picks.length)%picks.length)} aria-label="Previous fragrance">‹</button>
+              <button type="button" className="afsana-objects-arrow afsana-objects-next" onClick={()=>setObjectsIndex((activeIndex+1)%picks.length)} aria-label="Next fragrance">›</button>
+            </article>
+            <div className="afsana-objects-side afsana-objects-side-right">{sideCard(next,(activeIndex+1)%picks.length,'next')}</div>
+          </div>
+          <div className="afsana-objects-pagination" aria-label="Choose fragrance">{picks.map((p,i)=><button key={p.id||p.slug||i} type="button" onClick={()=>setObjectsIndex(i)} className={i===activeIndex?'is-active':''} aria-label={'Show '+p.name}/>)}</div>
         </div>
-      </div>
-    </section>;
+      </section>;
+    }
     return <section className="bg-[#f3f1e9]"><div className="container-xl" style={style}>{heading}<div className="cms-grid" style={gridStyle}>{picks.map(p=><ProductCard key={p.id} product={p}/>)}</div>{btn}</div></section>;
   }
   if (section.type === 'scent_finder') return <Finder section={section}/>;
