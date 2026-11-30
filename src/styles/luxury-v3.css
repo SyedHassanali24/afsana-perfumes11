@@ -4053,3 +4053,63 @@
 .afsana-cms-theme-neon .afsana-objects-of-desire a:hover{
   border-color:rgba(197,168,120,.65);
 }
+
+
+/* Interactive Objects of Desire — editorial product carousel inspired by the supplied reference. */
+.afsana-objects-showcase{position:relative;isolation:isolate;overflow:hidden;padding:76px 0 58px;background:#f4f5f1;color:#241d30}
+.afsana-objects-showcase:before{content:"";position:absolute;z-index:-1;width:min(58vw,760px);height:min(58vw,760px);min-width:420px;min-height:420px;left:50%;top:-44%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(circle,#e2eee9 0%,#e8f1ed 58%,rgba(232,241,237,0) 70%)}
+.afsana-objects-orb{position:absolute;z-index:-1;width:420px;height:420px;right:-230px;bottom:-250px;border-radius:50%;background:radial-gradient(circle,rgba(197,168,120,.16),transparent 68%);pointer-events:none}
+.afsana-objects-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:28px;margin:0 auto 42px;max-width:1120px}
+.afsana-objects-eyebrow{display:flex;align-items:center;gap:12px;font:700 9px/1.4 Inter, sans-serif;letter-spacing:.28em;color:#887653}
+.afsana-objects-eyebrow span{display:inline-block;width:30px;height:1px;background:#b99a68}
+.afsana-objects-heading h2{margin:14px 0 0;font:500 clamp(38px,5.4vw,68px)/.98 "Cormorant Garamond",Georgia,serif;letter-spacing:-.035em;color:#241d30}
+.afsana-objects-heading h2 em{font-weight:500;color:#92764f}
+.afsana-objects-heading>div>p:last-child{margin-top:12px;color:#77727b;font-size:13px;line-height:1.7}
+.afsana-objects-all{display:inline-flex;align-items:center;gap:18px;white-space:nowrap;padding:13px 18px;border:1px solid rgba(36,29,48,.2);color:#51475d;font-size:9px;font-weight:700;letter-spacing:.17em;transition:all .25s}
+.afsana-objects-all:hover{border-color:#b99a68;color:#92764f;background:rgba(255,255,255,.55)}
+.afsana-objects-carousel{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,390px) minmax(0,1fr);align-items:center;gap:clamp(12px,2.2vw,30px);max-width:1050px;margin:0 auto}
+.afsana-objects-side{display:flex;align-items:center;justify-content:center;min-width:0}
+.afsana-objects-side-card{display:flex;flex-direction:column;align-items:flex-start;width:min(100%,230px);padding:13px 13px 17px;border:1px solid rgba(36,29,48,.06);border-radius:17px;background:rgba(255,255,255,.78);box-shadow:0 14px 38px rgba(39,34,45,.07);text-align:left;opacity:.82;transform:scale(.92);transition:transform .35s,opacity .35s,box-shadow .35s;cursor:pointer}
+.afsana-objects-side-card:hover{opacity:1;transform:scale(.96) translateY(-4px);box-shadow:0 20px 45px rgba(39,34,45,.12)}
+.afsana-objects-side-image{display:grid;place-items:center;width:100%;height:190px;overflow:hidden;border-radius:11px;background:linear-gradient(145deg,#f4f0e8,#e9e3d9)}
+.afsana-objects-side-image img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;transition:transform .4s}
+.afsana-objects-side-card:hover img{transform:scale(1.05)}
+.afsana-objects-side-name{margin-top:15px;color:#30283a;font:600 19px/1.1 "Cormorant Garamond",Georgia,serif}
+.afsana-objects-side-price{margin-top:7px;color:#9b8056;font-size:10px;font-weight:700;letter-spacing:.04em}
+.afsana-objects-featured{position:relative;z-index:1;overflow:hidden;min-width:0;padding:17px 19px 21px;border:1px solid rgba(197,168,120,.38);border-radius:22px;background:linear-gradient(155deg,#352b42 0%,#211a2c 72%,#191522 100%);color:#fff;box-shadow:0 26px 70px rgba(35,27,45,.24);transform:translateY(8px)}
+.afsana-objects-featured-top{display:flex;justify-content:space-between;gap:10px;color:#d7c39f;font-size:8px;font-weight:700;letter-spacing:.18em}
+.afsana-objects-featured-image{display:grid;place-items:center;height:265px;margin:10px -2px 0;overflow:hidden;border-radius:14px;background:radial-gradient(ellipse at 50% 44%,#fff 0%,#f5f0e7 58%,#e9e1d5 100%)}
+.afsana-objects-featured-image img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;filter:drop-shadow(0 14px 16px rgba(24,18,28,.15));animation:afsanaObjectReveal .45s ease both}
+.afsana-objects-image-fallback{color:#241d30;font:italic 38px "Cormorant Garamond",Georgia,serif}
+.afsana-objects-featured-copy{padding:17px 4px 0}
+.afsana-objects-featured-copy>p{color:#d6c19b;font-size:8px;font-weight:700;letter-spacing:.2em;text-transform:uppercase}
+.afsana-objects-featured-copy h3{margin:5px 0 0;color:#fff;font:600 clamp(25px,2.5vw,34px)/1.05 "Cormorant Garamond",Georgia,serif}
+.afsana-objects-featured-price{display:block;margin-top:8px;color:rgba(255,255,255,.72);font-size:11px}
+.afsana-objects-cta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:17px;padding:13px 17px;border-radius:999px;background:#d4bd91;color:#211a2c;font-size:8px;font-weight:800;letter-spacing:.17em;transition:background .2s,transform .2s}
+.afsana-objects-cta:hover{background:#ead8b7;transform:translateY(-2px)}
+.afsana-objects-arrow{position:absolute;top:42%;display:grid;place-items:center;width:36px;height:36px;border:1px solid rgba(255,255,255,.32);border-radius:50%;background:rgba(32,25,43,.72);color:#fff;font:300 28px/1 Georgia,serif;cursor:pointer;transition:background .2s,border-color .2s}
+.afsana-objects-arrow:hover{background:#d4bd91;border-color:#d4bd91;color:#211a2c}
+.afsana-objects-prev{left:27px}.afsana-objects-next{right:27px}
+.afsana-objects-pagination{display:flex;justify-content:center;gap:8px;margin-top:34px}
+.afsana-objects-pagination button{width:7px;height:7px;padding:0;border:0;border-radius:99px;background:#c8c5c5;cursor:pointer;transition:width .25s,background .25s}
+.afsana-objects-pagination button.is-active{width:25px;background:#a98d61}
+@keyframes afsanaObjectReveal{from{opacity:.45;transform:translateY(8px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:760px){
+ .afsana-objects-showcase{padding:52px 0 42px}
+ .afsana-objects-heading{align-items:flex-start;flex-direction:column;margin-bottom:25px;gap:18px}
+ .afsana-objects-heading h2{font-size:clamp(39px,11vw,58px)}
+ .afsana-objects-heading>div>p:last-child{font-size:12px}
+ .afsana-objects-carousel{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;align-items:stretch}
+ .afsana-objects-featured{grid-column:1/-1;grid-row:1;padding:13px 14px 17px;transform:none;max-width:390px;width:100%;justify-self:center}
+ .afsana-objects-featured-image{height:clamp(220px,65vw,300px)}
+ .afsana-objects-side{grid-row:2}
+ .afsana-objects-side-card{width:100%;padding:8px 8px 12px;transform:none;border-radius:12px}
+ .afsana-objects-side-card:hover{transform:translateY(-2px)}
+ .afsana-objects-side-image{height:clamp(105px,31vw,150px);border-radius:8px}
+ .afsana-objects-side-name{margin-top:9px;font-size:16px}
+ .afsana-objects-side-price{font-size:9px}
+ .afsana-objects-arrow{top:37%;width:32px;height:32px}
+ .afsana-objects-prev{left:21px}.afsana-objects-next{right:21px}
+ .afsana-objects-all{font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){.afsana-objects-showcase *{animation:none!important;transition:none!important}}
