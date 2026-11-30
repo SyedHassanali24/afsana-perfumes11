@@ -4033,3 +4033,23 @@
   .afsana-editorial-product-shelf-head{align-items:flex-start;flex-direction:column}
   .afsana-editorial-product-shelf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 }
+
+
+/* AFSANA selection shelf: neutral luxury palette, explicitly protected from legacy green theme overrides. */
+.afsana-cms-theme-neon .afsana-objects-of-desire{
+  background-color:#100d24!important;
+  background-image:
+    radial-gradient(ellipse at 8% 8%,rgba(197,168,120,.13),transparent 28%),
+    radial-gradient(ellipse at 92% 92%,rgba(115,87,255,.12),transparent 30%),
+    linear-gradient(135deg,#100d24 0%,#171321 52%,#100d24 100%)!important;
+  color:#f7f2e8!important;
+}
+.afsana-cms-theme-neon .afsana-objects-of-desire h2,
+.afsana-cms-theme-neon .afsana-objects-of-desire h2 em{color:#f7f2e8!important}
+.afsana-cms-theme-neon .afsana-objects-of-desire a:focus-visible{
+  outline:2px solid #c5a878;
+  outline-offset:4px;
+}
+.afsana-cms-theme-neon .afsana-objects-of-desire a:hover{
+  border-color:rgba(197,168,120,.65);
+}

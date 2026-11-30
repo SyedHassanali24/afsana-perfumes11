@@ -909,9 +909,9 @@ function CmsSection({ section, products, faq, referenceAssets = {}, shopSettings
   if (['featured_collection','best_sellers','new_arrivals','under_2000','gift_boxes'].includes(section.type)) {
     const picks=(products||[]).slice(0, Number(c.limit)||4);
     const isObjects=section.type==='best_sellers';
-    if(isObjects) return <section className="relative overflow-hidden bg-[#100d24] py-20 sm:py-28 text-white">
-      <div className="absolute -left-32 top-10 h-72 w-72 rounded-full bg-[#7357ff]/20 blur-3xl"/>
-      <div className="absolute -right-32 bottom-0 h-80 w-80 rounded-full bg-[#d9ff55]/10 blur-3xl"/>
+    if(isObjects) return <section className="afsana-objects-of-desire relative overflow-hidden py-20 sm:py-28 text-white">
+      <div aria-hidden="true" className="pointer-events-none absolute -left-32 top-10 h-72 w-72 rounded-full bg-[#b99a68]/10 blur-3xl"/>
+      <div aria-hidden="true" className="pointer-events-none absolute -right-32 bottom-0 h-80 w-80 rounded-full bg-[#7357ff]/10 blur-3xl"/>
       <div className="container-xl relative">
         <div className="mb-12 flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between">
           <div>
@@ -919,7 +919,7 @@ function CmsSection({ section, products, faq, referenceAssets = {}, shopSettings
             <h2 className="!text-white mt-5 max-w-3xl font-display text-5xl leading-[.9] sm:text-7xl">Objects of <em className="!text-white">desire.</em></h2>
             <p className="mt-5 max-w-xl text-sm leading-7 text-white/55">{c.subtitle || 'Signature fragrances chosen for presence, character and the memories they leave behind.'}</p>
           </div>
-          <Link to="/shop" className="inline-flex w-fit items-center gap-3 border border-white/20 px-6 py-3 text-[9px] font-semibold uppercase tracking-[.2em] transition hover:border-[#d9ff55] hover:text-[#d9ff55]">View full collection <ArrowRight className="h-3.5 w-3.5"/></Link>
+          <Link to="/shop" className="inline-flex w-fit items-center gap-3 border border-white/20 px-6 py-3 text-[9px] font-semibold uppercase tracking-[.2em] transition hover:border-[#c5a878] hover:text-[#e2c99d]">View full collection <ArrowRight className="h-3.5 w-3.5"/></Link>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {picks.map((p,i)=>{
@@ -927,15 +927,15 @@ function CmsSection({ section, products, faq, referenceAssets = {}, shopSettings
             const media=(p.media||[]).filter(m=>m?.url&&m?.kind!=='video');
             const image=media[0]?.url || p.image?.url || '';
             const second=media[1]?.url || '';
-            return <Link key={p.id||i} to={`/product/${p.slug}`} className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[.045] p-2 transition duration-500 hover:-translate-y-2 hover:border-[#d9ff55]/40 hover:bg-white/[.07]">
+            return <Link key={p.id||i} to={`/product/${p.slug}`} className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[.045] p-2 transition duration-500 hover:-translate-y-2 hover:border-[#c5a878]/45 hover:bg-white/[.07]">
               <div className="relative aspect-[.82] overflow-hidden rounded-xl bg-[#f4f0e8]">
                 {image ? <><img src={image} srcSet={responsiveUnsplashSrcSet(image, 66)} sizes="(max-width: 640px) 48vw, (max-width: 1024px) 33vw, 25vw" alt={p.name||'AFSANA fragrance'} width="1000" height="1220" loading="lazy" decoding="async" className={`absolute inset-0 h-full w-full object-cover transition duration-700 ${second?'group-hover:opacity-0 group-hover:scale-105':'group-hover:scale-105'}`}/>{second&&<img src={second} srcSet={responsiveUnsplashSrcSet(second, 66)} sizes="(max-width: 640px) 48vw, (max-width: 1024px) 33vw, 25vw" alt="" width="1000" height="1220" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover opacity-0 transition duration-700 group-hover:opacity-100 group-hover:scale-105"/>}</> : <div className="grid h-full place-items-center text-[#100d24] text-xs uppercase tracking-[.2em]">AFSANA</div>}
                 <span className="absolute left-3 top-3 rounded-full border border-[#100d24]/10 bg-white/90 px-3 py-1 text-[8px] font-semibold uppercase tracking-[.16em] text-[#100d24]">01 · Signature</span>
-                <span className="absolute bottom-3 right-3 rounded-full bg-[#d9ff55] px-3 py-1.5 text-[9px] font-bold tracking-[.08em] text-[#100d24]">View fragrance ↗</span>
+                <span className="absolute bottom-3 right-3 rounded-full bg-[#c5a878] px-3 py-1.5 text-[9px] font-bold tracking-[.08em] text-[#171321]">View fragrance ↗</span>
               </div>
               <div className="px-3 pb-4 pt-4">
-                <p className="text-[8px] uppercase tracking-[.22em] text-[#d9ff55]/70">{p.fragrance?.family || p.fragrance?.gender || 'Extrait de Parfum'}</p>
-                <div className="mt-1 flex items-start justify-between gap-3"><h3 className="font-display text-xl leading-tight">{p.name}</h3><span className="shrink-0 pt-1 text-[10px] font-semibold text-[#d9ff55]">{price}</span></div>
+                <p className="text-[8px] uppercase tracking-[.22em] text-[#d9c29a]/80">{p.fragrance?.family || p.fragrance?.gender || 'Extrait de Parfum'}</p>
+                <div className="mt-1 flex items-start justify-between gap-3"><h3 className="font-display text-xl leading-tight">{p.name}</h3><span className="shrink-0 pt-1 text-[10px] font-semibold text-[#e2c99d]">{price}</span></div>
                 <p className="mt-2 line-clamp-2 text-[10px] leading-5 text-white/45">{p.content?.shortDescription || p.description || 'A signature AFSANA composition made to leave a lasting impression.'}</p>
               </div>
             </Link>
