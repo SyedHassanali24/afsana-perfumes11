@@ -68,8 +68,8 @@ export default function AfsanaStopwatch({
         <div className={'afsana-stopwatch-digits afsana-stopwatch-digits-' + parts.length}>
           {parts.map(([value, label], index) => <span className="afsana-stopwatch-digit-group" key={label}>
             <strong>{String(value).padStart(2, '0')}</strong>
-            <small>{label}</small>
             {index < parts.length - 1 && <i>:</i>}
+            <small>{label}</small>
           </span>)}
           <span className="afsana-stopwatch-tenths">.{tenths}</span>
         </div>
