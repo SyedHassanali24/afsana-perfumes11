@@ -52,7 +52,7 @@ export default function AfsanaStopwatch({
     : hours > 0
       ? [[hours, 'HRS'], [minutes, 'MIN'], [seconds, 'SEC']]
       : [[minutes, 'MIN'], [seconds, 'SEC']];
-  const progress = 1 - ((remaining % 60000) / 60000);
+  const progress = ((60000 - (remaining % 60000)) % 60000) / 60000;
   const dialStyle = { '--dial-progress': (progress * 360) + 'deg' };
 
   return <div className={'afsana-stopwatch afsana-stopwatch-' + variant} role="timer"
