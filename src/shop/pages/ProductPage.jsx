@@ -10,6 +10,7 @@ import CmsTestimonials, { sampleTestimonialsSection } from '../CmsTestimonials';
 import { useCart } from '../CartContext';
 import { useWishlist } from '../WishlistContext';
 import { money } from '../format';
+import AfsanaStopwatch from '../components/AfsanaStopwatch';
 import useTitle from '../useTitle';
 import { buildProductJsonLd, getCanonicalUrl } from '../seo';
 
@@ -76,7 +77,6 @@ export default function ProductPage(){
  const {add,openDrawer}=useCart(); const {has,toggle}=useWishlist();
  const [vid,setVid]=useState(null),[qty,setQty]=useState(1),[img,setImg]=useState(0),[tab,setTab]=useState('description');
  const [tilt,setTilt]=useState({x:0,y:0});
- const [offerRemaining,setOfferRemaining]=useState(0);
  const [stagePulse,setStagePulse]=useState(false),[adding,setAdding]=useState(false),[dragX,setDragX]=useState(null);
  const [mediaBroken,setMediaBroken]=useState(false),[modelViewerReady,setModelViewerReady]=useState(false),[modelViewerFailed,setModelViewerFailed]=useState(false),[lightboxOpen,setLightboxOpen]=useState(false);
  const stageRef=useRef(null),modelViewerRef=useRef(null);
@@ -85,14 +85,6 @@ export default function ProductPage(){
  const productTags=Array.isArray(p?.tags)?p.tags.filter(Boolean).slice(0,4):[];
  const productShareUrl=typeof window!=='undefined'?window.location.href:'';
  useEffect(()=>{if(variants.length){setVid((variants.find(v=>v.available>0)||variants[0]).id);setQty(1);setImg(0)}},[data]);
- useEffect(()=>{
-  const end=offerEndAt?new Date(offerEndAt).getTime():0;
-  if(!Number.isFinite(end)||end<=Date.now()){setOfferRemaining(0);return;}
-  const update=()=>setOfferRemaining(Math.max(0,end-Date.now()));
-  update();
-  const timer=window.setInterval(update,1000);
-  return ()=>window.clearInterval(timer);
- },[offerEndAt]);
  const productMedia=useMemo(()=>normaliseProductMedia(p),[p]);
  const media=useMemo(()=>productMedia
   .filter((item)=>item.kind!=='model3d'&&!/\.(glb|gltf)(\?|$)/i.test(item.url))
@@ -481,18 +473,7 @@ export default function ProductPage(){
       {hasSalePrice&&<div className="product-offer-card">
        <div className="product-offer-topline"><span>LIMITED OFFER</span>{discountPct>0&&<strong> SAVE {discountPct}%</strong>}</div>
        <p>Special price on your selected size</p>
-       {offerRemaining>0&&<div className="product-offer-timer" role="timer" aria-label="Offer ends in">
-        <span>Offer ends in</span>
-        <div className="product-countdown">
-         <div><b>{String(Math.floor(offerRemaining/86400000)).padStart(2,'0')}</b><small>DAYS</small></div>
-         <i>:</i>
-         <div><b>{String(Math.floor((offerRemaining%86400000)/3600000)).padStart(2,'0')}</b><small>HRS</small></div>
-         <i>:</i>
-         <div><b>{String(Math.floor((offerRemaining%3600000)/60000)).padStart(2,'0')}</b><small>MIN</small></div>
-         <i>:</i>
-         <div><b>{String(Math.floor((offerRemaining%60000)/1000)).padStart(2,'0')}</b><small>SEC</small></div>
-        </div>
-       </div>}
+       {offerEndAt&&<AfsanaStopwatch endAt={offerEndAt} variant="compact" caption="OFFER ENDS IN" footer="AFSANA PRIVATE OFFER"/>}
       </div>}
 
       <div className="product-purchase-standard">

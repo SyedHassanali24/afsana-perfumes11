@@ -4180,3 +4180,173 @@
  .afsana-objects-showcase{padding:52px 0 42px}
  .afsana-objects-featured-image{height:clamp(250px,72vw,330px)}
 }
+
+
+/* AFSANA futuristic stopwatch — shared by every public-site offer/countdown timer. */
+.afsana-stopwatch-cms-section{
+ position:relative;isolation:isolate;overflow:hidden;padding:46px 0 58px;
+ background:#020817;color:#f5f8ff;
+}
+.afsana-stopwatch-cms-section:before{
+ content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;
+ background:
+  radial-gradient(ellipse at 0% 48%,rgba(0,136,255,.28),transparent 23%),
+  radial-gradient(ellipse at 100% 46%,rgba(0,136,255,.25),transparent 24%),
+  radial-gradient(ellipse at 50% 100%,rgba(0,94,210,.20),transparent 44%),
+  linear-gradient(180deg,#020817 0%,#06152c 60%,#020817 100%);
+}
+.afsana-stopwatch{
+ position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ width:100%;gap:15px;overflow:hidden;padding:30px 20px 24px;border:1px solid rgba(54,155,255,.32);
+ border-radius:22px;color:#f4f8ff;
+ background:
+  radial-gradient(ellipse at 50% 108%,rgba(0,109,255,.25),transparent 40%),
+  radial-gradient(ellipse at 50% 42%,rgba(13,51,99,.42),transparent 60%),
+  linear-gradient(180deg,#030b1b 0%,#06152d 58%,#020817 100%);
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 24px 70px rgba(0,0,0,.28);
+}
+.afsana-stopwatch:before{
+ content:"";position:absolute;z-index:-1;inset:0;pointer-events:none;opacity:.8;
+ background:
+  radial-gradient(ellipse at 0% 39%,rgba(37,169,255,.54),transparent 2%,transparent 17%),
+  radial-gradient(ellipse at 100% 39%,rgba(37,169,255,.54),transparent 2%,transparent 17%),
+  linear-gradient(180deg,transparent 0 82%,rgba(28,127,255,.16) 84%,transparent 91%);
+}
+.afsana-stopwatch:after{
+ content:"";position:absolute;z-index:-1;left:-5%;right:-5%;bottom:-45px;height:100px;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 0%,rgba(15,142,255,.36),rgba(7,43,93,.14) 38%,transparent 72%);
+ filter:blur(9px);
+}
+.afsana-stopwatch-brand{
+ display:flex;align-items:center;justify-content:center;gap:10px;
+ color:#c7d9ee;font:700 9px/1.4 Inter,Arial,sans-serif;letter-spacing:.25em;text-align:center;
+}
+.afsana-stopwatch-bolt{color:#ff9a36;text-shadow:0 0 12px rgba(255,141,36,.8)}
+.afsana-stopwatch-stage{
+ position:relative;display:grid;place-items:center;flex:0 0 auto;
+ width:min(76vw,490px);aspect-ratio:1;border:2px solid rgba(53,155,255,.46);border-radius:50%;
+ background:
+  radial-gradient(circle at 50% 47%,#07142b 0%,#030b1b 59%,#020817 72%);
+ box-shadow:
+  0 0 0 7px rgba(4,20,43,.88),
+  0 0 0 9px rgba(67,148,218,.36),
+  0 0 0 16px rgba(4,15,32,.92),
+  0 0 0 18px rgba(32,113,180,.45),
+  0 0 42px rgba(0,130,255,.28),
+  inset 0 0 38px rgba(0,105,220,.18),
+  inset 0 0 0 4px rgba(255,255,255,.035);
+}
+.afsana-stopwatch-stage:before{
+ content:"";position:absolute;inset:-3px;border-radius:50%;pointer-events:none;
+ background:conic-gradient(from -90deg,#ff8a2a 0deg 7deg,rgba(0,148,255,.22) 7deg 85deg,#ff8a2a 85deg 92deg,rgba(0,148,255,.18) 92deg 175deg,#ff8a2a 175deg 183deg,rgba(0,148,255,.2) 183deg 270deg,#ff8a2a 270deg 278deg,rgba(0,148,255,.18) 278deg 360deg);
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 3px));
+ mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 3px));
+ filter:drop-shadow(0 0 5px rgba(255,126,33,.55));
+}
+.afsana-stopwatch-ticks{
+ position:absolute;inset:17px;border-radius:50%;pointer-events:none;
+ background:repeating-conic-gradient(from -90deg,rgba(147,197,232,.74) 0deg .32deg,transparent .32deg 2.7deg);
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px));
+ mask:radial-gradient(farthest-side,transparent calc(100% - 10px),#000 calc(100% - 9px));
+ opacity:.7;
+}
+.afsana-stopwatch-orbit{position:absolute;border-radius:50%;pointer-events:none}
+.afsana-stopwatch-orbit-one{inset:29px;border:1px solid rgba(70,151,218,.34);box-shadow:inset 0 0 0 5px rgba(255,255,255,.012),0 0 0 1px rgba(0,0,0,.65)}
+.afsana-stopwatch-orbit-two{inset:49px;border:1px solid rgba(80,150,211,.22);box-shadow:0 0 0 5px rgba(0,0,0,.18),inset 0 0 22px rgba(0,122,255,.05)}
+.afsana-stopwatch-face{
+ position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ width:calc(100% - 118px);height:calc(100% - 118px);min-width:0;border:1px solid rgba(71,150,222,.25);
+ border-radius:50%;background:radial-gradient(ellipse at 50% 40%,rgba(10,36,73,.78),rgba(2,9,23,.97) 68%);
+ box-shadow:inset 0 0 42px rgba(0,104,232,.12),0 0 24px rgba(0,0,0,.5);padding:20px 12px;
+}
+.afsana-stopwatch-caption{
+ color:#39a9ff;font:700 10px/1.4 Inter,Arial,sans-serif;letter-spacing:.22em;text-align:center;
+ text-shadow:0 0 12px rgba(18,145,255,.42);
+}
+.afsana-stopwatch-digits{
+ display:flex;align-items:flex-start;justify-content:center;gap:clamp(2px,.8vw,9px);
+ max-width:100%;margin-top:21px;white-space:nowrap;font-variant-numeric:tabular-nums;
+}
+.afsana-stopwatch-digit-group{position:relative;display:flex;flex-direction:column;align-items:center;min-width:0}
+.afsana-stopwatch-digit-group strong{
+ color:#1cbbff;font:700 clamp(34px,6.2vw,66px)/.9 "Share Tech Mono","Orbitron",ui-monospace,monospace;
+ letter-spacing:-.07em;text-shadow:0 0 5px #11a8ff,0 0 13px rgba(0,143,255,.88),0 0 25px rgba(0,110,255,.56);
+}
+.afsana-stopwatch-digit-group small{
+ margin-top:13px;color:#4a9cda;font:700 7px/1 Inter,Arial,sans-serif;letter-spacing:.18em;
+}
+.afsana-stopwatch-digits-4 .afsana-stopwatch-digit-group strong{font-size:clamp(23px,4.1vw,45px)}
+.afsana-stopwatch-digits-4 .afsana-stopwatch-digit-group small{font-size:6px;margin-top:11px}
+.afsana-stopwatch-digits-3 .afsana-stopwatch-digit-group strong{font-size:clamp(28px,5vw,55px)}
+.afsana-stopwatch-digits-3 .afsana-stopwatch-digit-group small{font-size:7px}
+.afsana-stopwatch-digits> b{
+ margin-top:-5px;color:#159ef6;font:600 clamp(24px,4.7vw,49px)/.9 ui-monospace,monospace;
+ text-shadow:0 0 12px rgba(0,142,255,.78);
+}
+.afsana-stopwatch-tenths{
+ margin:0 0 0 -2px;color:#ff9a35;font:700 13px/1.2 ui-monospace,monospace;
+ text-shadow:0 0 10px rgba(255,135,35,.9);
+}
+.afsana-stopwatch-status{
+ display:flex;align-items:center;gap:9px;margin-top:24px;color:#7d9fc1;
+ font:700 7px/1 Inter,Arial,sans-serif;letter-spacing:.23em;
+}
+.afsana-stopwatch-status span{width:4px;height:4px;border-radius:50%;background:#ff9634;box-shadow:0 0 8px #ff9634}
+.afsana-stopwatch-footer{
+ display:flex;align-items:center;justify-content:center;gap:10px;max-width:100%;
+ color:#d5e3f2;font:700 8px/1.5 Inter,Arial,sans-serif;letter-spacing:.22em;text-align:center;
+}
+.afsana-stopwatch-footer span{color:#ff9634;text-shadow:0 0 10px rgba(255,135,35,.9)}
+.afsana-stopwatch-compact{padding:20px 12px 18px;border-radius:16px;gap:12px}
+.afsana-stopwatch-compact .afsana-stopwatch-brand{font-size:7px;letter-spacing:.16em}
+.afsana-stopwatch-compact .afsana-stopwatch-stage{width:min(100%,330px)}
+.afsana-stopwatch-compact .afsana-stopwatch-face{width:calc(100% - 94px);height:calc(100% - 94px);padding:12px 7px}
+.afsana-stopwatch-compact .afsana-stopwatch-caption{font-size:8px}
+.afsana-stopwatch-compact .afsana-stopwatch-digits{margin-top:13px;gap:3px}
+.afsana-stopwatch-compact .afsana-stopwatch-digit-group strong{font-size:clamp(25px,4.3vw,43px)}
+.afsana-stopwatch-compact .afsana-stopwatch-digits-4 .afsana-stopwatch-digit-group strong{font-size:clamp(19px,3.3vw,31px)}
+.afsana-stopwatch-compact .afsana-stopwatch-digits-3 .afsana-stopwatch-digit-group strong{font-size:clamp(22px,3.8vw,36px)}
+.afsana-stopwatch-compact .afsana-stopwatch-digit-group small{font-size:5px;margin-top:8px}
+.afsana-stopwatch-compact .afsana-stopwatch-digits>b{font-size:23px}
+.afsana-stopwatch-compact .afsana-stopwatch-tenths{font-size:10px}
+.afsana-stopwatch-compact .afsana-stopwatch-status{margin-top:15px;font-size:6px}
+.afsana-stopwatch-compact .afsana-stopwatch-footer{font-size:6px;letter-spacing:.15em}
+.afsana-stopwatch-compact .afsana-stopwatch-ticks{inset:12px}
+.afsana-stopwatch-compact .afsana-stopwatch-orbit-one{inset:22px}
+.afsana-stopwatch-compact .afsana-stopwatch-orbit-two{inset:38px}
+@media(max-width:640px){
+ .afsana-stopwatch{padding:22px 10px 18px;border-radius:15px}
+ .afsana-stopwatch-stage{width:min(86vw,390px)}
+ .afsana-stopwatch-face{width:calc(100% - 100px);height:calc(100% - 100px);padding:10px 5px}
+ .afsana-stopwatch-caption{font-size:8px}
+ .afsana-stopwatch-digits{margin-top:14px;gap:2px}
+ .afsana-stopwatch-digit-group strong{font-size:clamp(30px,7vw,44px)}
+ .afsana-stopwatch-digits-4 .afsana-stopwatch-digit-group strong{font-size:clamp(19px,4.6vw,28px)}
+ .afsana-stopwatch-digits> b{font-size:24px}
+ .afsana-stopwatch-digit-group small{font-size:6px;margin-top:9px}
+ .afsana-stopwatch-tenths{font-size:10px}
+ .afsana-stopwatch-status{margin-top:15px;font-size:6px}
+ .afsana-stopwatch-footer{font-size:7px;letter-spacing:.14em}
+ .afsana-stopwatch-compact .afsana-stopwatch-stage{width:min(82vw,290px)}
+ .afsana-stopwatch-compact .afsana-stopwatch-face{width:calc(100% - 86px);height:calc(100% - 86px)}
+ .afsana-stopwatch-compact .afsana-stopwatch-digits-4 .afsana-stopwatch-digit-group strong{font-size:clamp(18px,4.3vw,25px)}
+}
+@media(prefers-reduced-motion:reduce){.afsana-stopwatch *{animation:none!important;transition:none!important}}
+
+.afsana-stopwatch-digit-group i{
+ position:absolute;right:-.48em;top:-.04em;color:#159ef6;font:600 clamp(24px,4.7vw,49px)/.9 ui-monospace,monospace;
+ text-shadow:0 0 12px rgba(0,142,255,.78);font-style:normal;
+}
+.afsana-stopwatch-compact .afsana-stopwatch-digit-group i{font-size:23px}
+@media(max-width:640px){
+ .afsana-stopwatch-digit-group i{font-size:24px}
+ .afsana-stopwatch-compact .afsana-stopwatch-digit-group i{font-size:20px}
+}
+
+.afsana-stopwatch-stage:after{
+ content:"";position:absolute;inset:-3px;border-radius:50%;pointer-events:none;
+ background:conic-gradient(from -90deg,#169eff 0deg var(--dial-progress),rgba(17,91,160,.05) var(--dial-progress) 360deg);
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 1px));
+ mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 1px));
+ filter:drop-shadow(0 0 7px rgba(19,155,255,.7));
+}
