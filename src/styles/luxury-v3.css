@@ -4342,3 +4342,11 @@
  .afsana-stopwatch-digit-group i{font-size:24px}
  .afsana-stopwatch-compact .afsana-stopwatch-digit-group i{font-size:20px}
 }
+
+.afsana-stopwatch-stage:after{
+ content:"";position:absolute;inset:-3px;border-radius:50%;pointer-events:none;
+ background:conic-gradient(from -90deg,#169eff 0deg var(--dial-progress),rgba(17,91,160,.05) var(--dial-progress) 360deg);
+ -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 1px));
+ mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 1px));
+ filter:drop-shadow(0 0 7px rgba(19,155,255,.7));
+}
