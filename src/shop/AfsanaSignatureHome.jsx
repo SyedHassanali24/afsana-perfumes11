@@ -442,7 +442,7 @@ function PremiumFooterShowcase({ section }) {
 }
 function ConciergeAvatar({ compact = false }) {
   return <span className={compact ? 'afsana-concierge-avatar afsana-concierge-avatar-compact' : 'afsana-concierge-avatar'} aria-hidden="true">
-    <img src="/afsana-private-concierge.webp" alt="" width="512" height="512" decoding="async"/>
+    <img src="/afsana-ai-assistant.webp" alt="" width="128" height="128" decoding="async"/>
     <span className="afsana-concierge-eyelid afsana-concierge-eyelid-left"/>
     <span className="afsana-concierge-eyelid afsana-concierge-eyelid-right"/>
     <span className="afsana-concierge-avatar-glint"/>
