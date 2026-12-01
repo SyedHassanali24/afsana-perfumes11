@@ -10,6 +10,7 @@ import NewsletterSubscription from './components/NewsletterSubscription';
 import CmsTestimonials, { sampleTestimonialsSection } from './CmsTestimonials';
 import { Container } from './ui';
 import { JOURNAL_ARTICLES } from './journalArticles';
+import AfsanaStopwatch from './components/AfsanaStopwatch';
 
 const img={
  hero:'https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=1440&q=74',
@@ -260,51 +261,13 @@ function DefaultHome(){return <div className="bg-[#faf8f4] text-[#263e0e]"><Hero
 
 
 const cmsItems = (items) => Array.isArray(items) ? items : [];
-function CmsTimer({ endAt, digital = false }) {
-  const [left, setLeft] = useState(Math.max(0, new Date(endAt || 0).getTime() - Date.now()));
-  useEffect(() => { const id = window.setInterval(() => setLeft(Math.max(0, new Date(endAt || 0).getTime() - Date.now())), 1000); return () => window.clearInterval(id); }, [endAt]);
-  if (!endAt || left <= 0) return null;
-  const total = Math.floor(left / 1000), d = Math.floor(total / 86400), h = Math.floor((total % 86400) / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
-  return digital ? <div className="cms-timer afsana-digital-countdown" aria-label="Offer countdown">
-    <span className="cms-timer-unit"><b>{String(d).padStart(2,'0')}</b><small>DAYS</small></span><i>:</i>
-    <span className="cms-timer-unit"><b>{String(h).padStart(2,'0')}</b><small>HRS</small></span><i>:</i>
-    <span className="cms-timer-unit"><b>{String(m).padStart(2,'0')}</b><small>MIN</small></span><i>:</i>
-    <span className="cms-timer-unit"><b>{String(s).padStart(2,'0')}</b><small>SEC</small></span>
-  </div> : <div className="cms-timer" aria-label="Offer countdown"><span>{String(d).padStart(2,'0')}d</span><b>:</b><span>{String(h).padStart(2,'0')}h</span><b>:</b><span>{String(m).padStart(2,'0')}m</span><b>:</b><span>{String(s).padStart(2,'0')}s</span></div>;
+function CmsTimer({ endAt }) {
+  if (!endAt) return null;
+  return <AfsanaStopwatch endAt={endAt} variant="standard" caption="TIME REMAINING" footer="THE ART OF SCENT · AFSANA"/>;
 }
 
-const nextOfferResetAt = (timestamp) => {
-  const next = new Date(timestamp);
-  next.setHours(24, 0, 0, 0);
-  return next.getTime();
-};
-const resolveOfferTarget = (endAt, now) => {
-  const parsed = endAt ? new Date(endAt).getTime() : NaN;
-  return Number.isFinite(parsed) && parsed > now ? parsed : nextOfferResetAt(now);
-};
 function OfferCountdown({ endAt }) {
-  const [now, setNow] = useState(() => Date.now());
-  const [target, setTarget] = useState(() => resolveOfferTarget(endAt, Date.now()));
-  useEffect(() => { setTarget(resolveOfferTarget(endAt, Date.now())); }, [endAt]);
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-  useEffect(() => {
-    if (target <= now) setTarget(nextOfferResetAt(now));
-  }, [target, now]);
-  const total = Math.max(0, Math.floor((target - now) / 1000));
-  const days = Math.floor(total / 86400);
-  const hours = Math.floor((total % 86400) / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = total % 60;
-  const units = [[days, 'DAYS'], [hours, 'HRS'], [minutes, 'MINS'], [seconds, 'SECS']];
-  return <div className="afsana-private-offer-countdown" role="timer" aria-live="off" aria-label={`Offer countdown: ${days} days, ${hours} hours, ${minutes} minutes, ${seconds} seconds`}>
-    {units.map(([value, label]) => <div key={label} className="afsana-private-offer-unit">
-      <span className="afsana-private-offer-number">{String(value).padStart(2, '0')}</span>
-      <span className="afsana-private-offer-unit-label">{label}</span>
-    </div>)}
-  </div>;
+  return <AfsanaStopwatch endAt={endAt} dailyReset variant="compact" caption="TIME REMAINING" footer="A MOMENT WORTH DISCOVERING · AFSANA"/>;
 }
 
 function AnimatedValue({ value }) {
@@ -810,7 +773,7 @@ function CmsSection({ section, products, faq, referenceAssets = {}, shopSettings
       </div>
     </div>
   </section>;
-  if (section.type === 'offer_timer' || section.type === 'promo_timer') return <section className="bg-[#263e0e] text-white"><div className="container-xl" style={style}><div className={`flex flex-col ${align}`}><Eyebrow light>{c.label || 'LIMITED OFFER'}</Eyebrow><h2 className="mt-4 font-display text-4xl sm:text-6xl">{section.title || 'A moment worth discovering.'}</h2><p className="mt-4 max-w-xl text-sm leading-7 text-white/65">{c.offerText}</p>{!c.hideTimer && c.endAt ? <CmsTimer endAt={c.endAt}/> : null}{btn}</div></div></section>;
+  if (section.type === 'offer_timer' || section.type === 'promo_timer') return <section className="afsana-stopwatch-cms-section text-white"><div className="container-xl" style={style}><div className={`flex flex-col ${align}`}><Eyebrow light>{c.label || 'LIMITED OFFER'}</Eyebrow><h2 className="mt-4 font-display text-4xl sm:text-6xl">{section.title || 'A moment worth discovering.'}</h2><p className="mt-4 max-w-xl text-sm leading-7 text-white/65">{c.offerText}</p>{!c.hideTimer && c.endAt ? <CmsTimer endAt={c.endAt}/> : null}{btn}</div></div></section>;
   if (section.type === 'muse_scene') return <MuseScene section={section} products={products}/>;
     if (section.type === 'product_3d_showcase') return <Product3DShowcase section={{...section,config:c}} products={products}/>;
     if (section.type === 'fragrance_dna') return <FragranceDNA section={section}/>;
