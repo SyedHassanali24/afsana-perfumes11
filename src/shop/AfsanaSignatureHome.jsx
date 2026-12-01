@@ -267,7 +267,7 @@ function CmsTimer({ endAt }) {
 }
 
 function OfferCountdown({ endAt }) {
-  return <AfsanaStopwatch endAt={endAt} dailyReset variant="compact" caption="TIME REMAINING" footer="A MOMENT WORTH DISCOVERING · AFSANA"/>;
+  return <AfsanaStopwatch endAt={endAt} dailyReset variant="offer" caption="TIME REMAINING" footer="A MOMENT WORTH DISCOVERING · AFSANA"/>;
 }
 
 function AnimatedValue({ value }) {
@@ -744,21 +744,21 @@ function CmsSection({ section, products, faq, referenceAssets = {}, shopSettings
   }
   if (section.type === 'ai_concierge') return <ConciergeFloat section={section}/>;
   if (section.type === 'spacer') return <div style={{ height: Number(c.height) || 80 }} />;
-  if (section.type === 'offer_timer') return <section className="relative isolate overflow-hidden bg-white px-4 py-14 font-sans text-[#261638] sm:px-6 sm:py-20">
-    <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-[-5rem] h-80 w-80 rounded-full bg-[#fff0a8]/45 blur-3xl"/>
-    <div aria-hidden="true" className="pointer-events-none absolute right-[-8rem] top-[-4rem] h-[26rem] w-[26rem] rounded-full bg-pink-100/80 blur-3xl"/>
-    <div aria-hidden="true" className="pointer-events-none absolute bottom-[-10rem] left-[35%] h-96 w-96 rounded-full bg-sky-100/80 blur-3xl"/>
-    <div className="container-xl relative mx-auto grid max-w-[1320px] overflow-hidden rounded-[28px] border border-purple-100 bg-gradient-to-br from-white via-[#fffaff] to-[#f0f9ff] shadow-[0_24px_80px_rgba(65,41,105,.12)] lg:grid-cols-[1.05fr_.95fr]">
-      <div className="relative flex flex-col items-start justify-center p-7 sm:p-10 lg:p-12">
-        <span className="inline-flex items-center gap-2 rounded-full border border-pink-200 bg-white px-4 py-2 text-[9px] font-bold uppercase tracking-[.2em] text-purple-700 shadow-sm sm:text-[10px]"><span className="h-2 w-2 rounded-full bg-[#f6d957] shadow-[0_0_0_4px_rgba(246,217,87,.2)]"/>{c.label || 'A LITTLE EXTRA FROM THE HOUSE'}</span>
-        <p className="mt-7 text-[9px] font-bold uppercase tracking-[.25em] text-sky-700 sm:text-[10px]">A GESTURE FROM AFSANA</p>
-        <h2 className="mt-3 max-w-xl font-sans text-3xl font-semibold leading-[1.08] tracking-[-.04em] text-[#261638] sm:text-4xl lg:text-5xl">{section.title || 'Good taste. Even better delivery.'}</h2>
-        <p className="mt-5 max-w-xl text-sm leading-7 text-slate-600 sm:text-base">{c.offerText || 'Complimentary delivery on orders above PKR 7,500. Your next favourite arrives wrapped in the AFSANA experience.'}</p>
-        <div className="mt-7 inline-flex items-center gap-3 rounded-2xl border border-[#f2df87] bg-gradient-to-r from-[#fff9d9] via-white to-[#fff0f8] px-4 py-3">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#ffe66d] text-lg text-[#261638]">✳</span>
-          <span><b className="block text-[10px] font-extrabold uppercase tracking-[.12em] text-purple-800">Complimentary delivery</b><small className="mt-1 block text-[9px] font-semibold uppercase tracking-[.12em] text-slate-500">On orders above PKR 7,500</small></span>
+  if (section.type === 'offer_timer') return <section className="afsana-private-offer-section relative isolate overflow-hidden bg-white px-4 py-14 font-sans text-[#17283a] sm:px-6 sm:py-20">
+    <div aria-hidden="true" className="pointer-events-none absolute -left-24 top-[-5rem] h-80 w-80 rounded-full bg-[#d9ebfa]/70 blur-3xl"/>
+    <div aria-hidden="true" className="pointer-events-none absolute right-[-8rem] top-[-4rem] h-[26rem] w-[26rem] rounded-full bg-[#dceeff]/65 blur-3xl"/>
+    <div aria-hidden="true" className="pointer-events-none absolute bottom-[-10rem] left-[35%] h-96 w-96 rounded-full bg-[#d9eaff]/75 blur-3xl"/>
+    <div className="afsana-private-offer-card container-xl relative mx-auto grid max-w-[1320px] overflow-hidden rounded-[28px] border border-[#dbe6ef] bg-gradient-to-br from-white via-[#f7fafc] to-[#eaf2f8] shadow-[0_24px_80px_rgba(13,40,68,.14)] lg:grid-cols-[1.05fr_.95fr]">
+      <div className="afsana-private-offer-copy relative flex flex-col items-start justify-center p-7 sm:p-10 lg:p-12">
+        <span className="afsana-private-offer-kicker inline-flex items-center gap-2 rounded-full border border-[#bfd3e5] bg-white/80 px-4 py-2.5 text-[11px] font-bold uppercase tracking-[.16em] text-[#234f75] shadow-sm backdrop-blur-md sm:text-xs"><span className="h-2 w-2 rounded-full bg-[#f6d957] shadow-[0_0_0_4px_rgba(246,217,87,.2)]"/>{c.label || 'A LITTLE EXTRA FROM THE HOUSE'}</span>
+        <p className="mt-7 text-xs font-extrabold uppercase tracking-[.2em] text-[#1672ae] sm:text-sm">A GESTURE FROM AFSANA</p>
+        <h2 className="afsana-private-offer-title mt-3 max-w-xl font-sans text-4xl font-semibold leading-[1.04] tracking-[-.045em] text-[#122b41] sm:text-5xl lg:text-[clamp(3.25rem,4.6vw,4.75rem)]">{section.title || 'Good taste. Even better delivery.'}</h2>
+        <p className="afsana-private-offer-description mt-5 max-w-xl text-base leading-8 text-[#42576a] sm:text-lg">{c.offerText || 'Complimentary delivery on orders above PKR 7,500. Your next favourite arrives wrapped in the AFSANA experience.'}</p>
+        <div className="afsana-private-offer-benefit mt-7 inline-flex items-center gap-3 rounded-2xl border border-[#c7d9e8] bg-gradient-to-r from-[#eaf4fb] via-white to-[#e7f0f8] px-5 py-4 shadow-[0_12px_28px_rgba(28,76,112,.08)]">
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#d6e8f5] text-xl text-[#17466b]">✳</span>
+          <span><b className="block text-xs font-extrabold uppercase tracking-[.12em] text-[#164d78] sm:text-sm">Complimentary delivery</b><small className="mt-1 block text-[11px] font-semibold uppercase tracking-[.12em] text-[#5d7183] sm:text-xs">On orders above PKR 7,500</small></span>
         </div>
-        <Link to={c.buttonLink || '/shop'} className="group mt-8 inline-flex min-h-12 items-center gap-5 rounded-full bg-gradient-to-r from-purple-700 via-violet-600 to-pink-500 px-6 py-3 text-[10px] font-bold uppercase tracking-[.16em] text-white shadow-[0_12px_28px_rgba(109,40,217,.2)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_36px_rgba(109,40,217,.28)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-400 sm:text-[11px]">{c.buttonText || 'Explore the private edit'}<span className="grid h-7 w-7 place-items-center rounded-full bg-[#ffe66d] text-base text-[#261638] transition-transform duration-300 group-hover:translate-x-1">↗</span></Link>
+        <Link to={c.buttonLink || '/shop'} className="afsana-private-offer-cta group mt-8 inline-flex min-h-14 items-center gap-5 rounded-full border border-white/55 bg-[rgba(15,62,99,.52)] px-7 py-3.5 text-xs font-bold uppercase tracking-[.16em] text-white shadow-[0_12px_32px_rgba(11,48,80,.20)] backdrop-blur-xl transition duration-300 hover:-translate-y-1 hover:bg-[rgba(15,62,99,.72)] hover:shadow-[0_18px_42px_rgba(11,48,80,.28)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#48b8ff] sm:text-sm">{c.buttonText || 'Explore the private edit'}<span className="grid h-8 w-8 place-items-center rounded-full border border-white/55 bg-white/15 text-lg text-white backdrop-blur-md transition-transform duration-300 group-hover:translate-x-1">↗</span></Link>
       </div>
       <div className="afsana-private-offer-panel">
         <div className="afsana-private-offer-inner">
