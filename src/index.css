@@ -206,3 +206,19 @@ body{overflow-x:hidden}
   .afsana-concierge-avatar,.afsana-concierge-eyelid,.afsana-concierge-typing span{animation:none!important}
   .afsana-concierge-launch,.afsana-concierge-launch-arrow{transition:none!important}
 }
+
+
+/* User-approved AFSANA orb assistant artwork: show the supplied icon as-is. */
+.afsana-concierge-avatar{
+  background:#e7e8ec!important;
+  border:1px solid rgba(46,151,235,.34)!important;
+  box-shadow:0 0 0 2px rgba(32,151,255,.10),0 8px 22px rgba(2,38,82,.14)!important;
+  animation:none!important;
+}
+.afsana-concierge-avatar img{
+  display:block;width:100%;height:100%;object-fit:cover!important;
+}
+.afsana-concierge-eyelid,.afsana-concierge-avatar-glint{display:none!important}
+.afsana-concierge-launch-avatar{
+  background:linear-gradient(135deg,#0b2546 0%,#19baf9 62%,#f2a04a 100%)!important;
+}
