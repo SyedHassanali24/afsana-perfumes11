@@ -155,3 +155,54 @@ body{overflow-x:hidden}
   .afsana-concierge-launch-avatar .afsana-concierge-avatar{width:40px;height:40px}
   .afsana-concierge-launch:hover{transform:none}
 }
+
+
+/* AFSANA AI mascot — stopwatch-matched navy, electric blue and warm amber. */
+.afsana-concierge-avatar{
+  background:radial-gradient(circle at 35% 18%,#123f70 0%,#071a35 48%,#020817 100%);
+  border:1px solid rgba(49,184,255,.62);
+  box-shadow:0 0 0 2px rgba(0,136,255,.12),0 8px 24px rgba(0,73,164,.25);
+}
+.afsana-concierge-avatar img{width:100%;height:100%;object-fit:contain;display:block}
+.afsana-concierge-eyelid{
+  position:absolute;z-index:3;top:37.5%;width:14%;height:16%;
+  border-radius:50%;
+  background:linear-gradient(180deg,#02091b 0%,#05132d 78%,#061a36 100%);
+  box-shadow:0 1px 5px rgba(0,0,0,.55),inset 0 -1px 0 rgba(30,194,255,.12);
+  transform:scaleY(0);transform-origin:center;
+  animation:afsana-ai-mascot-blink 2.55s ease-in-out infinite;
+}
+.afsana-concierge-eyelid:after{
+  content:"";position:absolute;left:10%;right:10%;bottom:2%;height:34%;
+  border-bottom:2px solid #22c9ff;border-radius:0 0 50% 50%;
+  box-shadow:0 3px 7px rgba(0,157,255,.6);
+}
+.afsana-concierge-eyelid-left{left:36%;animation-delay:0s}
+.afsana-concierge-eyelid-right{left:56%;animation-delay:.045s}
+.afsana-concierge-avatar-glint{
+  background:linear-gradient(135deg,rgba(255,255,255,.18),transparent 34%,transparent 72%,rgba(28,177,255,.09));
+}
+@keyframes afsana-ai-mascot-blink{
+  0%,39%,47%,100%{transform:scaleY(0);opacity:0}
+  40%,46%{transform:scaleY(1);opacity:1}
+  43%{transform:scaleY(.12);opacity:.65}
+}
+.afsana-concierge-launch{
+  border:1px solid rgba(63,184,255,.68);
+  background:linear-gradient(145deg,#0b2344,#030b1b);
+  box-shadow:0 8px 24px rgba(0,93,190,.28),0 0 0 3px rgba(255,255,255,.76),inset 0 1px 0 rgba(255,255,255,.16);
+}
+.afsana-concierge-launch:hover{
+  box-shadow:0 12px 30px rgba(0,115,220,.34),0 0 0 3px rgba(255,255,255,.86),inset 0 1px 0 rgba(255,255,255,.2);
+}
+.afsana-concierge-launch-avatar{
+  background:linear-gradient(135deg,#07518b 0%,#11caff 58%,#f29a3e 100%);
+}
+.afsana-concierge-launch-avatar .afsana-concierge-avatar{
+  border:1px solid rgba(104,219,255,.95);
+  box-shadow:none;
+}
+@media(prefers-reduced-motion:reduce){
+  .afsana-concierge-avatar,.afsana-concierge-eyelid,.afsana-concierge-typing span{animation:none!important}
+  .afsana-concierge-launch,.afsana-concierge-launch-arrow{transition:none!important}
+}
