@@ -107,7 +107,10 @@ function TrafficTracker() {
     let apiRequestCount = 0;
     let lcp = 0;
     let cls = 0;
-    let inp = 0;
+    const interactionDurations = new Map();
+    let clsSessionValue = 0;
+    let clsSessionStart = -1;
+    let clsLastShift = -1;
     const observers = [];
     let flushed = false;
 
@@ -139,19 +142,34 @@ function TrafficTracker() {
       flushed = true;
       if (lcp > 0) sendAnalyticsEvent('page_performance', { metric: 'LCP', value: Math.round(lcp) });
       if (cls > 0) sendAnalyticsEvent('page_performance', { metric: 'CLS', value: Math.round(cls * 1000) / 1000 });
-      if (inp > 0) sendAnalyticsEvent('page_performance', { metric: 'INP', value: Math.round(inp) });
+      const interactions = [...interactionDurations.values()].sort((a,b)=>a-b);
+      if (interactions.length) {
+        const p98Index = Math.min(interactions.length - 1, Math.max(0, Math.ceil(interactions.length * 0.98) - 1));
+        sendAnalyticsEvent('page_performance', { metric: 'INP', value: Math.round(interactions[p98Index]) });
+      }
       sendAnalyticsEvent('page_performance', { metric: 'API_TOTAL', value: apiRequestCount });
       observers.forEach((observer) => observer.disconnect());
     };
 
     observe((entries) => entries.forEach((entry) => { lcp = Math.max(lcp, entry.startTime || 0); }), { type: 'largest-contentful-paint', buffered: true });
-    observe((entries) => entries.forEach((entry) => { if (!entry.hadRecentInput) cls += entry.value || 0; }), { type: 'layout-shift', buffered: true });
-    observe((entries) => entries.forEach((entry) => { inp = Math.max(inp, entry.duration || 0); }), { type: 'event', buffered: true, durationThreshold: 40 });
+    observe((entries) => entries.forEach((entry) => {
+      if (entry.hadRecentInput) return;
+      const withinWindow = clsSessionStart >= 0 && entry.startTime - clsLastShift < 1000 && entry.startTime - clsSessionStart < 5000;
+      if (!withinWindow) { clsSessionValue = 0; clsSessionStart = entry.startTime; }
+      clsSessionValue += Number(entry.value) || 0;
+      cls = Math.max(cls, clsSessionValue);
+      clsLastShift = entry.startTime;
+    }), { type: 'layout-shift', buffered: true });
+    observe((entries) => entries.forEach((entry) => {
+      if (!entry.interactionId) return;
+      const id = entry.interactionId;
+      interactionDurations.set(id, Math.max(interactionDurations.get(id) || 0, entry.duration || 0));
+    }), { type: 'event', buffered: true, durationThreshold: 40 });
     observe((entries) => entries.forEach((entry) => {
       if (entry.startTime < pageStartedAt) return;
       try {
         const url = new URL(entry.name, window.location.origin);
-        if (url.origin === window.location.origin && url.pathname.startsWith('/api/') && ['fetch','xmlhttprequest'].includes(entry.initiatorType)) apiRequestCount += 1;
+        if (url.origin === window.location.origin && url.pathname.startsWith('/api/') && url.pathname !== '/api/analytics/events' && ['fetch','xmlhttprequest'].includes(entry.initiatorType)) apiRequestCount += 1;
       } catch { /* ignore malformed resource entries */ }
     }), { type: 'resource', buffered: true });
 
