@@ -131,7 +131,7 @@ function sessionPipeline(from, to, now) {
       startedAt: 1, lastSeen: 1, landingPath: 1, exitPath: 1, source: 1,
       medium: 1, campaign: 1, country: 1, city: 1, region: 1,
       deviceType: 1, browser: 1, os: 1, productViews: 1, addToCart: 1,
-      beginCheckout: 1, purchases: 1, events: 1,
+      beginCheckout: 1, purchases: 1, purchaseRevenue: 1, events: 1,
       journey: { $filter: { input: '$journey', as: 'path', cond: { $ne: ['$$path', null] } } },
       isActive: { $gte: ['$lastSeen', activeSince] },
     } },
@@ -308,8 +308,8 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
   const previousTo = from;
   const [
     current, previous, products, searches, clicks, vitals, errors, scentFinder,
-    coupons, citySales, productSessions, uptime, wishlistAdds, newsletter, repeatPurchaseRows,
-    buyingHours, buyingDays, affiliates,
+    coupons, citySales, productSessions, wishlistAdds, newsletter, repeatPurchaseRows,
+    buyingHours, buyingDays, affiliates, uptime,
   ] = await Promise.all([
     getSessionStats(from, to, to),
     getSessionStats(previousFrom, previousTo, from),
@@ -372,12 +372,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
       { $project: { _id: 0, name: '$_id', productId: 1, saves: 1 } },
       { $sort: { saves: -1 } }, { $limit: 12 },
     ]),
-    AnalyticsEvent.aggregate([
-      { $match: { event: 'wishlist_add', at: { $gte: from, $lt: to } } },
-      { $group: { _id: '$meta.productName', productId: { $first: '$meta.productId' }, saves: { $sum: 1 } } },
-      { $project: { _id: 0, name: '$_id', productId: 1, saves: 1 } },
-      { $sort: { saves: -1 } }, { $limit: 12 },
-    ]),
+
     AnalyticsEvent.aggregate([
       { $match: { event: 'newsletter_signup', at: { $gte: from, $lt: to } } },
       { $group: { _id: null, signups: { $sum: 1 }, visitors: { $addToSet: '$visitorRef' } } },
@@ -480,8 +475,8 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
   const apiRequests = (vitals || []).filter((row) => row.metric === 'API_TOTAL').reduce((sum, row) => sum + number(row.average) * number(row.samples), 0);
   const apiFailureRate = apiRequests > 0 ? pct(apiErrors, apiRequests) : null;
   const alerts = [];
-  if (trafficChange !== null && trafficChange >= 50) alerts.push({ type: 'traffic_spike', severity: 'info', title: 'Traffic spike', detail: 'Visits are up ' + trafficChange + '% compared with the previous 7-day period.' });
-  if (trafficChange !== null && trafficChange <= -30) alerts.push({ type: 'traffic_drop', severity: 'warning', title: 'Traffic drop', detail: 'Visits are down ' + Math.abs(trafficChange) + '% compared with the previous 7-day period.' });
+  if (trafficChange !== null && trafficChange >= 50) alerts.push({ type: 'traffic_spike', severity: 'info', title: 'Traffic spike', detail: 'Visits are up ' + trafficChange + '% compared with the previous equal-length period.' });
+  if (trafficChange !== null && trafficChange <= -30) alerts.push({ type: 'traffic_drop', severity: 'warning', title: 'Traffic drop', detail: 'Visits are down ' + Math.abs(trafficChange) + '% compared with the previous equal-length period.' });
   if (salesChange !== null && salesChange <= -20) alerts.push({ type: 'sales_drop', severity: 'warning', title: 'Attributed sales are down', detail: 'Tracked purchase revenue is down ' + Math.abs(salesChange) + '% versus the previous period.' });
   const growingCountry = countryGrowth.find((item) => item.previousVisitors > 0 && item.growthPct >= 50 && item.visitors >= 5);
   if (growingCountry) alerts.push({ type: 'country_growth', severity: 'info', title: 'Audience growing in ' + growingCountry.country, detail: growingCountry.visitors + ' visitors were recorded, up ' + growingCountry.growthPct + '% versus the previous period.' });
