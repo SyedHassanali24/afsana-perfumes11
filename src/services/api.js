@@ -114,6 +114,9 @@ async function executeRequest(url, path, options) {
     try {
       res = await fetch(url, {
         method,
+        // API freshness is controlled by the app's explicit memory/session cache;
+        // bypass the browser HTTP cache so CMS publish/hide changes cannot remain stale.
+        cache: 'no-store',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'afsana', ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
         body: serializedBody,
