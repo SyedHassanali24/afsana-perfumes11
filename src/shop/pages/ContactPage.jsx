@@ -10,8 +10,8 @@ export default function ContactPage() {
   const settings = useShopSettings();
   const store = settings?.store || {};
   const address = String(store.address || '').trim();
-  const phone = '03302237287';
-  const whatsapp = '923302237287';
+  const phone = '03132956206';
+  const whatsapp = '923132956206';
   const email = String(store.email || '').trim();
   const socials = [
     ['Instagram', store.instagram, Instagram],
