@@ -38,7 +38,8 @@ function defaultCacheTtl(path) {
   if (p === '/analytics/sources') return 60000;
   if (p === '/accountant/admin/report') return 30000;
   if (p === '/products' || (p.startsWith('/products/') && !p.startsWith('/products/admin/'))) return 15000;
-  if (p === '/cms/public' || p === '/settings/public' || p.startsWith('/taxonomy/public/') || p.startsWith('/reviews/product/')) return 30000;
+  if (p === '/cms/public') return 2000;
+  if (p === '/settings/public' || p.startsWith('/taxonomy/public/') || p.startsWith('/reviews/product/')) return 30000;
   if (p.includes('/admin/') || p.startsWith('/inventory') || p.startsWith('/staff') || p.startsWith('/roles') || p.startsWith('/customers') || p.startsWith('/finance') || p.startsWith('/shipping') || p.startsWith('/analytics/')) return 3000;
   return 0;
 }
