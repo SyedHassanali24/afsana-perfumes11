@@ -218,7 +218,7 @@ function TrafficTracker() {
         const href = element.getAttribute('href');
         if (href) {
           const url = new URL(href, window.location.origin);
-          targetPath = url.origin === window.location.origin ? url.pathname : url.hostname;
+          targetPath = url.origin === window.location.origin ? url.pathname : '';
         }
       } catch { targetPath = ''; }
       sendAnalyticsEvent(hero ? 'banner_click' : 'cta_click', {
