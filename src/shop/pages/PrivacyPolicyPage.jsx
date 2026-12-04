@@ -92,6 +92,8 @@ export default function PrivacyPolicyPage() {
 
             <PolicySection id="cookies-and-storage" number="03" title="Cookies and browser storage">
               <p>AFSANA may use essential cookies, session technologies and local browser storage to keep the site working — for example, to maintain sign-in sessions, remember cart or wishlist contents, retain preferences and support security controls.</p>
+              <p>We also use first-party, anonymous analytics storage. A random browser reference may be kept in local storage and a random visit-session reference in session storage so we can count new and returning browsers, understand which storefront pages are visited and measure engagement. These random references are not your AFSANA account ID and do not contain your name, email address or phone number. Clearing browser storage may reset these anonymous counts.</p>
+              <p>Analytics events may include the page path, campaign tags (UTM source, medium and campaign), referring website host, broad browser/device category, and approximate country or city supplied by Cloudflare. We do not store IP addresses, precise GPS coordinates or full referrer URLs in the analytics event records. Search terms and technical error text are filtered to remove email-address and phone-number patterns where detected. Our infrastructure may separately process network metadata for security and rate-limiting.</p>
               <p>You can manage or clear cookies and site data through your browser settings. Blocking essential browser storage may cause some account, cart or checkout features to stop working as expected.</p>
             </PolicySection>
 
@@ -108,6 +110,7 @@ export default function PrivacyPolicyPage() {
 
             <PolicySection id="retention-and-security" number="06" title="Retention and security">
               <p>We keep information for as long as it is reasonably needed to provide the store and account features, complete transactions, provide support, maintain appropriate business records, resolve disputes and protect the service. Retention periods can differ depending on the type of record and the reason it is held.</p>
+              <p>Anonymous storefront analytics event records are automatically removed after up to 180 days. This includes the random visitor and session references used to prepare aggregate reports. Reports are based on the events available during the selected reporting period.</p>
               <p>We use administrative and technical safeguards intended to protect information, including access controls and security monitoring. No website, internet transmission or storage system can be guaranteed to be completely secure.</p>
             </PolicySection>
 
