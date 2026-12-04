@@ -269,8 +269,8 @@ export default function HomepageBuilder() {
 
   const common = ['hero','video_banner','video_grid','image_banner','split_story','rich_text','cinematic_statement','lookbook'].includes(form.type);
   const itemTypes = ['benefits','testimonials','blog_grid','post_grid','category_tiles','marquee','trust_grid','values_grid','video_grid'];
-  return <div className="space-y-5">
-    <div className="rounded-3xl border border-[#263e0e]/10 bg-[#faf8f4] p-5 sm:p-6">
+  return <div className="afsana-cms-workspace space-y-5">
+    <div className="afsana-cms-intro rounded-3xl border border-[#263e0e]/10 bg-[#faf8f4] p-5 sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-[#748e40]">AFSANA / CONTENT STUDIO</p>
@@ -279,14 +279,14 @@ export default function HomepageBuilder() {
         </div>
         {can('homepage.create') && activePage !== 'all' && <Button icon={Plus} onClick={() => open(null, activePageConfig.defaultSlot)}>Add section</Button>}
       </div>
-      <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3">
+      <div className="afsana-cms-stats mt-5 grid grid-cols-3 gap-2 sm:gap-3">
         <div className="rounded-2xl border border-[#263e0e]/10 bg-white p-3 sm:p-4"><p className="text-[10px] uppercase tracking-[.13em] text-[#748e40]">Total sections</p><p className="mt-1 font-display text-2xl text-[#263e0e] sm:text-3xl">{rows.length}</p></div>
         <div className="rounded-2xl border border-[#263e0e]/10 bg-white p-3 sm:p-4"><p className="text-[10px] uppercase tracking-[.13em] text-[#748e40]">Live</p><p className="mt-1 font-display text-2xl text-[#263e0e] sm:text-3xl">{rows.filter((item) => item.isEnabled !== false).length}</p></div>
         <div className="rounded-2xl border border-[#263e0e]/10 bg-white p-3 sm:p-4"><p className="text-[10px] uppercase tracking-[.13em] text-[#748e40]">Hidden</p><p className="mt-1 font-display text-2xl text-[#263e0e] sm:text-3xl">{rows.filter((item) => item.isEnabled === false).length}</p></div>
       </div>
     </div>
 
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[250px_minmax(0,1fr)]">
+    <div className="afsana-cms-layout grid grid-cols-1 gap-5 xl:grid-cols-[250px_minmax(0,1fr)]">
       <aside className="h-fit rounded-3xl border border-[#263e0e]/10 bg-white p-3 sm:p-4">
         <div className="px-2 pb-3">
           <p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[#748e40]">Website pages</p>
@@ -311,7 +311,7 @@ export default function HomepageBuilder() {
         </div>
       </aside>
 
-      <main className="min-w-0 space-y-4">
+      <main className="afsana-cms-workspace-panel min-w-0 space-y-4">
         <div className="rounded-3xl border border-[#263e0e]/10 bg-white p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -366,8 +366,8 @@ export default function HomepageBuilder() {
           const title = item.title || config.eyebrow || meta?.label || item.type;
           const cardItems = Array.isArray(config.items) ? config.items : parseItems(config.items);
           const detail = config.subtitle || config.body || cardItems[0]?.text || cardItems[0]?.title || '';
-          return <article key={item.id} draggable={can('homepage.edit') && canReorder} onDragStart={() => setDragId(item.id)} onDragOver={(e) => { if (canReorder) e.preventDefault(); }} onDrop={() => reorder(dragId, item.id)} className="group flex flex-col gap-4 rounded-3xl border border-[#263e0e]/10 bg-white p-3 shadow-[var(--shadow-card)] transition hover:border-[#748e40]/40 hover:shadow-[var(--shadow-hover)] sm:flex-row sm:items-center sm:p-4">
-            <div className="relative h-36 w-full shrink-0 overflow-hidden rounded-2xl bg-[#f3f1e9] sm:h-28 sm:w-40">
+          return <article key={item.id} draggable={can('homepage.edit') && canReorder} onDragStart={() => setDragId(item.id)} onDragOver={(e) => { if (canReorder) e.preventDefault(); }} onDrop={() => reorder(dragId, item.id)} data-section-kind={typeKind} className="afsana-cms-section-card group flex flex-col gap-4 rounded-3xl border border-[#263e0e]/10 bg-white p-3 shadow-[var(--shadow-card)] transition hover:border-[#748e40]/40 hover:shadow-[var(--shadow-hover)] sm:flex-row sm:items-center sm:p-4">
+            <div className="afsana-cms-section-thumb relative h-36 w-full shrink-0 overflow-hidden rounded-2xl bg-[#f3f1e9] sm:h-28 sm:w-40">
               <div className="absolute inset-0 grid place-items-center bg-[radial-gradient(circle_at_50%_35%,rgba(180,191,65,.18),transparent_55%),linear-gradient(145deg,#f3f1e9,#e8ede5)]"><div className="text-center text-[#526d35]"><PreviewIcon className="mx-auto h-8 w-8"/><span className="mt-2 block text-[9px] font-semibold uppercase tracking-[.18em]">{meta?.label || item.type}</span><span className="mt-1 block text-[8px] text-[#7b8375]">Section preview</span></div></div>
               {image && <img src={image} alt="" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = 'none'; }} className="absolute inset-0 h-full w-full object-cover"/>}
               <span className="absolute left-2 top-2 rounded-lg bg-white/90 px-2 py-1 text-[9px] font-bold text-[#526d35]">#{String(orderIndex + 1).padStart(2,'0')}</span>
@@ -381,7 +381,7 @@ export default function HomepageBuilder() {
               <h4 className="mt-1 truncate font-display text-xl text-[#263e0e] sm:text-2xl">{title}</h4>
               <p className="mt-1 line-clamp-2 max-w-2xl text-xs leading-5 text-[#687363]">{detail || 'This section is ready to edit. Open it to review its content and settings.'}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className={'rounded-full px-2.5 py-1 text-[10px] font-semibold ' + (item.isEnabled !== false ? 'bg-[#e6f0e4] text-[#3d6b3d]' : 'bg-[#f3f1e9] text-[#73796b]')}>{item.isEnabled !== false ? 'Live on site' : 'Hidden'}</span>
+                <span className={'afsana-cms-status ' + (item.isEnabled !== false ? 'is-live ' : 'is-hidden ') + 'rounded-full px-2.5 py-1 text-[10px] font-semibold ' + (item.isEnabled !== false ? 'bg-[#e6f0e4] text-[#3d6b3d]' : 'bg-[#f3f1e9] text-[#73796b]')}>{item.isEnabled !== false ? 'Live on site' : 'Hidden'}</span>
                 {Array.isArray(config.items) && <span className="rounded-full bg-[#f3f1e9] px-2.5 py-1 text-[10px] text-[#687363]">{config.items.length} content items</span>}
                 {config.width && <span className="rounded-full bg-[#f3f1e9] px-2.5 py-1 text-[10px] text-[#687363]">{config.width}% width</span>}
               </div>
