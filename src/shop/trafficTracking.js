@@ -6,6 +6,7 @@ const REF_KEY = 'afsana_referral_code_v1';
 const SESSION_KEY = 'afsana_traffic_session_v1';
 const VISITOR_KEY = 'afsana_traffic_visitor_v1';
 const NEW_VISITOR_KEY = 'afsana_traffic_new_visitor_v1';
+const ATTRIBUTION_KEY = 'afsana_traffic_attribution_v1';
 
 function createRef(prefix) {
   try {
@@ -74,17 +75,36 @@ function currentAttribution(search = window.location.search) {
     affiliateCode: rememberReferral(search),
   };
 }
+function readSessionAttribution(identity) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(ATTRIBUTION_KEY) || 'null');
+    if (saved && saved.sessionRef === identity.sessionRef && saved.landingPath) return { ...identity, ...saved };
+  } catch { /* session storage can be unavailable in private browsing */ }
+  return null;
+}
+function createSessionAttribution(identity, pathname, search) {
+  const saved = readSessionAttribution(identity);
+  if (saved) return saved;
+  const created = {
+    ...identity,
+    landingPath: safePath(pathname),
+    ...currentAttribution(search),
+  };
+  try {
+    sessionStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(created));
+  } catch { /* attribution remains available in memory for this page */ }
+  return created;
+}
 function isAdminRoute() {
   return typeof window !== 'undefined' && (window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/'));
 }
 export function sendAnalyticsEvent(event, extra = {}) {
   if (typeof window === 'undefined' || isAdminRoute()) return;
   const identity = getIdentity();
-  const base = activeSession || {
-    ...identity,
-    landingPath: safePath(window.location.pathname),
-    ...currentAttribution(),
-  };
+  if (!activeSession || activeSession.sessionRef !== identity.sessionRef) {
+    activeSession = createSessionAttribution(identity, window.location.pathname, window.location.search);
+  }
+  const base = activeSession;
   const payload = {
     event,
     sessionRef: identity.sessionRef,
@@ -118,8 +138,8 @@ export function trackStorefrontPageView(pathname, search = '') {
   if (locationKey === lastTrackedLocation) return;
   lastTrackedLocation = locationKey;
   const identity = getIdentity();
-  if (!activeSession) {
-    activeSession = { ...identity, landingPath: path, ...currentAttribution(search) };
+  if (!activeSession || activeSession.sessionRef !== identity.sessionRef) {
+    activeSession = createSessionAttribution(identity, path, search);
   }
   sendAnalyticsEvent('page_view', { path, landingPath: activeSession.landingPath });
 }
