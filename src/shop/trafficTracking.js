@@ -125,7 +125,7 @@ export function trackStorefrontPageView(pathname, search = '') {
 }
 export function trackStorefrontEngagement(activeSeconds = 30) {
   const seconds = Math.max(0, Math.min(60, Math.round(Number(activeSeconds) || 0)));
-  if (seconds > 0 && typeof document !== 'undefined' && document.visibilityState === 'visible') {
+  if (seconds > 0) {
     sendAnalyticsEvent('engagement', { activeSeconds: seconds });
   } else if (seconds === 0) {
     sendAnalyticsEvent('heartbeat');
