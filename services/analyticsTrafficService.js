@@ -84,7 +84,7 @@ async function recordEvent(input = {}, geo = {}, userAgent = '') {
     } else if (['productPrice','orderValue','value','pageLoadMs','responseMs','httpStatus','durationMs','quantity','resultsCount'].includes(key)) {
       meta[key] = Math.max(0, Math.min(100000000, number(value)));
     } else {
-      meta[key] = ['query','errorMessage'].includes(key) ? redactText(value, key === 'errorMessage' ? 180 : 120) : clean(value, 160);
+      meta[key] = ['query','errorMessage','buttonLabel','bannerTitle'].includes(key) ? redactText(value, key === 'errorMessage' ? 180 : 120) : clean(value, 160);
     }
   }
   if (input.isNoResults === true) meta.isNoResults = true;
