@@ -37,7 +37,7 @@ function videoChunkBuffer(value) {
   return Buffer.from(value || []);
 }
 
-export class MongoDBConnection extends DurableObject {
+export class MongoDBConnectionV2 extends DurableObject {
   constructor(state, env) {
     super(state, env);
     this.state = state;
