@@ -122,6 +122,7 @@ function sessionPipeline(from, to, now) {
       addToCart: { $sum: { $cond: [{ $eq: ['$event', 'add_to_cart'] }, 1, 0] } },
       beginCheckout: { $sum: { $cond: [{ $eq: ['$event', 'begin_checkout'] }, 1, 0] } },
       purchases: { $sum: { $cond: [{ $eq: ['$event', 'purchase'] }, 1, 0] } },
+      purchaseRevenue: { $sum: { $cond: [{ $eq: ['$event', 'purchase'] }, { $ifNull: ['$meta.orderValue', 0] }, 0] } },
       events: { $addToSet: '$event' },
       journey: { $push: { $cond: [{ $eq: ['$event', 'page_view'] }, { $ifNull: ['$meta.path', '/'] }, null] } },
     } },
@@ -168,14 +169,14 @@ function sessionPipeline(from, to, now) {
         { $sort: { date: 1 } },
       ],
       sources: [
-        { $group: { _id: '$source', sessions: { $sum: 1 }, pageViews: { $sum: '$pageViews' }, purchases: { $sum: '$purchases' } } },
-        { $project: { _id: 0, source: '$_id', sessions: 1, pageViews: 1, purchases: 1 } },
+        { $group: { _id: '$source', sessions: { $sum: 1 }, pageViews: { $sum: '$pageViews' }, purchases: { $sum: '$purchases' }, purchaseRevenue: { $sum: '$purchaseRevenue' } } },
+        { $project: { _id: 0, source: '$_id', sessions: 1, pageViews: 1, purchases: 1, purchaseRevenue: 1 } },
         { $sort: { sessions: -1 } },
       ],
       campaigns: [
         { $match: { campaign: { $ne: '' } } },
-        { $group: { _id: { source: '$source', campaign: '$campaign', medium: '$medium' }, sessions: { $sum: 1 }, purchases: { $sum: '$purchases' } } },
-        { $project: { _id: 0, source: '$_id.source', campaign: '$_id.campaign', medium: '$_id.medium', sessions: 1, purchases: 1 } },
+        { $group: { _id: { source: '$source', campaign: '$campaign', medium: '$medium' }, sessions: { $sum: 1 }, purchases: { $sum: '$purchases' }, purchaseRevenue: { $sum: '$purchaseRevenue' } } },
+        { $project: { _id: 0, source: '$_id.source', campaign: '$_id.campaign', medium: '$_id.medium', sessions: 1, purchases: 1, purchaseRevenue: 1 } },
         { $sort: { sessions: -1 } },
         { $limit: 20 },
       ],
@@ -404,11 +405,11 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
   };
   const sourceRows = (current.sources || []).map((item) => {
     const identity = sourceIdentity(item._id);
-    return { key: identity.key, source: identity.label, sessions: item.sessions, pageViews: item.pageViews, purchases: item.purchases, share: pct(item.sessions, sessions) };
+    return { key: identity.key, source: identity.label, sessions: item.sessions, pageViews: item.pageViews, purchases: item.purchases, purchaseRevenue: number(item.purchaseRevenue), share: pct(item.sessions, sessions) };
   });
   const campaignRows = (current.campaigns || []).map((item) => ({
     source: item.source, campaign: item.campaign, medium: item.medium, sessions: item.sessions,
-    purchases: item.purchases, conversionRate: pct(item.purchases, item.sessions),
+    purchases: item.purchases, purchaseRevenue: number(item.purchaseRevenue), conversionRate: pct(item.purchases, item.sessions),
   }));
   const productBundleCounts = new Map();
   (productSessions || []).forEach((row) => {
