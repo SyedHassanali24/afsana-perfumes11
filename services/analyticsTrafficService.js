@@ -309,7 +309,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
   const [
     current, previous, products, searches, clicks, vitals, errors, scentFinder,
     coupons, citySales, productSessions, wishlistAdds, newsletter, repeatPurchaseRows,
-    buyingHours, buyingDays, affiliates, uptime, pageEngagement,
+    buyingHours, buyingDays, affiliates, pageEngagement, uptime,
   ] = await Promise.all([
     getSessionStats(from, to, to),
     getSessionStats(previousFrom, previousTo, from),
