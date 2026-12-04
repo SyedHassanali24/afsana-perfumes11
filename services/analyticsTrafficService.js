@@ -307,7 +307,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
   const previousTo = from;
   const [
     current, previous, products, searches, clicks, vitals, errors, scentFinder,
-    coupons, citySales, productSessions, uptime,
+    coupons, citySales, productSessions, uptime, wishlistAdds,
   ] = await Promise.all([
     getSessionStats(from, to, to),
     getSessionStats(previousFrom, previousTo, from),
@@ -371,6 +371,12 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
       { $sort: { saves: -1 } }, { $limit: 12 },
     ]),
     AnalyticsEvent.aggregate([
+      { $match: { event: 'wishlist_add', at: { $gte: from, $lt: to } } },
+      { $group: { _id: '$meta.productName', productId: { $first: '$meta.productId' }, saves: { $sum: 1 } } },
+      { $project: { _id: 0, name: '$_id', productId: 1, saves: 1 } },
+      { $sort: { saves: -1 } }, { $limit: 12 },
+    ]),
+    AnalyticsEvent.aggregate([
       { $match: { event: 'availability_check', at: { $gte: from, $lt: to } } },
       { $group: { _id: null, checks: { $sum: 1 }, passed: { $sum: { $cond: [{ $eq: ['$meta.ok', true] }, 1, 0] } },
         averageResponseMs: { $avg: '$meta.responseMs' }, lastCheckAt: { $max: '$at' } } },
@@ -419,8 +425,8 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
   const productViews7 = products.reduce((sum, item) => sum + number(item.views), 0);
   const latestSeven = daily.slice(-7).reduce((sum, item) => sum + item.sessions, 0);
   const previousSeven = daily.slice(-14, -7).reduce((sum, item) => sum + item.sessions, 0);
-  const trafficChange = previousSeven ? rounded(((latestSeven - previousSeven) / previousSeven) * 100) : null;
   const previousSessions = number(prevSummary.sessions);
+  const trafficChange = previousSessions > 0 ? rounded(((sessions - previousSessions) / previousSessions) * 100) : null;
   const previousPurchaseRevenue = await AnalyticsEvent.aggregate([
     { $match: { at: { $gte: previousFrom, $lt: previousTo }, event: 'purchase' } },
     { $group: { _id: null, revenue: { $sum: '$meta.orderValue' }, purchases: { $sum: 1 } } },
@@ -502,6 +508,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
     sources: sourceRows,
     countries: (current.countries || []).map((item) => ({ ...item, share: pct(item.visitors, visitors) })),
     countryGrowth,
+    countryGrowth,
     cities: current.cities || [],
     devices: current.devices || [],
     browsers: current.browsers || [],
@@ -522,6 +529,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
     vitals: vitals || [],
     errors: errors || [],
     scentFinder: scentFinder || [],
+    wishlistAdds: wishlistAdds || [],
     wishlistAdds: wishlistAdds || [],
     coupons: coupons || [],
     citySales: citySales || [],
