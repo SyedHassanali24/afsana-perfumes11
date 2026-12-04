@@ -240,6 +240,36 @@ function TrafficTracker() {
   }, [location.pathname, location.search]);
 
   useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const selectors = '.afsana-ref-inner-hero,.afsana-ref-hero,.afsana-ref-collection-hero,.afsana-world-reel,section[aria-label*="banner" i]';
+    const visibleBanners = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting || entry.target.getAttribute('data-afsana-analytics-seen') === '1') return;
+        const element = entry.target;
+        element.setAttribute('data-afsana-analytics-seen', '1');
+        const title = element.querySelector('h1,h2')?.textContent?.trim()?.slice(0, 120) || element.getAttribute('aria-label') || 'AFSANA banner';
+        const bannerId = (window.location.pathname + ':' + title).slice(0, 100);
+        sendAnalyticsEvent('banner_view', { bannerId, bannerTitle: title });
+        visibleBanners.unobserve(element);
+      });
+    }, { threshold: 0.35 });
+
+    const observeBanners = () => {
+      document.querySelectorAll(selectors).forEach((element) => {
+        if (element.getAttribute('data-afsana-analytics-seen') !== '1') visibleBanners.observe(element);
+      });
+    };
+    const mutations = new MutationObserver(observeBanners);
+    mutations.observe(document.body, { childList: true, subtree: true });
+    observeBanners();
+
+    return () => {
+      mutations.disconnect();
+      visibleBanners.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
     const onClick = (event) => {
       const element = event.target?.closest?.('a,button');
       if (!element || element.closest('header,nav,[role="navigation"]')) return;
