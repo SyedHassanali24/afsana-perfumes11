@@ -129,6 +129,7 @@ function sessionPipeline(from, to, now) {
       purchases: { $sum: { $cond: [{ $eq: ['$event', 'purchase'] }, 1, 0] } },
       purchaseRevenue: { $sum: { $cond: [{ $eq: ['$event', 'purchase'] }, { $ifNull: ['$meta.orderValue', 0] }, 0] } },
       events: { $addToSet: '$event' },
+      meaningfulEvents: { $sum: { $cond: [{ $in: ['$event', ['product_view','add_to_cart','remove_from_cart','wishlist_add','begin_checkout','checkout_error','purchase','site_search','banner_view','banner_click','cta_click','newsletter_signup','scent_finder_result','coupon_applied']] }, 1, 0] } },
       journey: { $push: { $cond: [{ $eq: ['$event', 'page_view'] }, { $ifNull: ['$meta.path', '/'] }, null] } },
     } },
     { $project: {
@@ -136,7 +137,7 @@ function sessionPipeline(from, to, now) {
       startedAt: 1, lastSeen: 1, landingPath: 1, exitPath: 1, source: 1,
       medium: 1, campaign: 1, country: 1, city: 1, region: 1,
       deviceType: 1, browser: 1, os: 1, productViews: 1, addToCart: 1,
-      beginCheckout: 1, purchases: 1, purchaseRevenue: 1, events: 1,
+      beginCheckout: 1, purchases: 1, purchaseRevenue: 1, events: 1, meaningfulEvents: 1,
       journey: { $filter: { input: '$journey', as: 'path', cond: { $ne: ['$$path', null] } } },
       isActive: { $gte: ['$lastSeen', activeSince] },
     } },
@@ -152,7 +153,7 @@ function sessionPipeline(from, to, now) {
           avgSessionSeconds: { $avg: '$activeSeconds' },
           singlePageSessions: { $sum: { $cond: [{ $eq: ['$pageViews', 1] }, 1, 0] } },
           bouncedSessions: { $sum: { $cond: [{ $and: [{ $eq: ['$pageViews', 1] }, { $lt: ['$activeSeconds', 10] }] }, 1, 0] } },
-          engagedSessions: { $sum: { $cond: [{ $or: [{ $gte: ['$activeSeconds', 10] }, { $gt: ['$pageViews', 1] }, { $gt: [{ $size: '$events' }, 2] }] }, 1, 0] } },
+          engagedSessions: { $sum: { $cond: [{ $or: [{ $gte: ['$activeSeconds', 10] }, { $gt: ['$pageViews', 1] }, { $gt: ['$meaningfulEvents', 0] }] }, 1, 0] } },
           activeVisitorRefs: { $addToSet: { $cond: ['$isActive', '$visitorRef', null] } },
           productViewSessions: { $sum: { $cond: [{ $gt: ['$productViews', 0] }, 1, 0] } },
           cartSessions: { $sum: { $cond: [{ $gt: ['$addToCart', 0] }, 1, 0] } },
@@ -444,7 +445,8 @@ async function buildAnalyticsInsights(days = 30, now = new Date()) {
     productToCartRate: pct(cartSessions, number(summary.productViewSessions)),
     cartToCheckoutRate: pct(checkoutSessions, cartSessions),
     checkoutToPurchaseRate: pct(purchaseSessions, checkoutSessions),
-    cartAbandonmentRate: pct(Math.max(0, cartSessions - checkoutSessions), cartSessions),
+    cartAbandonmentRate: pct(Math.max(0, cartSessions - purchaseSessions), cartSessions),
+    checkoutAbandonmentRate: pct(Math.max(0, checkoutSessions - purchaseSessions), checkoutSessions),
   };
   const sourceRows = (current.sources || []).map((item) => {
     const identity = sourceIdentity(item._id);
@@ -497,7 +499,7 @@ async function buildAnalyticsInsights(days = 30, now = new Date()) {
   if (salesChange !== null && salesChange <= -20) alerts.push({ type: 'sales_drop', severity: 'warning', title: 'Attributed sales are down', detail: 'Tracked purchase revenue is down ' + Math.abs(salesChange) + '% versus the previous period.' });
   const growingCountry = countryGrowth.find((item) => item.previousVisitors > 0 && item.growthPct >= 50 && item.visitors >= 5);
   if (growingCountry) alerts.push({ type: 'country_growth', severity: 'info', title: 'Audience growing in ' + growingCountry.country, detail: growingCountry.visitors + ' visitors were recorded, up ' + growingCountry.growthPct + '% versus the previous period.' });
-  if (funnel.cartAbandonmentRate >= 65 && cartSessions >= 5) alerts.push({ type: 'cart_abandonment', severity: 'warning', title: 'High cart abandonment', detail: Math.round(funnel.cartAbandonmentRate) + '% of sessions that add to cart do not start checkout.' });
+  if (funnel.cartAbandonmentRate >= 65 && cartSessions >= 5) alerts.push({ type: 'cart_abandonment', severity: 'warning', title: 'High cart abandonment', detail: Math.round(funnel.cartAbandonmentRate) + '% of sessions that add to cart do not complete a purchase.' });
   if ((products?.[0]?.views || 0) > 0) alerts.push({ type: 'top_product', severity: 'info', title: 'Most viewed fragrance', detail: products[0].name + ' has ' + products[0].views + ' tracked product views.' });
   if (errorsCount >= 5) alerts.push({ type: 'website_errors', severity: 'warning', title: 'Website errors detected', detail: errorsCount + ' browser-side errors were recorded in this period.' });
   if (uptimePercent !== null && uptimePercent < 99) alerts.push({ type: 'availability', severity: 'critical', title: 'Availability checks failed', detail: 'Observed availability was ' + uptimePercent + '% during the selected period.' });
