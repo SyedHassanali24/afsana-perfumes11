@@ -208,14 +208,14 @@ function TrafficTracker() {
       }
       sendAnalyticsEvent('js_error', {
         errorType: String(event.error?.name || 'JavaScriptError').slice(0, 60),
-        errorMessage: String(event.message || 'JavaScript error').slice(0, 180),
+        errorMessage: 'Client-side JavaScript error.',
       });
     };
     const onRejection = (event) => {
       const reason = event.reason;
       sendAnalyticsEvent('js_error', {
         errorType: 'UnhandledRejection',
-        errorMessage: String(reason?.message || reason || 'Unhandled promise rejection').slice(0, 180),
+        errorMessage: 'Unhandled promise rejection.',
       });
     };
 
