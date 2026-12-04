@@ -48,8 +48,8 @@ manualJournalEntrySchema.index({ storeId: 1, date: -1 });
 
 // Raw storefront events; TTL keeps the collection small (aggregate into daily stats before expiry, Phase 9).
 const analyticsEventSchema = new Schema({
-  event: { type: String, enum: ['page_view', 'product_view', 'add_to_cart', 'begin_checkout', 'purchase'], required: true },
-  productId: ObjectId, customerId: ObjectId, sessionRef: String, meta: Schema.Types.Mixed,
+  event: { type: String, enum: ['page_view','heartbeat','engagement','product_view','add_to_cart','remove_from_cart','wishlist_add','begin_checkout','checkout_error','purchase','site_search','banner_click','cta_click','newsletter_signup','scent_finder_result','coupon_applied','js_error','api_error','image_error','not_found','page_performance','availability_check'], required: true },
+  productId: ObjectId, customerId: ObjectId, sessionRef: String, visitorRef: String, meta: Schema.Types.Mixed,
   source: { type: String, enum: ['instagram', 'tiktok', 'youtube', 'facebook', 'whatsapp', 'search', 'direct', 'email', 'other_social', 'referral', 'other'] },
   medium: String, campaign: String, referrerHost: String, path: String, landingPath: String, affiliateCode: String,
   at: { type: Date, default: Date.now, expires: 60 * 60 * 24 * 180 },
