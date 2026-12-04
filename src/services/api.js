@@ -9,6 +9,10 @@ const memoryGets = new Map();
 let cacheGeneration = 0;
 const CACHE_EVENT = 'afsana:cache-change';
 const PERSIST_PREFIX = 'afsana-api-cache:';
+export const CMS_CONTENT_CHANGED_EVENT = 'afsana:cms-content-changed';
+export const CMS_CONTENT_CHANGED_CHANNEL = 'afsana-cms-content';
+export const CMS_CONTENT_CHANGED_STORAGE_KEY = 'afsana:cms-content-changed';
+let cmsContentBroadcastChannel = null;
 
 // Short, browser-local GET caching prevents repeated admin reads when navigating the dashboard.
 // Identity-bound routes are deliberately excluded; the cache is cleared on every auth transition.
@@ -38,7 +42,7 @@ function defaultCacheTtl(path) {
   if (p === '/analytics/sources') return 60000;
   if (p === '/accountant/admin/report') return 30000;
   if (p === '/products' || (p.startsWith('/products/') && !p.startsWith('/products/admin/'))) return 15000;
-  if (p === '/cms/public') return 2000;
+  if (p === '/cms/public') return 1000;
   if (p === '/settings/public' || p.startsWith('/taxonomy/public/') || p.startsWith('/reviews/product/')) return 30000;
   if (p.includes('/admin/') || p.startsWith('/inventory') || p.startsWith('/staff') || p.startsWith('/roles') || p.startsWith('/customers') || p.startsWith('/finance') || p.startsWith('/shipping') || p.startsWith('/analytics/')) return 3000;
   return 0;
@@ -87,6 +91,21 @@ export function clearApiCache() {
   emitCacheChange();
 }
 export { CACHE_EVENT };
+
+function notifyCmsContentChanged() {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new Event(CMS_CONTENT_CHANGED_EVENT));
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      cmsContentBroadcastChannel ||= new BroadcastChannel(CMS_CONTENT_CHANGED_CHANNEL);
+      cmsContentBroadcastChannel.postMessage({ type: 'cms-content-changed' });
+      return;
+    }
+  } catch { /* use the storage event when BroadcastChannel is unavailable */ }
+  try {
+    window.localStorage.setItem(CMS_CONTENT_CHANGED_STORAGE_KEY, `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  } catch { /* storage restrictions must not block a successful CMS save */ }
+}
 
 const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504, 520, 522, 523, 524]);
 const RETRY_DELAYS_MS = [250, 750];
@@ -181,5 +200,6 @@ export async function api(path, { method = 'GET', body, query, idempotencyKey, c
   const result = await executeRequest(url, path, { method, body, idempotencyKey, retryable: retryable ?? method === 'GET' });
   // Mutations can make cached GET data stale. Keep the UI correct and still fast.
   clearApiCache();
+  if (String(path || '').split('?')[0].startsWith('/cms/')) notifyCmsContentChanged();
   return result;
 }

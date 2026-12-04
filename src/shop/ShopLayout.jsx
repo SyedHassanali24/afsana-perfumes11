@@ -8,8 +8,8 @@ import CartDrawer from './CartDrawer';
 import WelcomeOfferPopup from './WelcomeOfferPopup';
 import { useWishlist } from './WishlistContext';
 import { Container } from './ui';
-import useApi from '../hooks/useApi';
-import { cmsPublicApi, productsApi } from '../services';
+import { productsApi } from '../services';
+import useCmsPublicContent from './useCmsPublicContent';
 import useShopSettings from './useShopSettings';
 
 const ManagedCmsPage = lazy(() => import('./AfsanaSignatureHome').then((m) => ({ default: m.ManagedCmsPage })));
@@ -59,7 +59,7 @@ export default function ShopLayout(){
  const [showIntro,setShowIntro]=useState(false);
  const [homeReady,setHomeReady]=useState(false);
  const {count}=useCart(),{count:wishlistCount}=useWishlist(),{status}=useCustomer(),location=useLocation(),navigate=useNavigate(),isHome=location.pathname==='/',[menu,setMenu]=useState(false),[search,setSearch]=useState(false),[q,setQ]=useState(''),[suggestions,setSuggestions]=useState([]),[suggesting,setSuggesting]=useState(false);
- const {data:cmsData}=useApi(()=>cmsPublicApi.content(),[]);
+ const {data:cmsData}=useCmsPublicContent();
  const shopSettings=useShopSettings();
  const footerConfig=(cmsData?.pageSections?.site_footer||[]).find((s)=>s.type==='custom_footer')?.config||{};
  const socialLinks=[['Instagram',footerConfig.instagramUrl||shopSettings?.store?.instagram,Instagram],['Facebook',footerConfig.facebookUrl||shopSettings?.store?.facebook,Facebook],['TikTok',footerConfig.tiktokUrl,Music2],['YouTube',footerConfig.youtubeUrl,Youtube],['Pinterest',footerConfig.pinterestUrl,Pin],['X',footerConfig.xUrl,null]];
