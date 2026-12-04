@@ -226,11 +226,12 @@ function TrafficTracker() {
           targetPath = url.origin === window.location.origin ? url.pathname : '';
         }
       } catch { targetPath = ''; }
-      sendAnalyticsEvent(hero ? 'banner_click' : 'cta_click', {
+      const clickEvent = {
         bannerTitle: hero ? title : '',
         buttonLabel: String(element.textContent || element.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 120),
-        targetPath,
-      });
+        ...(targetPath ? { targetPath } : {}),
+      };
+      sendAnalyticsEvent(hero ? 'banner_click' : 'cta_click', clickEvent);
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
