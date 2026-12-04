@@ -189,3 +189,523 @@
   color:#152015!important;
   box-shadow:0 0 0 2px rgba(183,243,75,.18),0 8px 22px rgba(0,0,0,.32)!important;
 }
+
+
+/* --------------------------------------------------------------------------
+   AFSANA ADMIN DESIGN SYSTEM — unified type, spacing, color and responsive UI
+   Scope: authenticated admin only. Storefront/contact styling is untouched.
+   -------------------------------------------------------------------------- */
+.admin-shell{
+  --admin-bg:#f5f6fb;
+  --admin-surface:#ffffff;
+  --admin-raised:#faf9fd;
+  --admin-border:#e7e4ef;
+  --admin-ink:#211b30;
+  --admin-muted:#706a80;
+  --admin-accent:#6543ad;
+  --admin-accent-hover:#52328f;
+  --admin-accent-soft:#f0eaff;
+  --admin-success:#16845d;
+  --admin-success-soft:#e8f6ef;
+  --admin-warning:#ad6b12;
+  --admin-warning-soft:#fff4df;
+  --admin-danger:#bd4057;
+  --admin-danger-soft:#fff0f2;
+  --admin-info:#3974bb;
+  --admin-info-soft:#eaf3ff;
+  font-family:Inter,"Segoe UI",system-ui,-apple-system,BlinkMacSystemFont,sans-serif!important;
+  font-size:15px;
+  line-height:1.55;
+  color:var(--admin-ink)!important;
+  background:
+    radial-gradient(900px 480px at 92% -12%,rgba(111,76,190,.11),transparent 60%),
+    radial-gradient(720px 420px at 0% 100%,rgba(62,110,180,.055),transparent 58%),
+    linear-gradient(145deg,#f8f7fc 0%,#f2f3f9 52%,#f8f8fb 100%)!important;
+}
+.admin-shell:before{
+  background:radial-gradient(circle at 78% 10%,rgba(116,86,184,.075),transparent 38%)!important;
+  opacity:1;
+}
+.admin-shell :is(button,input,select,textarea,a){
+  font-family:inherit;
+}
+.admin-shell :is(h1,h2,h3,h4,h5,h6){
+  color:var(--admin-ink);
+  font-family:Inter,"Segoe UI",system-ui,sans-serif!important;
+  font-weight:650;
+  letter-spacing:-.028em;
+  line-height:1.2;
+}
+.admin-shell h1{font-size:clamp(27px,2.1vw,34px)!important}
+.admin-shell h2{font-size:clamp(24px,1.9vw,31px)!important}
+.admin-shell h3{font-size:clamp(19px,1.45vw,24px)!important}
+.admin-shell h4{font-size:18px!important}
+.admin-shell .font-display{
+  font-family:Inter,"Segoe UI",system-ui,sans-serif!important;
+  font-weight:650!important;
+  letter-spacing:-.028em!important;
+}
+.admin-shell p{line-height:1.58}
+.admin-shell .text-xs{font-size:13px!important;line-height:1.55!important}
+.admin-shell .text-sm{font-size:14.5px!important;line-height:1.55!important}
+.admin-shell [class*="text-[8px]"],
+.admin-shell [class*="text-[9px]"]{font-size:11.5px!important;line-height:1.45!important}
+.admin-shell [class*="text-[10px]"]{font-size:12.5px!important;line-height:1.5!important}
+.admin-shell [class*="text-[11px]"]{font-size:13px!important;line-height:1.5!important}
+.admin-shell [class*="text-[12px]"]{font-size:13.5px!important;line-height:1.55!important}
+.admin-shell .admin-card,
+.admin-shell .dashboard-stat-card{
+  background:var(--admin-surface)!important;
+  border:1px solid var(--admin-border)!important;
+  border-radius:19px!important;
+  color:var(--admin-ink)!important;
+  box-shadow:0 2px 5px rgba(34,25,57,.035),0 12px 30px rgba(34,25,57,.055)!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+}
+.admin-shell .admin-card:hover{
+  transform:translateY(-1px);
+  border-color:#d4c9e9!important;
+  box-shadow:0 12px 30px rgba(34,25,57,.085)!important;
+}
+.admin-shell .dashboard-stat-card{min-height:140px;padding:20px!important}
+.admin-shell > .flex > div > main{padding:28px 30px!important}
+.admin-shell .admin-glass-header{
+  min-height:74px;
+  background:rgba(255,255,255,.93)!important;
+  border-bottom:1px solid var(--admin-border)!important;
+  box-shadow:0 4px 20px rgba(34,25,57,.045)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(150%)!important;
+  backdrop-filter:blur(18px) saturate(150%)!important;
+}
+.admin-shell .admin-glass-control{
+  min-height:44px;
+  background:#faf9fd!important;
+  border:1px solid #e7e2f0!important;
+  border-radius:13px!important;
+  color:var(--admin-ink)!important;
+  box-shadow:none!important;
+}
+.admin-shell .admin-glass-control:focus,
+.admin-shell .admin-glass-control:focus-within{
+  border-color:#a48bd0!important;
+  box-shadow:0 0 0 3px rgba(101,67,173,.11)!important;
+}
+.admin-shell .admin-cache-control,
+.admin-shell .cache-clear,
+.admin-shell .admin-topbar-icon{color:#625a73!important}
+.admin-shell .admin-profile-name{color:var(--admin-ink)!important}
+.admin-shell .admin-profile-role,
+.admin-shell .admin-profile-chevron{color:var(--admin-muted)!important}
+.admin-shell .admin-topbar-icon:hover,
+.admin-shell .admin-profile-control:hover{background:#f1ecf8!important}
+.admin-shell .admin-cache-control{background:#f5f1fb!important;border-color:#e6dcf2!important}
+.admin-shell .admin-cache-control svg{color:var(--admin-accent)!important}
+.admin-shell button:not(.afsana-admin-nav-item){
+  transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease,transform .18s ease;
+}
+.admin-shell button:focus-visible,
+.admin-shell a:focus-visible,
+.admin-shell input:focus-visible,
+.admin-shell select:focus-visible,
+.admin-shell textarea:focus-visible{
+  outline:3px solid rgba(101,67,173,.25)!important;
+  outline-offset:2px;
+}
+.admin-shell input,
+.admin-shell select,
+.admin-shell textarea{
+  font-family:inherit!important;
+  font-size:14.5px!important;
+  line-height:1.5!important;
+  border-radius:12px;
+}
+.admin-shell input:not([type="checkbox"]):not([type="radio"]),
+.admin-shell select{min-height:44px}
+.admin-shell textarea{min-height:104px}
+.admin-shell label{font-size:13.5px}
+.admin-shell table{font-size:14px}
+.admin-shell table thead th{font-size:12.5px!important;letter-spacing:.055em}
+.admin-shell table tbody td{font-size:14px}
+.admin-shell table tbody tr{border-color:#eeebf3!important}
+.admin-shell table tbody tr:hover{background:#f8f5fc!important}
+.admin-shell .recharts-cartesian-grid line{stroke:#e9e5f0!important}
+.admin-shell .recharts-text{fill:#777087!important;font-size:12px}
+.admin-shell .recharts-tooltip-wrapper .recharts-default-tooltip{
+  background:#fff!important;border:1px solid #e7e1ef!important;border-radius:14px!important;
+  box-shadow:0 12px 30px rgba(34,25,57,.10)!important;color:var(--admin-ink)!important;
+}
+
+/* Normalize legacy green and mixed indigo classes to one restrained admin palette. */
+.admin-shell [class*="text-[#263e0e]"],
+.admin-shell [class*="text-[#182308]"],
+.admin-shell [class*="text-[#24152b]"],
+.admin-shell [class*="text-[#172033]"],
+.admin-shell [class*="text-[#1e1b4b]"]{color:var(--admin-ink)!important}
+.admin-shell [class*="text-[#5f654f]"],
+.admin-shell [class*="text-[#687363]"],
+.admin-shell [class*="text-[#7b8375]"],
+.admin-shell [class*="text-[#64748b]"],
+.admin-shell [class*="text-[#76677b]"]{color:var(--admin-muted)!important}
+.admin-shell [class*="text-[#748e40]"],
+.admin-shell [class*="text-[#526d35]"],
+.admin-shell [class*="text-[#4f46e5]"],
+.admin-shell [class*="text-[#7357ff]"],
+.admin-shell [class*="text-[#8b5cf6]"],
+.admin-shell [class*="text-indigo-600"],
+.admin-shell [class*="text-indigo-700"]{color:var(--admin-accent)!important}
+.admin-shell [class*="bg-[#263e0e]"],
+.admin-shell [class*="bg-[#176b4c]"],
+.admin-shell [class*="bg-[#4f46e5]"],
+.admin-shell [class*="bg-[#7357ff]"],
+.admin-shell [class*="bg-[#8b5cf6]"]{
+  background-color:var(--admin-accent)!important;color:#fff!important;
+}
+.admin-shell [class*="bg-[#eef2e5]"],
+.admin-shell [class*="bg-[#f3f1e9]"],
+.admin-shell [class*="bg-[#faf8f4]"],
+.admin-shell [class*="bg-indigo-50"]{background-color:var(--admin-raised)!important}
+.admin-shell [class*="border-[#263e0e]"],
+.admin-shell [class*="border-[#748e40]"],
+.admin-shell [class*="border-[#7357ff]"],
+.admin-shell [class*="border-indigo-100"]{border-color:var(--admin-border)!important}
+
+/* Navigation: deep plum sidebar, clear group labels and comfortable hit targets. */
+.afsana-admin-sidebar{
+  background:linear-gradient(180deg,#251d38 0%,#1b162b 100%)!important;
+  border-right:1px solid rgba(255,255,255,.075)!important;
+  box-shadow:8px 0 28px rgba(27,19,46,.13)!important;
+  color:#f8f5ff!important;
+}
+.afsana-admin-sidebar .border-b{border-color:rgba(255,255,255,.11)!important}
+.afsana-admin-sidebar .text-white{color:#fbf9ff!important}
+.afsana-admin-sidebar .text-white\/70,
+.afsana-admin-sidebar .text-white\/65,
+.afsana-admin-sidebar .text-white\/60{color:#c2b8d3!important}
+.afsana-admin-sidebar .text-white\/45{color:#a89bbd!important}
+.afsana-admin-sidebar .afsana-admin-nav-item{
+  min-height:43px;
+  border-radius:12px!important;
+  padding:10px 13px!important;
+  color:#d0c8dd!important;
+  font-size:14px!important;
+  font-weight:550!important;
+}
+.afsana-admin-sidebar .afsana-admin-nav-item:hover{
+  background:rgba(255,255,255,.075)!important;
+  color:#fff!important;
+}
+.afsana-admin-sidebar .afsana-admin-nav-item.is-active{
+  background:linear-gradient(100deg,#7652be,#5d3d9b)!important;
+  color:#fff!important;
+  box-shadow:inset 3px 0 #d9c9ff,0 5px 14px rgba(10,6,20,.16)!important;
+}
+.afsana-admin-sidebar .afsana-admin-nav-item.is-active svg{color:#fff!important}
+.afsana-admin-sidebar .bg-white\/10,
+.afsana-admin-sidebar .bg-white\/15{background:rgba(255,255,255,.07)!important}
+.afsana-admin-sidebar nav>div>p{
+  margin:0 0 9px!important;
+  padding:0 12px!important;
+  color:#a99dbc!important;
+  font-size:11px!important;
+  font-weight:750!important;
+  letter-spacing:.15em!important;
+}
+.afsana-admin-mobile-trigger{
+  background:#5f3b9e!important;
+  color:#fff!important;
+  box-shadow:0 7px 20px rgba(73,45,120,.25)!important;
+}
+.admin-shell .admin-profile-control [class*="bg-gradient-to-br"]{
+  background:linear-gradient(135deg,#6543ad,#8b68cc)!important;
+  color:#fff!important;
+  box-shadow:0 5px 16px rgba(101,67,173,.22)!important;
+}
+
+/* Semantic colors: green success, amber attention, red destructive, blue information. */
+.admin-shell [class*="bg-[#e6f0e4]"],
+.admin-shell [class*="bg-emerald-50"],
+.admin-shell [class*="bg-green-50"]{background:#e8f6ef!important}
+.admin-shell [class*="text-[#3d6b3d]"],
+.admin-shell [class*="text-emerald-700"],
+.admin-shell [class*="text-green-700"]{color:#14764f!important}
+.admin-shell [class*="bg-[#f7e7e5]"],
+.admin-shell [class*="bg-rose-50"],
+.admin-shell [class*="bg-red-50"]{background:#fff0f2!important}
+.admin-shell [class*="text-[#9b3f3f]"],
+.admin-shell [class*="text-rose-600"],
+.admin-shell [class*="text-red-600"]{color:#b93651!important}
+.admin-shell [class*="bg-amber-50"],
+.admin-shell [class*="bg-yellow-50"]{background:#fff4df!important}
+.admin-shell [class*="text-amber-700"],
+.admin-shell [class*="text-yellow-700"]{color:#a9620b!important}
+.admin-shell [class*="bg-sky-50"],
+.admin-shell [class*="bg-blue-50"]{background:#eaf3ff!important}
+.admin-shell [class*="text-sky-700"],
+.admin-shell [class*="text-blue-700"]{color:#2865a8!important}
+
+/* Dark mode keeps the same information hierarchy with a restrained violet accent. */
+:root[data-theme="dark"] .admin-shell{
+  --admin-bg:#0d0b16;--admin-surface:#171421;--admin-raised:#211b2d;--admin-border:#342a45;
+  --admin-ink:#f6f2fc;--admin-muted:#b5a9c6;--admin-accent:#b69ae9;
+  --admin-accent-hover:#c8b2f1;--admin-accent-soft:#302344;
+  --admin-success:#65c99a;--admin-success-soft:#172d25;
+  --admin-warning:#f0bd67;--admin-warning-soft:#372a18;
+  --admin-danger:#f18a9d;--admin-danger-soft:#3a202a;
+  --admin-info:#8bb8f0;--admin-info-soft:#1d2c42;
+  background:
+    radial-gradient(900px 540px at 84% -8%,rgba(111,76,190,.22),transparent 60%),
+    linear-gradient(145deg,#0c0a14 0%,#141020 56%,#0b0912 100%)!important;
+  color:var(--admin-ink)!important;
+}
+:root[data-theme="dark"] .admin-shell:before{background:radial-gradient(circle at 76% 20%,rgba(182,154,233,.09),transparent 38%)!important}
+:root[data-theme="dark"] .admin-shell .admin-card,
+:root[data-theme="dark"] .admin-shell .dashboard-stat-card{
+  background:linear-gradient(145deg,#1a1626,#15111f)!important;
+  border-color:#342a45!important;
+  box-shadow:0 12px 34px rgba(0,0,0,.25),inset 0 1px rgba(255,255,255,.035)!important;
+  color:var(--admin-ink)!important;
+}
+:root[data-theme="dark"] .admin-shell .admin-card:hover{border-color:#5b4778!important}
+:root[data-theme="dark"] .admin-shell .admin-glass-header{
+  background:rgba(17,13,27,.94)!important;border-color:#342a45!important;
+  box-shadow:0 8px 28px rgba(0,0,0,.28)!important;
+}
+:root[data-theme="dark"] .admin-shell .admin-glass-control{
+  background:#211b2d!important;border-color:#423552!important;color:#f6f2fc!important;
+}
+:root[data-theme="dark"] .admin-shell .admin-cache-control{background:#2a2039!important;border-color:#443455!important}
+:root[data-theme="dark"] .admin-shell .admin-cache-control,
+:root[data-theme="dark"] .admin-shell .cache-clear,
+:root[data-theme="dark"] .admin-shell .admin-topbar-icon{color:#d0c3e3!important}
+:root[data-theme="dark"] .admin-shell .admin-profile-name{color:#f6f2fc!important}
+:root[data-theme="dark"] .admin-shell .admin-profile-role,
+:root[data-theme="dark"] .admin-shell .admin-profile-chevron{color:#b5a9c6!important}
+:root[data-theme="dark"] .admin-shell .admin-topbar-icon:hover,
+:root[data-theme="dark"] .admin-shell .admin-profile-control:hover{background:#2b2238!important}
+:root[data-theme="dark"] .afsana-admin-sidebar{
+  background:linear-gradient(180deg,#1c152b 0%,#120e1d 100%)!important;
+  border-color:#30233f!important;
+}
+:root[data-theme="dark"] .afsana-admin-sidebar .afsana-admin-nav-item{color:#d1c6e0!important}
+:root[data-theme="dark"] .afsana-admin-sidebar .afsana-admin-nav-item:hover{background:#2b2238!important;color:#fff!important}
+:root[data-theme="dark"] .afsana-admin-sidebar .afsana-admin-nav-item.is-active{
+  background:linear-gradient(100deg,#7652be,#5d3d9b)!important;color:#fff!important;
+}
+:root[data-theme="dark"] .admin-shell [class*="bg-white"],
+:root[data-theme="dark"] .admin-shell [class*="bg-[#ffffff]"]{background-color:#211b2d!important}
+:root[data-theme="dark"] .admin-shell [class*="bg-[#eef2e5]"],
+:root[data-theme="dark"] .admin-shell [class*="bg-[#f3f1e9]"],
+:root[data-theme="dark"] .admin-shell [class*="bg-[#faf8f4]"],
+:root[data-theme="dark"] .admin-shell [class*="bg-[#f7f5ee]"]{background-color:#241e31!important}
+:root[data-theme="dark"] .admin-shell [class*="text-[#263e0e]"],
+:root[data-theme="dark"] .admin-shell [class*="text-[#182308]"],
+:root[data-theme="dark"] .admin-shell [class*="text-[#24152b]"],
+:root[data-theme="dark"] .admin-shell [class*="text-[#172033]"],
+:root[data-theme="dark"] .admin-shell [class*="text-[#1e1b4b]"]{color:#f6f2fc!important}
+:root[data-theme="dark"] .admin-shell [class*="text-[#5f654f]"],
+:root[data-theme="dark"] .admin-shell [class*="text-[#687363]"],
+:root[data-theme="dark"] .admin-shell [class*="text-[#7b8375]"],
+:root[data-theme="dark"] .admin-shell [class*="text-[#64748b]"],
+:root[data-theme="dark"] .admin-shell [class*="text-[#76677b]"]{color:#b5a9c6!important}
+:root[data-theme="dark"] .admin-shell [class*="border-[#263e0e]"],
+:root[data-theme="dark"] .admin-shell [class*="border-[#748e40]"],
+:root[data-theme="dark"] .admin-shell [class*="border-[#7357ff]"]{border-color:#3a304a!important}
+:root[data-theme="dark"] .admin-shell table thead{background:#211b2d!important}
+:root[data-theme="dark"] .admin-shell table tbody tr{border-color:#342a45!important}
+:root[data-theme="dark"] .admin-shell table tbody tr:hover{background:#241e31!important}
+:root[data-theme="dark"] .admin-shell .recharts-cartesian-grid line{stroke:#3b304b!important}
+:root[data-theme="dark"] .admin-shell .recharts-text{fill:#b9aec9!important}
+:root[data-theme="dark"] .admin-shell .recharts-tooltip-wrapper .recharts-default-tooltip{
+  background:#1b1627!important;border-color:#49395e!important;color:#f6f2fc!important;
+}
+:root[data-theme="dark"] .admin-shell input,
+:root[data-theme="dark"] .admin-shell select,
+:root[data-theme="dark"] .admin-shell textarea{background:#211b2d!important;border-color:#423552!important;color:#f6f2fc!important}
+
+/* CMS: wider page navigation, breathable section cards and touch-sized controls. */
+.admin-shell .afsana-cms-page{display:block;max-width:100%}
+.admin-shell .afsana-cms-page>div:first-child{margin-bottom:25px}
+.admin-shell .afsana-cms-page [role="tablist"]{gap:7px;padding-bottom:2px}
+.admin-shell .afsana-cms-page [role="tab"]{
+  min-height:46px;padding:11px 17px!important;border-radius:12px 12px 0 0;
+  font-size:14px!important;font-weight:600!important;white-space:nowrap;
+}
+.admin-shell .afsana-cms-workspace{display:flex;flex-direction:column;gap:22px}
+.admin-shell .afsana-cms-intro{
+  padding:28px!important;
+  border:1px solid #e8e1f2!important;
+  border-radius:22px!important;
+  background:linear-gradient(125deg,#fff 0%,#fbf9ff 62%,#f5f2fb 100%)!important;
+  box-shadow:0 8px 26px rgba(47,32,75,.045);
+}
+.admin-shell .afsana-cms-intro h2{font-size:clamp(29px,2.45vw,36px)!important}
+.admin-shell .afsana-cms-intro>div:first-child p:not(:first-child){max-width:760px}
+.admin-shell .afsana-cms-stats{gap:12px!important;margin-top:22px!important}
+.admin-shell .afsana-cms-stats>div{
+  min-height:92px;padding:17px 19px!important;
+  border:1px solid var(--admin-border)!important;border-radius:16px!important;
+  box-shadow:0 3px 12px rgba(35,25,56,.035);
+}
+.admin-shell .afsana-cms-stats>div:nth-child(1){border-top:3px solid #7954bd!important}
+.admin-shell .afsana-cms-stats>div:nth-child(2){border-top:3px solid #21956c!important}
+.admin-shell .afsana-cms-stats>div:nth-child(3){border-top:3px solid #d79a39!important}
+.admin-shell .afsana-cms-stats>div>p:last-child{font-family:Inter,sans-serif!important;font-size:29px!important;font-weight:650!important;line-height:1.1!important;color:var(--admin-ink)!important}
+.admin-shell .afsana-cms-layout{grid-template-columns:292px minmax(0,1fr)!important;gap:22px!important}
+.admin-shell .afsana-cms-layout>aside{
+  padding:19px!important;border:1px solid var(--admin-border)!important;
+  border-radius:20px!important;background:#fff!important;
+  box-shadow:0 5px 20px rgba(35,25,56,.04);
+}
+.admin-shell .afsana-cms-layout>aside>div:first-child{padding:4px 5px 15px!important}
+.admin-shell .afsana-cms-layout>aside>div:nth-child(2){gap:9px!important}
+.admin-shell .afsana-cms-layout>aside>div:nth-child(2)>button{
+  min-height:68px;padding:12px!important;gap:12px!important;
+  border-radius:14px!important;border-color:#e9e5ef!important;
+  background:#faf9fc!important;color:var(--admin-ink)!important;
+}
+.admin-shell .afsana-cms-layout>aside>div:nth-child(2)>button[aria-pressed="true"]{
+  border-color:#6745aa!important;background:linear-gradient(110deg,#5c3c97,#7453b5)!important;
+  color:#fff!important;box-shadow:0 6px 16px rgba(91,57,150,.17)!important;
+}
+.admin-shell .afsana-cms-layout>aside>div:nth-child(2)>button[aria-pressed="true"] span{color:#fff!important}
+.admin-shell .afsana-cms-layout>aside>div:nth-child(2)>button>span:first-child{
+  width:42px!important;height:42px!important;border-radius:13px!important;
+  background:#f0eafa!important;color:#6845aa!important;
+}
+.admin-shell .afsana-cms-layout>aside>div:nth-child(2)>button[aria-pressed="true"]>span:first-child{
+  background:rgba(255,255,255,.14)!important;color:#fff!important;
+}
+.admin-shell .afsana-cms-layout>aside>div:nth-child(2)>button span span:first-child{font-size:14px!important;font-weight:650!important}
+.admin-shell .afsana-cms-layout>aside>div:nth-child(2)>button span span:last-child{font-size:12px!important}
+.admin-shell .afsana-cms-layout>aside>div:nth-child(3){
+  margin-top:18px!important;padding:15px!important;border:1px solid #eae3f4;
+  background:#f7f3fc!important;border-radius:15px!important;
+}
+.admin-shell .afsana-cms-workspace-panel{
+  padding:23px!important;border:1px solid var(--admin-border)!important;
+  border-radius:20px!important;background:#fff!important;
+  box-shadow:0 5px 20px rgba(35,25,56,.04);
+}
+.admin-shell .afsana-cms-workspace-panel h3{font-size:26px!important}
+.admin-shell .afsana-cms-workspace-panel>div:nth-child(2){margin-top:20px!important;gap:11px!important}
+.admin-shell .afsana-cms-workspace-panel label{
+  min-height:48px;padding:9px 13px!important;border:1px solid #e7e2ef!important;
+  border-radius:13px!important;background:#faf9fc!important;
+}
+.admin-shell .afsana-cms-workspace-panel select{
+  min-height:48px!important;border:1px solid #e7e2ef!important;background:#faf9fc!important;
+  border-radius:13px!important;
+}
+.admin-shell .afsana-cms-section-card{
+  min-height:158px;padding:17px!important;gap:18px!important;
+  border:1px solid #e8e5ef!important;border-left:4px solid #7651b8!important;
+  border-radius:19px!important;background:#fff!important;
+  box-shadow:0 4px 16px rgba(35,25,56,.045)!important;
+}
+.admin-shell .afsana-cms-section-card[data-section-kind="visual"]{border-left-color:#7954bd!important}
+.admin-shell .afsana-cms-section-card[data-section-kind="video"]{border-left-color:#238c91!important}
+.admin-shell .afsana-cms-section-card[data-section-kind="stories"]{border-left-color:#3977c4!important}
+.admin-shell .afsana-cms-section-card[data-section-kind="products"]{border-left-color:#c58a2d!important}
+.admin-shell .afsana-cms-section-card[data-section-kind="content"]{border-left-color:#b65c8d!important}
+.admin-shell .afsana-cms-section-card[data-section-kind="layout"]{border-left-color:#7b8494!important}
+.admin-shell .afsana-cms-section-thumb{
+  width:180px!important;height:126px!important;flex:0 0 180px!important;
+  border-radius:15px!important;background:#f2eef8!important;
+}
+.admin-shell .afsana-cms-section-card h4{
+  margin-top:5px!important;font-size:22px!important;font-weight:650!important;
+  line-height:1.25!important;white-space:normal!important;
+}
+.admin-shell .afsana-cms-section-card p{
+  max-width:760px;font-size:14px!important;line-height:1.6!important;
+}
+.admin-shell .afsana-cms-status{
+  display:inline-flex;align-items:center;min-height:28px;padding:5px 11px!important;
+  border-radius:999px!important;font-size:12px!important;font-weight:700!important;
+}
+.admin-shell .afsana-cms-status.is-live{background:#e8f6ef!important;color:#14764f!important}
+.admin-shell .afsana-cms-status.is-hidden{background:#fff4df!important;color:#a9620b!important}
+.admin-shell .afsana-cms-section-card>div:last-child{
+  min-width:126px;padding-left:13px!important;gap:7px!important;
+}
+.admin-shell .afsana-cms-section-card>div:last-child button{
+  width:39px;min-width:39px;min-height:39px;padding:9px!important;
+  display:grid;place-items:center;border:1px solid #ece7f2;border-radius:11px!important;
+  background:#faf9fc;color:#655a75!important;
+}
+.admin-shell .afsana-cms-section-card>div:last-child button:hover{
+  border-color:#d4c5e9;background:#f1eafa;color:#5c3998!important;
+}
+.admin-shell .afsana-cms-section-card>div:last-child button[title*="Delete"]{
+  color:#b93651!important;background:#fff5f6!important;border-color:#f5dfe4!important;
+}
+:root[data-theme="dark"] .admin-shell .afsana-cms-intro,
+:root[data-theme="dark"] .admin-shell .afsana-cms-layout>aside,
+:root[data-theme="dark"] .admin-shell .afsana-cms-workspace-panel,
+:root[data-theme="dark"] .admin-shell .afsana-cms-section-card{
+  background:#1a1626!important;border-color:#3a304a!important;color:#f6f2fc!important;
+}
+:root[data-theme="dark"] .admin-shell .afsana-cms-intro{background:linear-gradient(125deg,#1a1626,#211a31)!important}
+:root[data-theme="dark"] .admin-shell .afsana-cms-layout>aside>div:nth-child(2)>button{
+  background:#211b2d!important;border-color:#3a304a!important;color:#f6f2fc!important;
+}
+:root[data-theme="dark"] .admin-shell .afsana-cms-layout>aside>div:nth-child(2)>button[aria-pressed="true"]{
+  background:linear-gradient(110deg,#5c3c97,#7453b5)!important;color:#fff!important;
+}
+:root[data-theme="dark"] .admin-shell .afsana-cms-layout>aside>div:nth-child(3){background:#261e34!important;border-color:#443455!important}
+:root[data-theme="dark"] .admin-shell .afsana-cms-workspace-panel label,
+:root[data-theme="dark"] .admin-shell .afsana-cms-workspace-panel select{
+  background:#211b2d!important;border-color:#423552!important;color:#f6f2fc!important;
+}
+:root[data-theme="dark"] .admin-shell .afsana-cms-section-card>div:last-child button{
+  background:#211b2d!important;border-color:#423552!important;color:#d0c3e3!important;
+}
+:root[data-theme="dark"] .admin-shell .afsana-cms-section-card>div:last-child button[title*="Delete"]{
+  background:#3a202a!important;border-color:#57303b!important;color:#f18a9d!important;
+}
+
+/* Tablet and phone layouts: no squeezed columns, tiny controls or horizontal overflow. */
+@media(max-width:1100px){
+  .admin-shell .afsana-cms-layout{grid-template-columns:1fr!important}
+  .admin-shell .afsana-cms-layout>aside>div:nth-child(2){grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media(max-width:767px){
+  .admin-shell > .flex > div > main{padding:20px 15px 28px!important}
+  .admin-shell .admin-glass-header{min-height:68px;height:68px;padding:0 12px 0 58px!important;gap:8px!important}
+  .admin-shell .admin-glass-header form{margin-left:0!important;max-width:none!important;min-width:70px}
+  .admin-shell .admin-glass-header form input{font-size:13px!important}
+  .admin-shell .admin-glass-header>div{gap:2px!important}
+  .admin-shell .admin-cache-control{padding:5px!important}
+  .admin-shell .admin-topbar-icon{padding:8px!important}
+  .admin-shell .afsana-cms-intro{padding:19px!important;border-radius:18px!important}
+  .admin-shell .afsana-cms-intro h2{font-size:27px!important}
+  .admin-shell .afsana-cms-stats{gap:8px!important}
+  .admin-shell .afsana-cms-stats>div{min-height:82px;padding:12px!important}
+  .admin-shell .afsana-cms-stats>div>p:last-child{font-size:25px!important}
+  .admin-shell .afsana-cms-layout>aside{padding:14px!important}
+  .admin-shell .afsana-cms-layout>aside>div:nth-child(2){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .admin-shell .afsana-cms-layout>aside>div:nth-child(2)>button{min-height:66px;padding:10px!important;gap:8px!important}
+  .admin-shell .afsana-cms-layout>aside>div:nth-child(2)>button>span:first-child{width:36px!important;height:36px!important}
+  .admin-shell .afsana-cms-workspace-panel{padding:17px!important}
+  .admin-shell .afsana-cms-workspace-panel>div:first-child{align-items:flex-start!important}
+  .admin-shell .afsana-cms-workspace-panel>div:nth-child(2){margin-top:15px!important}
+  .admin-shell .afsana-cms-section-card{padding:13px!important;gap:13px!important}
+  .admin-shell .afsana-cms-section-thumb{width:100%!important;height:auto!important;aspect-ratio:16/9;flex:0 0 auto!important}
+  .admin-shell .afsana-cms-section-card h4{font-size:20px!important}
+  .admin-shell .afsana-cms-section-card>div:last-child{
+    width:100%;min-width:0;padding:10px 0 0!important;
+    border-left:0!important;border-top:1px solid var(--admin-border)!important;
+    flex-direction:row!important;justify-content:flex-start!important;flex-wrap:wrap;
+  }
+  .admin-shell .afsana-cms-section-card>div:last-child button{width:42px;min-width:42px;min-height:42px}
+}
+@media(max-width:420px){
+  .admin-shell .afsana-cms-layout>aside>div:nth-child(2){grid-template-columns:1fr!important}
+  .admin-shell .afsana-cms-stats>div>p:first-child{font-size:11px!important;letter-spacing:0!important}
+  .admin-shell .admin-glass-header form input{padding-left:34px!important;padding-right:8px!important}
+  .admin-shell .admin-cache-control svg{width:13px;height:13px}
+}
+@media(prefers-reduced-motion:reduce){
+  .admin-shell *{scroll-behavior:auto!important;transition-duration:.01ms!important}
+}
