@@ -273,9 +273,9 @@ function TrafficTracker() {
     const onClick = (event) => {
       const element = event.target?.closest?.('a,button');
       if (!element || element.closest('header,nav,[role="navigation"]')) return;
-      const classes = typeof element.className === 'string' ? element.className : '';
-      if (!/(btn|button|cta|banner|shop-now|buy-now)/i.test(classes) && !element.hasAttribute('data-analytics')) return;
       const hero = element.closest('.afsana-ref-inner-hero,.afsana-ref-hero,.afsana-ref-collection-hero,.afsana-world-reel,[data-analytics-banner],section[aria-label*="banner" i]');
+      const classes = typeof element.className === 'string' ? element.className : '';
+      if (!hero && !/(btn|button|cta|banner|shop-now|buy-now)/i.test(classes) && !element.hasAttribute('data-analytics')) return;
       const title = hero?.querySelector('h1,h2')?.textContent?.trim()?.slice(0, 120) || '';
       let targetPath = '';
       try {
