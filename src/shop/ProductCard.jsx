@@ -69,7 +69,7 @@ export default function ProductCard({ product }) {
       </Link>
       <button
         type="button"
-        onClick={() => toggle(p.id)}
+        onClick={() => toggle(p.id,{name:p.name,slug:p.slug,category:p.category?.name||p.category||''})}
         aria-pressed={liked}
         aria-label={liked ? 'Remove from wishlist' : 'Add to wishlist'}
         className="afsana-product-wishlist"
