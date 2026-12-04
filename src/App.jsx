@@ -33,7 +33,7 @@ const ForgotPasswordPage = lazy(() => import('./customer/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./customer/ResetPasswordPage'));
 import ShopLayout from './shop/ShopLayout';
 import SeoController from './shop/SeoController';
-import { trackStorefrontPageView } from './shop/trafficTracking';
+import { trackStorefrontPageView, sendAnalyticsEvent, trackStorefrontEngagement } from './shop/trafficTracking';
 
 function AdminAuthScope() {
   return <AuthProvider><Outlet /></AuthProvider>;
@@ -92,6 +92,7 @@ function AfsanaLoader({ suspense = false }) {
 
 function TrafficTracker() {
   const location = useLocation();
+
   useEffect(() => {
     const isAdmin = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
     const isPreview = new URLSearchParams(location.search).get('afsanaPreview') === '1';
@@ -99,29 +100,204 @@ function TrafficTracker() {
 
     let idleId = null;
     let timerId = null;
+    let heartbeatId = null;
     let cancelled = false;
+    let lastActiveAt = Date.now();
+    const pageStartedAt = performance.now();
+    let apiRequestCount = 0;
+    let lcp = 0;
+    let cls = 0;
+    const interactionDurations = new Map();
+    let clsSessionValue = 0;
+    let clsSessionStart = -1;
+    let clsLastShift = -1;
+    const observers = [];
+    let flushed = false;
+
     const track = () => {
-      if (!cancelled) trackStorefrontPageView(location.pathname, location.search);
+      if (cancelled) return;
+      const route = location.pathname;
+      const fixedRoutes = new Set(['/','/shop','/discover','/journal','/about','/gifting','/contact','/cart','/checkout','/track','/privacy-policy','/data-deletion','/terms-of-service','/login','/register','/forgot-password','/reset-password','/wishlist','/account']);
+      const dynamicRoute = /^\/(?:product|journal|order-success|account\/orders)\/[^/]+\/?$/.test(route);
+      if (fixedRoutes.has(route) || dynamicRoute) trackStorefrontPageView(route, location.search);
+      else sendAnalyticsEvent('not_found', { errorType: '404', errorMessage: 'Storefront route not found.' });
+      const nav = performance.getEntriesByType?.('navigation')?.[0];
+      if (nav && nav.responseStart >= nav.requestStart) {
+        sendAnalyticsEvent('page_performance', { metric: 'TTFB', value: Math.round(nav.responseStart - nav.requestStart) });
+      }
+      if (nav && nav.loadEventEnd > 0) sendAnalyticsEvent('page_performance', { metric: 'LOAD', value: Math.round(nav.loadEventEnd) });
+      const fcp = performance.getEntriesByName?.('first-contentful-paint')?.[0];
+      if (fcp) sendAnalyticsEvent('page_performance', { metric: 'FCP', value: Math.round(fcp.startTime) });
+    };
+    const observe = (callback, options) => {
+      if (typeof PerformanceObserver === 'undefined') return;
+      try {
+        const observer = new PerformanceObserver((list) => callback(list.getEntries()));
+        observer.observe(options);
+        observers.push(observer);
+      } catch { /* a metric unsupported by this browser is simply omitted */ }
+    };
+    const flushVitals = () => {
+      if (flushed) return;
+      flushed = true;
+      if (lcp > 0) sendAnalyticsEvent('page_performance', { metric: 'LCP', value: Math.round(lcp) });
+      if (cls > 0) sendAnalyticsEvent('page_performance', { metric: 'CLS', value: Math.round(cls * 1000) / 1000 });
+      const interactions = [...interactionDurations.values()].sort((a,b)=>a-b);
+      if (interactions.length) {
+        const p98Index = Math.min(interactions.length - 1, Math.max(0, Math.ceil(interactions.length * 0.98) - 1));
+        sendAnalyticsEvent('page_performance', { metric: 'INP', value: Math.round(interactions[p98Index]) });
+      }
+      sendAnalyticsEvent('page_performance', { metric: 'API_TOTAL', value: apiRequestCount });
+      observers.forEach((observer) => observer.disconnect());
     };
 
-    // Analytics is non-critical. Send it when the browser is idle (with a
-    // bounded fallback) so it cannot contend with first-screen resources.
-    if (typeof window.requestIdleCallback === 'function') {
-      idleId = window.requestIdleCallback(track, { timeout: 2500 });
-    } else {
-      timerId = window.setTimeout(track, 1200);
-    }
+    observe((entries) => entries.forEach((entry) => { lcp = Math.max(lcp, entry.startTime || 0); }), { type: 'largest-contentful-paint', buffered: true });
+    observe((entries) => entries.forEach((entry) => {
+      if (entry.hadRecentInput) return;
+      const withinWindow = clsSessionStart >= 0 && entry.startTime - clsLastShift < 1000 && entry.startTime - clsSessionStart < 5000;
+      if (!withinWindow) { clsSessionValue = 0; clsSessionStart = entry.startTime; }
+      clsSessionValue += Number(entry.value) || 0;
+      cls = Math.max(cls, clsSessionValue);
+      clsLastShift = entry.startTime;
+    }), { type: 'layout-shift', buffered: true });
+    observe((entries) => entries.forEach((entry) => {
+      if (!entry.interactionId) return;
+      const id = entry.interactionId;
+      interactionDurations.set(id, Math.max(interactionDurations.get(id) || 0, entry.duration || 0));
+    }), { type: 'event', buffered: true, durationThreshold: 40 });
+    observe((entries) => entries.forEach((entry) => {
+      if (entry.startTime < pageStartedAt) return;
+      try {
+        const url = new URL(entry.name, window.location.origin);
+        if (url.origin === window.location.origin && url.pathname.startsWith('/api/') && url.pathname !== '/api/analytics/events' && ['fetch','xmlhttprequest'].includes(entry.initiatorType)) apiRequestCount += 1;
+      } catch { /* ignore malformed resource entries */ }
+    }), { type: 'resource', buffered: true });
+
+
+    if (typeof window.requestIdleCallback === 'function') idleId = window.requestIdleCallback(track, { timeout: 2500 });
+    else timerId = window.setTimeout(track, 1200);
+
+    heartbeatId = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      const seconds = Math.min(60, Math.max(0, Math.round((now - lastActiveAt) / 1000)));
+      if (seconds > 0) trackStorefrontEngagement(seconds);
+      else sendAnalyticsEvent('heartbeat');
+      lastActiveAt = now;
+    }, 30000);
+
+    const onVisibility = () => {
+      const now = Date.now();
+      if (document.visibilityState === 'hidden') {
+        const seconds = Math.min(60, Math.max(0, Math.round((now - lastActiveAt) / 1000)));
+        if (seconds > 0) trackStorefrontEngagement(seconds);
+        flushVitals();
+      }
+      lastActiveAt = now;
+    };
+    const onPageHide = () => {
+      const seconds = Math.min(60, Math.max(0, Math.round((Date.now() - lastActiveAt) / 1000)));
+      if (seconds > 0) trackStorefrontEngagement(seconds);
+      flushVitals();
+    };
+    const onError = (event) => {
+      const target = event.target;
+      if (target && target !== window && String(target.tagName || '').toLowerCase() === 'img') {
+        sendAnalyticsEvent('image_error', { errorType: 'image_load', errorMessage: 'Image failed to load.' });
+        return;
+      }
+      sendAnalyticsEvent('js_error', {
+        errorType: String(event.error?.name || 'JavaScriptError').slice(0, 60),
+        errorMessage: 'Client-side JavaScript error.',
+      });
+    };
+    const onRejection = (event) => {
+      const reason = event.reason;
+      sendAnalyticsEvent('js_error', {
+        errorType: 'UnhandledRejection',
+        errorMessage: 'Unhandled promise rejection.',
+      });
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide, { once: true });
+    window.addEventListener('error', onError, true);
+    window.addEventListener('unhandledrejection', onRejection);
+
     return () => {
       cancelled = true;
-      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
-        window.cancelIdleCallback(idleId);
-      }
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
       if (timerId !== null) window.clearTimeout(timerId);
+      if (heartbeatId !== null) window.clearInterval(heartbeatId);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('error', onError, true);
+      window.removeEventListener('unhandledrejection', onRejection);
+      const seconds = Math.min(60, Math.max(0, Math.round((Date.now() - lastActiveAt) / 1000)));
+      if (seconds > 0 && document.visibilityState === 'visible') trackStorefrontEngagement(seconds);
+      flushVitals();
     };
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const selectors = '.afsana-ref-inner-hero,.afsana-ref-hero,.afsana-ref-collection-hero,.afsana-world-reel,[data-analytics-banner],section[aria-label*="banner" i]';
+    const visibleBanners = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting || entry.target.getAttribute('data-afsana-analytics-seen') === '1') return;
+        const element = entry.target;
+        element.setAttribute('data-afsana-analytics-seen', '1');
+        const title = element.querySelector('h1,h2')?.textContent?.trim()?.slice(0, 120) || element.getAttribute('aria-label') || 'AFSANA banner';
+        const bannerId = (window.location.pathname + ':' + title).slice(0, 100);
+        sendAnalyticsEvent('banner_view', { bannerId, bannerTitle: title });
+        visibleBanners.unobserve(element);
+      });
+    }, { threshold: 0.35 });
+
+    const observeBanners = () => {
+      document.querySelectorAll(selectors).forEach((element) => {
+        if (element.getAttribute('data-afsana-analytics-seen') !== '1') visibleBanners.observe(element);
+      });
+    };
+    const mutations = new MutationObserver(observeBanners);
+    mutations.observe(document.body, { childList: true, subtree: true });
+    observeBanners();
+
+    return () => {
+      mutations.disconnect();
+      visibleBanners.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    const onClick = (event) => {
+      const element = event.target?.closest?.('a,button');
+      if (!element || element.closest('header,nav,[role="navigation"]')) return;
+      const hero = element.closest('.afsana-ref-inner-hero,.afsana-ref-hero,.afsana-ref-collection-hero,.afsana-world-reel,[data-analytics-banner],section[aria-label*="banner" i]');
+      const classes = typeof element.className === 'string' ? element.className : '';
+      if (!hero && !/(btn|button|cta|banner|shop-now|buy-now)/i.test(classes) && !element.hasAttribute('data-analytics')) return;
+      const title = hero?.querySelector('h1,h2')?.textContent?.trim()?.slice(0, 120) || '';
+      let targetPath = '';
+      try {
+        const href = element.getAttribute('href');
+        if (href) {
+          const url = new URL(href, window.location.origin);
+          targetPath = url.origin === window.location.origin ? url.pathname : '';
+        }
+      } catch { targetPath = ''; }
+      const clickEvent = {
+        bannerTitle: hero ? title : '',
+        buttonLabel: String(element.textContent || element.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ').slice(0, 120),
+        ...(targetPath ? { targetPath } : {}),
+      };
+      sendAnalyticsEvent(hero ? 'banner_click' : 'cta_click', clickEvent);
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, []);
+
   return null;
 }
-
 export default function App() {
   return (
     <>

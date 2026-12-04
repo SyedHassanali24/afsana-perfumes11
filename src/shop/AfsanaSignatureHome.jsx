@@ -12,6 +12,7 @@ import CmsTestimonials, { sampleTestimonialsSection } from './CmsTestimonials';
 import { Container } from './ui';
 import { JOURNAL_ARTICLES } from './journalArticles';
 import AfsanaStopwatch from './components/AfsanaStopwatch';
+import { sendAnalyticsEvent } from './trafficTracking';
 
 const img={
  hero:'https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=1440&q=74',
@@ -190,6 +191,7 @@ function Finder({ section = {} }){
     return {q:c['step'+n+'Title']||base.q,sub:c['step'+n+'Subtitle']||base.sub,opts:opts.length?opts:base.opts.map(x=>[...x,[]])};
   });
   const [step,setStep]=useState(0),[answers,setAnswers]=useState([]);
+  const resultAnalyticsSent=useRef(false);
   const tags=[['oud','amber','wood'],['fresh','citrus','floral'],['citrus','spice','aromatic'],['amber','vanilla','musk']];
   const selectedNotes=tags[answers[2] ?? 0] || tags[0];
   const mappedVotes={};
@@ -202,10 +204,11 @@ function Finder({ section = {} }){
     return score(b)-score(a);
   });
   const match=mappedProduct||ranked[0];
+  useEffect(()=>{if(step>=qs.length&&match&&!resultAnalyticsSent.current){resultAnalyticsSent.current=true;sendAnalyticsEvent('scent_finder_result',{scentFamily:String(match.fragrance?.family||match.fragrance?.gender||'AFSANA').slice(0,80),scentNotes:selectedNotes});}},[step,match?.id,match?.name,selectedNotes.join(',')]);
   const matchImage=match?.image?.url || match?.media?.find?.((item)=>item?.kind==='main' && item?.url)?.url || match?.media?.find?.((item)=>item?.url)?.url || '';
   const choose=(index)=>setAnswers(prev=>{const next=[...prev];next[step]=index;return next;});
   const next=()=>{if(answers[step]===undefined)return;setStep(v=>Math.min(qs.length,v+1));};
-  const reset=()=>{setStep(0);setAnswers([]);};
+  const reset=()=>{resultAnalyticsSent.current=false;setStep(0);setAnswers([]);};
   const total=String(qs.length).padStart(2,'0');
   return <><section ref={finderRef} className={`afsana-ref-finder${step>=qs.length?' afsana-ref-finder-result':''}`} id="finderSection"><div className="container-xl"><div className="afsana-ref-finder-grid"><div><p className="afsana-ref-eyebrow">{c.finderEyebrow||'AFSANA SCENT INTELLIGENCE'}</p><h2>{c.finderHeading||'Your scent'}<br/><em>{c.finderHeadingAccent||'has a personality.'}</em></h2><p>{c.finderIntro||'Answer five thoughtful questions and discover a fragrance from the live AFSANA collection that matches your mood, notes and moment.'}</p></div><div className="afsana-ref-finder-box"><div className="afsana-ref-finder-progress"><span style={{width:`${(step/qs.length)*100}%`}}/></div>{step<qs.length?<><p className="afsana-ref-finder-step">{(c.stepLabel||'STEP')} {String(step+1).padStart(2,'0')} / {total}</p><h3>{qs[step].q}</h3><p className="afsana-ref-finder-sub">{qs[step].sub}</p><div className="afsana-ref-finder-options">{qs[step].opts.map(([title,description],i)=><button type="button" key={title+'-'+i} onClick={()=>choose(i)} className={answers[step]===i?'selected':''}><b>{title}</b><small>{description}</small></button>)}</div><div className="afsana-ref-finder-footer"><button type="button" disabled={step===0} onClick={()=>setStep(v=>Math.max(0,v-1))}>{c.backText||'← Back'}</button><button type="button" disabled={answers[step]===undefined} onClick={next}>{step===qs.length-1?(c.revealText||'Reveal my scent'):(c.nextText||'Next step')} ↗</button></div></>:<><p className="afsana-ref-finder-step">{c.resultEyebrow||'YOUR SCENT MATCH IS READY'}</p><h3>{c.resultTitle||<>Your next chapter<br/>smells like this.</>}</h3>{match?<div className="afsana-ref-match"><div className="afsana-ref-match-image">{matchImage?<img src={matchImage} srcSet={responsiveUnsplashSrcSet(matchImage, 66)} sizes="(max-width: 700px) 90vw, 40vw" alt={match.name||'Matched AFSANA fragrance'} width="1000" height="1250" loading="lazy"/>:<div className="afsana-ref-match-image-empty"><span>AFSANA</span><small>PRODUCT IMAGE NOT AVAILABLE</small></div>}</div><div className="afsana-ref-match-copy"><p>{c.matchLabel||'YOUR MATCH · CURATED FROM THE LIVE COLLECTION'}</p><h4>{match.name}</h4><span>{match.fragrance?.family||match.fragrance?.concentration||'AFSANA SIGNATURE'}</span><p>{match.content?.shortDescription||c.matchFallback||'A fragrance selected from the AFSANA collection based on your answers.'}</p><strong>{match.priceFrom? `From PKR ${Number(match.priceFrom).toLocaleString('en-PK')}`:'Explore fragrance'}</strong></div></div>:<p className="afsana-ref-finder-sub">{c.noMatchText||'Your matching collection is loading. Browse the complete collection to find your scent.'}</p>}<div className="afsana-ref-finder-footer"><button type="button" onClick={reset}>{c.restartText||'Start again'}</button><button type="button" onClick={()=>navigate(match?.slug?'/product/'+match.slug:'/shop')}>{match?(c.matchButtonText||'Explore my match'):(c.noMatchButtonText||'Explore collection')} ↗</button></div></>}</div></div></div></section><AfsanaMemoryFeature products={products} loading={!catalogueNeeded || loading}/></>;
 }
@@ -1040,7 +1043,7 @@ function CmsSection({ section, products, faq, referenceAssets = {}, shopSettings
   if (['hero','image_banner','split_story','lookbook'].includes(section.type)) {
     const desktopImage = c.imageUrl || c.mobileImageUrl || '';
     const mobileImage = c.mobileImageUrl || desktopImage;
-    return <section className={section.type==='hero' ? 'relative overflow-hidden bg-[#182308] text-white' : 'relative overflow-hidden bg-[#faf8f4]'}>
+    return <section data-analytics-banner={['hero','image_banner'].includes(section.type) ? section.type : undefined} className={section.type==='hero' ? 'relative overflow-hidden bg-[#182308] text-white' : 'relative overflow-hidden bg-[#faf8f4]'}>
       <div className="absolute inset-0">{desktopImage && <picture><source media="(max-width: 700px)" srcSet={responsiveUnsplashSrcSet(mobileImage, 68) || mobileImage} sizes="100vw"/><img src={desktopImage} srcSet={responsiveUnsplashSrcSet(desktopImage, 68)} sizes="100vw" alt={c.imageAlt || section.title || ''} width="1600" height="900" loading={section.type === 'hero' ? 'eager' : 'lazy'} fetchPriority={section.type === 'hero' ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover"/></picture>}<div className={`absolute inset-0 ${section.type==='hero' ? 'bg-[linear-gradient(90deg,rgba(24,35,8,.98),rgba(38,62,14,.72),rgba(24,35,8,.25))]' : 'bg-black/25'}`}/></div>
       <div className="container-xl relative" style={style}><div className={`flex min-h-[520px] flex-col justify-center ${align}`}>{(section.type === 'hero' || section.title || c.subtitle || c.body) && <Eyebrow light={section.type==='hero'}>{c.eyebrow || 'THE ART OF SCENT'}</Eyebrow>}{(section.title || section.type === 'hero') && <h2 className="mt-5 max-w-5xl font-display text-5xl sm:text-8xl leading-[.9]">{section.title || 'SCENTS WITH A STORY.'}</h2>}{c.subtitle && <p className="mt-6 max-w-2xl text-sm leading-7 opacity-75">{c.subtitle}</p>}{c.body && <p className="mt-3 max-w-2xl text-sm leading-7 opacity-70">{c.body}</p>}{btn}</div></div>
     </section>;

@@ -13,6 +13,7 @@ import { money, PAYMENT_LABEL, BANK_NOTE } from '../format';
 import useTitle from '../useTitle';
 import useShopSettings from '../useShopSettings';
 import { getReferralCode } from '../trafficTracking';
+import { sendAnalyticsEvent } from '../trafficTracking';
 import TurnstileWidget from '../../components/TurnstileWidget';
 
 const blank = { name: '', phone: '', email: '', line1: '', line2: '', city: '', postalCode: '' };
@@ -46,6 +47,14 @@ export default function CheckoutPage() {
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
   const fill = (a) => setF((s) => ({ ...s, name: a.fullName || s.name, phone: a.phone || s.phone, line1: a.line1 || '', line2: a.line2 || '', city: a.city || '', postalCode: a.postalCode || '' }));
 
+  const checkoutAnalyticsSent = useRef(false);
+  useEffect(() => {
+    if (items.length && !checkoutAnalyticsSent.current) {
+      checkoutAnalyticsSent.current = true;
+      sendAnalyticsEvent('begin_checkout', { quantity: items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0), couponCode: couponCode || '' });
+    }
+  }, [items, couponCode]);
+
   useEffect(() => {
     if (status !== 'authed' || !customer) return;
     setF((s) => ({ ...s, name: s.name || customer.name || '', phone: s.phone || customer.phone || '', email: s.email || customer.email || '' }));
@@ -75,9 +84,16 @@ export default function CheckoutPage() {
     setBusy(true);
     try {
       const { order } = await ordersApi.checkout(checkoutPayload, idempotencyKey);
+      sendAnalyticsEvent('purchase', {
+        orderValue: Number(order?.total || q.total || 0),
+        couponCode: couponCode || '',
+        checkoutCity: f.city,
+        products: (q.lines || []).filter((line) => line.status !== 'unavailable').slice(0, 12).map((line) => ({ name: line.name, quantity: Number(line.quantity) || 1, lineTotal: Number(line.lineTotal) || 0 })),
+      });
       clear();
       navigate(`/order-success/${order.orderNumber}`, { replace: true, state: { order } });
     } catch (err) {
+      sendAnalyticsEvent('checkout_error', { errorType: String(err?.code || err?.status || 'checkout_error'), errorMessage: String(err?.message || 'Checkout could not be completed').slice(0, 180) });
       const fe = {}; (err.details || []).forEach((d) => { fe[d.path] = d.message; });
       setErrors(fe);
       if (err.code === 'OUT_OF_STOCK' || err.code === 'ITEM_UNAVAILABLE') { setFormError(`${err.message} Please review your cart.`); reload(); }

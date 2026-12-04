@@ -81,6 +81,52 @@ async function productSitemapResponse(env, ctx) {
 }
 
 
+function withAnalyticsGeo(request) {
+  const cf = request.cf || {};
+  const headers = new Headers(request.headers);
+  const values = {
+    "x-afsana-geo-country": cf.country,
+    "x-afsana-geo-city": cf.city,
+    "x-afsana-geo-region": cf.region,
+    "x-afsana-geo-continent": cf.continent,
+    "x-afsana-geo-timezone": cf.timezone
+  };
+  for (const [key, value] of Object.entries(values)) {
+    if (value) headers.set(key, String(value).slice(0, 100));
+    else headers.delete(key);
+  }
+  return new Request(request, { headers });
+}
+
+async function runAvailabilityCheck(env) {
+  const started = Date.now();
+  let assetOk = false;
+  let assetStatus = 0;
+  let databaseOk = false;
+  try {
+    const response = await env.ASSETS.fetch(new Request(SITE_ORIGIN + "/", { method: "HEAD" }));
+    assetStatus = response.status;
+    assetOk = response.status >= 200 && response.status < 400;
+  } catch {
+    assetOk = false;
+  }
+  try {
+    await mongoStub(env).health();
+    databaseOk = true;
+  } catch {
+    databaseOk = false;
+  }
+  const responseMs = Date.now() - started;
+  await mongoStub(env).recordAvailabilityCheck({
+    ok: assetOk && databaseOk,
+    assetOk,
+    assetStatus,
+    databaseOk,
+    responseMs,
+    at: new Date().toISOString()
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const u = new URL(request.url);
@@ -162,7 +208,8 @@ export default {
       try {
         // Run every API route inside the MongoDB Durable Object. Cloudflare Workers
         // cannot safely reuse a MongoDB TCP socket across unrelated request contexts.
-        const response = await mongoStub(env).fetch(request);
+        const apiRequest = u.pathname === "/api/analytics/events" && request.method === "POST" ? withAnalyticsGeo(request) : request;
+        const response = await mongoStub(env).fetch(apiRequest);
         const headers = new Headers(response.headers);
         const policy = headers.get("Cache-Control") || "";
         const vary = headers.get("Vary") || "";
@@ -307,6 +354,14 @@ export default {
     }
 
     return response;
+  },
+
+  async scheduled(controller, env, ctx) {
+    const task = runAvailabilityCheck(env).catch((error) => {
+      console.error("[afsana-availability] scheduled check failed:", error?.message || error);
+    });
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(task);
+    else await task;
   }
 };
 export { MongoDBConnection };

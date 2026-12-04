@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useCustomer } from '../customer/CustomerAuthContext';
 import { wishlistApi } from '../services';
+import { sendAnalyticsEvent } from './trafficTracking';
 
 const KEY = 'afsana_wishlist_v1';
 const Ctx = createContext(null);
@@ -47,7 +48,7 @@ export function WishlistProvider({ children }) {
     return undefined;
   }, [status]);
 
-  const toggle = useCallback(async (productId) => {
+  const toggle = useCallback(async (productId, product = {}) => {
     const id = String(productId);
     const had = ids.has(id);
     const flip = (on) => setIds((current) => {
@@ -60,6 +61,7 @@ export function WishlistProvider({ children }) {
     // Visitors can save favourites without creating an account. The list remains
     // on this device and is merged into the shopper's account after sign-in.
     flip(!had);
+    if (!had) sendAnalyticsEvent('wishlist_add', { productId: id, productName: String(product.name || '').slice(0, 120), productSlug: String(product.slug || '').slice(0, 120), category: String(product.category || '').slice(0, 120) });
     if (status !== 'authed') return;
 
     try {

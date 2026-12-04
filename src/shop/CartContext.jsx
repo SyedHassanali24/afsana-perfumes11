@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useCustomer } from '../customer/CustomerAuthContext';
 import { cartApi } from '../services';
 import { addItem, setQuantity, removeItem, countItems } from './cartLogic';
+import { sendAnalyticsEvent } from './trafficTracking';
 
 // Guest cart lives in localStorage ({variantId, quantity} only). A signed-in shopper's cart lives on the server;
 // on login the guest cart is merged into it once. Must be rendered INSIDE <CustomerAuthProvider>.
@@ -45,11 +46,14 @@ export function CartProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig, status, serverReady]);
 
-  const add = useCallback((variantId, qty = 1) => setState((s) => ({ ...s, items: addItem(s.items, variantId, qty) })), []);
+  const add = useCallback((variantId, qty = 1, product = {}) => {
+    sendAnalyticsEvent('add_to_cart', { productId: String(product.productId || variantId), productName: product.productName || '', productSlug: product.productSlug || '', category: product.category || '', productPrice: Number(product.productPrice) || 0, quantity: Math.max(1, Number(qty) || 1) });
+    setState((s) => ({ ...s, items: addItem(s.items, variantId, qty) }));
+  }, []);
   const openDrawer = useCallback(() => setDrawerOpen(true), []);
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const setQty = useCallback((variantId, qty) => setState((s) => ({ ...s, items: setQuantity(s.items, variantId, qty) })), []);
-  const remove = useCallback((variantId) => setState((s) => ({ ...s, items: removeItem(s.items, variantId) })), []);
+  const remove = useCallback((variantId) => { sendAnalyticsEvent('remove_from_cart', { productId: String(variantId) }); setState((s) => ({ ...s, items: removeItem(s.items, variantId) })); }, []);
   const setCoupon = useCallback((code) => setState((s) => ({ ...s, couponCode: (code || '').trim().toUpperCase() })), []);
   const clear = useCallback(() => setState(EMPTY), []);
 

@@ -11,6 +11,7 @@ import { Container } from './ui';
 import { productsApi } from '../services';
 import useCmsPublicContent from './useCmsPublicContent';
 import useShopSettings from './useShopSettings';
+import { sendAnalyticsEvent } from './trafficTracking';
 
 const ManagedCmsPage = lazy(() => import('./AfsanaSignatureHome').then((m) => ({ default: m.ManagedCmsPage })));
 const defaultNav=[['/','Home'],['/shop','Collection'],['/discover','Scent finder'],['/journal','Journal'],['/about','The house'],['/gifting','Gifting'],['/contact','Contact']];
@@ -133,7 +134,7 @@ export default function ShopLayout(){
   return()=>{active=false;window.clearTimeout(timer);};
  },[q,search]);
 
- const submit=e=>{e.preventDefault();navigate(q.trim()?'/shop?q='+encodeURIComponent(q.trim()):'/shop');setSearch(false)};
+ const submit=e=>{e.preventDefault();const term=q.trim();if(term.length>=2)sendAnalyticsEvent('site_search',{query:term,resultsCount:suggestions.length,isNoResults:suggestions.length===0});navigate(term?'/shop?q='+encodeURIComponent(term):'/shop');setSearch(false)};
  const icon='icon-btn grid h-10 w-10 place-items-center text-[#100d24]/85 hover:text-[#7357ff] transition focus:outline-none';
 
  return <div className="storefront-theme afsana-reference-storefront min-h-screen bg-white text-[#242424]" data-storefront-design="green-yellow" data-storefront-route={location.pathname}>
