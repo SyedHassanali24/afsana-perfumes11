@@ -35,7 +35,7 @@ function deviceDetails(userAgent) {
 }
 
 const EVENT_TYPES = [
-  'page_view', 'heartbeat', 'engagement', 'product_view', 'add_to_cart', 'remove_from_cart',
+  'page_view', 'banner_view', 'heartbeat', 'engagement', 'product_view', 'add_to_cart', 'remove_from_cart',
   'wishlist_add', 'begin_checkout', 'checkout_error', 'purchase', 'site_search',
   'banner_click', 'cta_click', 'newsletter_signup', 'scent_finder_result', 'coupon_applied',
   'js_error', 'api_error', 'image_error', 'not_found', 'page_performance', 'availability_check',
@@ -307,7 +307,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
   const previousFrom = new Date(from.getTime() - safeDays * 86400000);
   const previousTo = from;
   const [
-    current, previous, products, searches, clicks, vitals, errors, scentFinder,
+    current, previous, products, searches, clicks, bannerPerformance, vitals, errors, scentFinder,
     coupons, citySales, productSessions, wishlistAdds, newsletter, repeatPurchaseRows,
     buyingHours, buyingDays, affiliates, pageEngagement, uptime,
   ] = await Promise.all([
@@ -332,6 +332,12 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
       { $group: { _id: { type: '$event', label: '$meta.buttonLabel', title: '$meta.bannerTitle' }, clicks: { $sum: 1 }, sessions: { $addToSet: '$sessionRef' } } },
       { $project: { _id: 0, type: '$_id.type', label: { $ifNull: ['$_id.label', '$_id.title'] }, clicks: 1, sessions: { $size: '$sessions' } } },
       { $sort: { clicks: -1 } }, { $limit: 15 },
+    ]),
+    AnalyticsEvent.aggregate([
+      { $match: { at: { $gte: from, $lt: to }, event: { $in: ['banner_view', 'banner_click'] } } },
+      { $group: { _id: '$meta.bannerTitle', impressions: { $sum: { $cond: [{ $eq: ['$event', 'banner_view'] }, 1, 0] } }, clicks: { $sum: { $cond: [{ $eq: ['$event', 'banner_click'] }, 1, 0] } }, sessions: { $addToSet: '$sessionRef' } } },
+      { $project: { _id: 0, bannerTitle: '$_id', impressions: 1, clicks: 1, sessions: { $size: '$sessions' }, ctr: { $cond: [{ $gt: ['$impressions', 0] }, { $multiply: [{ $divide: ['$clicks', '$impressions'] }, 100] }, 0] } } },
+      { $sort: { impressions: -1 } }, { $limit: 15 },
     ]),
     AnalyticsEvent.aggregate([
       { $match: { at: { $gte: from, $lt: to }, event: 'page_performance', 'meta.metric': { $in: ['LCP', 'INP', 'CLS', 'TTFB', 'FCP', 'LOAD', 'API_TOTAL'] } } },
@@ -562,6 +568,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
     products: products || [],
     searches: searches || [],
     clicks: clicks || [],
+    bannerPerformance: bannerPerformance || [],
     vitals: vitals || [],
     apiHealth: { requests: rounded(apiRequests, 0), failures: apiErrors, failureRate: apiFailureRate },
     errors: errors || [],
