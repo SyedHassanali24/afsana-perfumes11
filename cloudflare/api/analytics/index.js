@@ -7,7 +7,7 @@ const { z } = require('../../../validation/common');
 
 const safePath = z.string().trim().max(220).refine((value) => value.startsWith('/') && !value.startsWith('//'), 'Invalid page path');
 const eventBody = z.object({
-  event: z.enum(['page_view','heartbeat','engagement','product_view','add_to_cart','remove_from_cart','wishlist_add','begin_checkout','checkout_error','purchase','site_search','banner_click','cta_click','newsletter_signup','scent_finder_result','coupon_applied','js_error','api_error','image_error','not_found','page_performance']).optional().default('page_view'),
+  event: z.enum(['page_view','banner_view','heartbeat','engagement','product_view','add_to_cart','remove_from_cart','wishlist_add','begin_checkout','checkout_error','purchase','site_search','banner_click','cta_click','newsletter_signup','scent_finder_result','coupon_applied','js_error','api_error','image_error','not_found','page_performance']).optional().default('page_view'),
   sessionRef: z.string().trim().min(8).max(100),
   visitorRef: z.string().trim().min(8).max(100).optional().default(''),
   landingPath: safePath.optional().default('/'),
