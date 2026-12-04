@@ -1,7 +1,10 @@
 const clean = (value, max = 120) => String(value || '').trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, max);
 const pathOnly = (value) => {
   const path = clean(value, 220).split(/[?#]/, 1)[0];
-  return path.startsWith('/') && !path.startsWith('//') ? path : '/';
+  if (!path.startsWith('/') || path.startsWith('//')) return '/';
+  return path
+    .replace(/^\/order-success\/[^/]+\/?$/i, '/order-success/:orderNumber')
+    .replace(/^\/account\/orders\/[^/]+\/?$/i, '/account/orders/:orderNumber');
 };
 
 function classifyTrafficSource(utmSource, referrerHost) {
