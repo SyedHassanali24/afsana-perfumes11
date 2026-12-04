@@ -12,6 +12,7 @@ const PERSIST_PREFIX = 'afsana-api-cache:';
 export const CMS_CONTENT_CHANGED_EVENT = 'afsana:cms-content-changed';
 export const CMS_CONTENT_CHANGED_CHANNEL = 'afsana-cms-content';
 export const CMS_CONTENT_CHANGED_STORAGE_KEY = 'afsana:cms-content-changed';
+let cmsContentBroadcastChannel = null;
 
 // Short, browser-local GET caching prevents repeated admin reads when navigating the dashboard.
 // Identity-bound routes are deliberately excluded; the cache is cleared on every auth transition.
@@ -96,9 +97,8 @@ function notifyCmsContentChanged() {
   window.dispatchEvent(new Event(CMS_CONTENT_CHANGED_EVENT));
   try {
     if (typeof BroadcastChannel !== 'undefined') {
-      const channel = new BroadcastChannel(CMS_CONTENT_CHANGED_CHANNEL);
-      channel.postMessage({ type: 'cms-content-changed' });
-      channel.close();
+      cmsContentBroadcastChannel ||= new BroadcastChannel(CMS_CONTENT_CHANGED_CHANNEL);
+      cmsContentBroadcastChannel.postMessage({ type: 'cms-content-changed' });
       return;
     }
   } catch { /* use the storage event when BroadcastChannel is unavailable */ }
