@@ -128,6 +128,13 @@ function downloadCsv(insights) {
     ...insights.products.map((item)=>['product_views',item.name,item.views]),
     ...insights.searches.map((item)=>['search',item.query,item.searches]),
     ...insights.wishlistAdds.map((item)=>['wishlist',item.name,item.saves]),
+    ['newsletter','signups',insights.newsletter?.signups || 0],
+    ['repeat_purchase','rate',insights.repeatPurchases?.repeatPurchaseRate || 0],
+    ...insights.affiliates.map((item)=>['affiliate',item.code,item.purchases]),
+    ...insights.bannerPerformance.map((item)=>['banner_ctr',item.bannerTitle,item.ctr]),
+    ...insights.pageEngagement.map((item)=>['active_time',item.path,item.averageSeconds]),
+    ...insights.buyingHours.map((item)=>['buying_hour',item.hour,item.orders]),
+    ...insights.buyingDays.map((item)=>['buying_day',item.dayName,item.orders]),
     ...insights.errors.map((item)=>['error',item.type+' / '+item.path,item.count]),
   ];
   const csv = rows.map((row)=>row.map((value)=>'"'+String(value ?? '').replace(/"/g,'""')+'"').join(',')).join('\r\n');
@@ -151,7 +158,7 @@ export default function AnalyticsStudio() {
     const entered = campaignDestination.trim() || '/';
     const path = entered.startsWith('/') && !entered.startsWith('//') ? entered : '/';
     const target = new URL(path, window.location.origin);
-    const platformMedium = campaignPlatform === 'youtube' ? 'video' : campaignPlatform === 'whatsapp' ? 'messaging' : 'social';
+    const platformMedium = campaignPlatform === 'youtube' ? 'video' : campaignPlatform === 'whatsapp' ? 'messaging' : campaignPlatform === 'email' ? 'email' : 'social';
     const campaignSlug = String(campaignName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60) || 'afsana-campaign';
     target.searchParams.set('utm_source',campaignPlatform);
     target.searchParams.set('utm_medium',platformMedium);
@@ -352,7 +359,7 @@ export default function AnalyticsStudio() {
               <Panel title="Visitor retention groups" subtitle="Anonymous browsers grouped by number of visits in this period"><Donut data={analytics.retention} dataKey="visitors" nameKey="segment"/><SimpleTable columns={[{key:'segment',label:'Visits'},{key:'visitors',label:'Browsers',align:'right',render:(row)=>fmt(row.visitors)}]} rows={analytics.retention}/></Panel>
               <Panel title="Products explored together" subtitle="Co-viewed or co-purchased in the same anonymous session"><SimpleTable columns={[{key:'pair',label:'Product combination',render:(row)=><span className="font-medium text-[#33394e]">{row.pair}</span>},{key:'sessions',label:'Sessions',align:'right',render:(row)=>fmt(row.sessions)}]} rows={analytics.bundles}/></Panel>
               <Panel title="Coupon usage" subtitle="Coupon codes present on successful tracked purchases"><SimpleTable columns={[{key:'coupon',label:'Coupon'},{key:'uses',label:'Uses',align:'right',render:(row)=>fmt(row.uses)},{key:'revenue',label:'Tracked value',align:'right',render:(row)=>money(row.revenue)}]} rows={analytics.coupons}/></Panel>
-              <Panel title="Affiliate conversion" subtitle="Referral-code visitors compared with tracked purchases"><SimpleTable columns={[{key:'code',label:'Code'},{key:'visitors',label:'Visitors',align:'right',render:(row)=>fmt(row.visitors)},{key:'purchases',label:'Purchases',align:'right',render:(row)=>fmt(row.purchases)},{key:'conversionRate',label:'Conversion',align:'right',render:(row)=>pct(row.conversionRate)}]} rows={analytics.affiliates}/></Panel>
+
               <Panel title="City-wise purchases and tracked value" subtitle="City entered at checkout; revenue is attributed after the order success event"><SimpleTable columns={[{key:'city',label:'City'},{key:'country',label:'Country'},{key:'orders',label:'Purchases',align:'right',render:(row)=>fmt(row.orders)},{key:'revenue',label:'Tracked value',align:'right',render:(row)=>money(row.revenue)}]} rows={analytics.citySales}/></Panel>
               <Panel title="Demand direction" subtitle="Product interest in the selected period, not an inventory forecast"><div className="rounded-xl bg-[#f6f5fb] p-4"><p className="text-[10px] text-[#858da0]">Overall visitor trend</p><b className="mt-1 block text-2xl capitalize text-[#30364b]">{String(analytics.demandTrend?.direction||'not enough data').replaceAll('_',' ')}</b><p className="mt-2 text-xs text-[#7d8498]">{fmt(analytics.demandTrend?.viewsInPeriod)} product views recorded.</p></div><p className="mt-3 text-[10px] leading-5 text-[#8a91a3]">Use product views and add-to-cart trends alongside stock levels before deciding quantities.</p></Panel>
               <Panel title="Popular buying hours" subtitle="Orders by Pakistan Standard Time">
