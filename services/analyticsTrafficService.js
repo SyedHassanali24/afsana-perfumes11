@@ -10,6 +10,11 @@ const SOURCE = {
 };
 const clean = (value, max = 120) => String(value || '').trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, max);
 const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
+const insightsCache = new Map();
+const INSIGHTS_CACHE_TTL_MS = 15000;
+const redactText = (value, max = 160) => clean(value, max)
+  .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]')
+  .replace(/(?:\+?\d[\d\s().-]{7,}\d)/g, '[redacted-number]');
 const rounded = (value, digits = 1) => {
   const factor = Math.pow(10, digits);
   return Math.round(number(value) * factor) / factor;
@@ -77,7 +82,7 @@ async function recordEvent(input = {}, geo = {}, userAgent = '') {
     } else if (['productPrice','productPrice','orderValue','value','pageLoadMs','responseMs','httpStatus','durationMs','quantity','resultsCount'].includes(key)) {
       meta[key] = Math.max(0, Math.min(100000000, number(value)));
     } else {
-      meta[key] = clean(value, key === 'errorMessage' ? 180 : 160);
+      meta[key] = ['query','errorMessage'].includes(key) ? redactText(value, key === 'errorMessage' ? 180 : 120) : clean(value, 160);
     }
   }
   if (input.isNoResults === true) meta.isNoResults = true;
@@ -300,7 +305,7 @@ async function getTrafficSources(days = 30, now = new Date()) {
   };
 }
 
-async function getAnalyticsInsights(days = 30, now = new Date()) {
+async function buildAnalyticsInsights(days = 30, now = new Date()) {
   const safeDays = Math.min(90, Math.max(7, Number(days) || 30));
   const to = new Date(now);
   const from = new Date(to.getTime() - safeDays * 86400000);
@@ -608,6 +613,23 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
     previous: { sessions: previousSessions, purchaseRevenue: number(previousSales.revenue) },
     hasEnoughData: sessions > 0,
   };
+}
+
+async function getAnalyticsInsights(days = 30, now = new Date()) {
+  const safeDays = Math.min(90, Math.max(7, Number(days) || 30));
+  const liveNow = Math.abs(Date.now() - now.getTime()) < 30000;
+  const key = String(safeDays);
+  const cached = liveNow ? insightsCache.get(key) : null;
+  if (cached && cached.expiresAt > Date.now()) return cached.data;
+  const result = await buildAnalyticsInsights(safeDays, now);
+  if (liveNow) {
+    insightsCache.set(key, { data: result, expiresAt: Date.now() + INSIGHTS_CACHE_TTL_MS });
+    if (insightsCache.size > 4) {
+      const oldest = insightsCache.keys().next().value;
+      if (oldest !== undefined) insightsCache.delete(oldest);
+    }
+  }
+  return result;
 }
 
 module.exports = {
