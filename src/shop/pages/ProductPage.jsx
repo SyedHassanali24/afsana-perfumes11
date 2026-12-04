@@ -500,7 +500,7 @@ export default function ProductPage(){
         <div className="afsana-quantity-wrap"><span>QTY</span><QtyStepper value={qty} onChange={setQty} max={v?.available||1}/></div>
         <button disabled={soldOut} onClick={addToCart} className={"afsana-add-to-bag "+(adding?"add-bag-success":"")}>{adding ? "Added to bag" : <>Add to cart <span>↗</span></>}</button>
         <button type="button" disabled={soldOut} onClick={buyNow} className="afsana-buy-now">Buy now</button>
-        <button type="button" onClick={()=>toggle(p.id||p._id)} aria-label={has(p.id||p._id)?'Remove from wishlist':'Add to wishlist'} aria-pressed={has(p.id||p._id)} className="afsana-wishlist-button"><Heart fill={has(p.id||p._id)?'currentColor':'none'} className="w-4 h-4"/></button>
+        <button type="button" onClick={()=>toggle(p.id||p._id,{name:p.name,slug:p.slug,category:productCategory})} aria-label={has(p.id||p._id)?'Remove from wishlist':'Add to wishlist'} aria-pressed={has(p.id||p._id)} className="afsana-wishlist-button"><Heart fill={has(p.id||p._id)?'currentColor':'none'} className="w-4 h-4"/></button>
        </div>
       </div>
       <div className="afsana-product-taxonomy">
