@@ -12,7 +12,7 @@ export default function CmsPage() {
   const [active, setActive] = useState(tabs[0]?.key);
   const section = tabs.find((t) => t.key === active) || tabs[0];
   return (
-    <div className="space-y-6">
+    <div className="afsana-cms-page space-y-6">
       <div>
         <h1 className="font-display text-2xl text-[#182308]">Website content studio</h1>
         <p className="text-sm text-[#182308]-muted mt-1">Manage each website page separately, plus shared reviews, banners, FAQs and announcements.</p>
