@@ -12,6 +12,7 @@ import { useWishlist } from '../WishlistContext';
 import { money } from '../format';
 import AfsanaStopwatch from '../components/AfsanaStopwatch';
 import useTitle from '../useTitle';
+import { sendAnalyticsEvent } from '../trafficTracking';
 import { buildProductJsonLd, getCanonicalUrl } from '../seo';
 
 const notes=(p)=>({top:p?.notes?.top||['Citrus','Saffron'],heart:p?.notes?.heart||['Rose','Jasmine','Spice'],base:p?.notes?.base||['Oud','Amber','Musk','Woods']});
@@ -83,6 +84,7 @@ export default function ProductPage(){
  const p=data?.product, variants=data?.variants||[];
  const productCategory=typeof p?.category==='string'?p.category:(p?.category?.name||p?.categoryId?.name||p?.fragrance?.family||p?.fragrance?.gender||'AFSANA');
  const productTags=Array.isArray(p?.tags)?p.tags.filter(Boolean).slice(0,4):[];
+ useEffect(()=>{if(p?.name)sendAnalyticsEvent('product_view',{productId:String(p.id||p._id||slug),productName:p.name,productSlug:slug,category:productCategory,productPrice:Number(p.price||p.basePrice||0)});},[p?.id,p?._id,p?.name,slug,productCategory]);
  const productShareUrl=typeof window!=='undefined'?window.location.href:'';
  useEffect(()=>{if(variants.length){setVid((variants.find(v=>v.available>0)||variants[0]).id);setQty(1);setImg(0)}},[data]);
  const productMedia=useMemo(()=>normaliseProductMedia(p),[p]);
@@ -122,8 +124,9 @@ export default function ProductPage(){
  },[product3dUrl,modelViewerReady]);
  const ratingAvg=Number(p?.ratingAvg||0),ratingCount=Number(p?.ratingCount||0);
  const v=variants.find(x=>x.id===vid), hasSalePrice=Boolean(v&&v.salePrice>0&&v.salePrice<v.price), price=v&&(hasSalePrice?v.salePrice:v.price), discountPct=hasSalePrice?Math.round((1-v.salePrice/v.price)*100):0, soldOut=!v||v.available<=0, ns=notes(p);
- const addToCart=()=>{if(v&&!soldOut){add(v.id,qty);setAdding(true);openDrawer();window.setTimeout(()=>setAdding(false),650)}};
- const buyNow=()=>{if(v&&!soldOut){add(v.id,qty);navigate('/checkout')}};
+ const analyticsProduct={productId:String(p?.id||p?._id||slug),productName:p?.name||'',productSlug:slug,category:productCategory,productPrice:Number(price||0),quantity:qty};
+ const addToCart=()=>{if(v&&!soldOut){add(v.id,qty,analyticsProduct);setAdding(true);openDrawer();window.setTimeout(()=>setAdding(false),650)}};
+ const buyNow=()=>{if(v&&!soldOut){add(v.id,qty,analyticsProduct);navigate('/checkout')}};
  const imageMedia=useMemo(()=>media.filter(m=>m?.url&&m.kind!=='video'&&!/\.(mp4|webm|mov)(\?|$)/i.test(m.url)),[media]);
  const activeMedia=media[img]||media[0]||null;
  const productCanonicalUrl=getCanonicalUrl(typeof window!=='undefined'?window.location.pathname:'/',p?.seo?.canonicalUrl);
