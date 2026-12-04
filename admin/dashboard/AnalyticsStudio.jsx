@@ -127,6 +127,7 @@ function downloadCsv(insights) {
     ...insights.sources.map((item)=>['source',item.source,item.sessions]),
     ...insights.products.map((item)=>['product_views',item.name,item.views]),
     ...insights.searches.map((item)=>['search',item.query,item.searches]),
+    ...insights.wishlistAdds.map((item)=>['wishlist',item.name,item.saves]),
     ...insights.errors.map((item)=>['error',item.type+' / '+item.path,item.count]),
   ];
   const csv = rows.map((row)=>row.map((value)=>'"'+String(value ?? '').replace(/"/g,'""')+'"').join(',')).join('\r\n');
@@ -245,7 +246,7 @@ export default function AnalyticsStudio() {
 
           {tab==='behaviour' && <>
             <SectionHeading eyebrow="On-site behaviour" title="What visitors explore" subtitle="Product interest, searches, content clicks and scent preferences."/>
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4"><Metric label="Product view sessions" value={fmt(funnel.productViewSessions)} icon={Eye}/><Metric label="Cart sessions" value={fmt(funnel.cartSessions)} icon={Package} tone="green"/><Metric label="Tracked searches" value={fmt((analytics.searches||[]).reduce((sum,item)=>sum+item.searches,0))} icon={Search} tone="blue"/><Metric label="Banner & CTA clicks" value={fmt((analytics.clicks||[]).reduce((sum,item)=>sum+item.clicks,0))} icon={MousePointerClick} tone="amber"/></div>
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-5"><Metric label="Product view sessions" value={fmt(funnel.productViewSessions)} icon={Eye}/><Metric label="Cart sessions" value={fmt(funnel.cartSessions)} icon={Package} tone="green"/><Metric label="Wishlist saves" value={fmt((analytics.wishlistAdds||[]).reduce((sum,item)=>sum+Number(item.saves||0),0))} icon={Heart} tone="rose"/><Metric label="Tracked searches" value={fmt((analytics.searches||[]).reduce((sum,item)=>sum+item.searches,0))} icon={Search} tone="blue"/><Metric label="Banner & CTA clicks" value={fmt((analytics.clicks||[]).reduce((sum,item)=>sum+item.clicks,0))} icon={MousePointerClick} tone="amber"/></div>
             <div className="grid gap-4 xl:grid-cols-2">
               <Panel title="Most viewed products" subtitle="Product page interest, not sales ranking"><SimpleTable columns={[{key:'name',label:'Fragrance',render:(row)=><span className="font-medium text-[#343950]">{row.name||'Unknown product'}</span>},{key:'category',label:'Category'},{key:'views',label:'Views',align:'right',render:(row)=>fmt(row.views)},{key:'addToCart',label:'Added to cart',align:'right',render:(row)=>fmt(row.addToCart)}]} rows={analytics.products}/></Panel>
               <Panel title="Product interest rate" subtitle="Add-to-cart events divided by detail-page views"><BarRows data={analytics.products.slice(0,8)} nameKey="name" valueKey="views" color="#16a37a"/></Panel>
