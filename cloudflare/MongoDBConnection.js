@@ -48,6 +48,24 @@ export class MongoDBConnection extends DurableObject {
     return dbHealth(this.env);
   }
 
+  async recordAvailabilityCheck(check = {}) {
+    const db = await connectMongo(this.env);
+    await db.collection("analyticsevents").insertOne({
+      event: "availability_check",
+      sessionRef: "__uptime_monitor__",
+      visitorRef: "__uptime_monitor__",
+      meta: {
+        ok: check.ok === true,
+        assetOk: check.assetOk === true,
+        assetStatus: Number(check.assetStatus) || 0,
+        databaseOk: check.databaseOk === true,
+        responseMs: Math.max(0, Math.min(120000, Number(check.responseMs) || 0))
+      },
+      at: check.at ? new Date(check.at) : new Date()
+    });
+    return { stored: true };
+  }
+
   async publicProductSitemapEntries() {
     const db = await connectMongo(this.env);
     return db.collection("products")
