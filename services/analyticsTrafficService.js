@@ -308,7 +308,8 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
   const previousTo = from;
   const [
     current, previous, products, searches, clicks, vitals, errors, scentFinder,
-    coupons, citySales, productSessions, uptime, wishlistAdds,
+    coupons, citySales, productSessions, uptime, wishlistAdds, newsletter, repeatPurchaseRows,
+    buyingHours, buyingDays, affiliates,
   ] = await Promise.all([
     getSessionStats(from, to, to),
     getSessionStats(previousFrom, previousTo, from),
@@ -376,6 +377,36 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
       { $group: { _id: '$meta.productName', productId: { $first: '$meta.productId' }, saves: { $sum: 1 } } },
       { $project: { _id: 0, name: '$_id', productId: 1, saves: 1 } },
       { $sort: { saves: -1 } }, { $limit: 12 },
+    ]),
+    AnalyticsEvent.aggregate([
+      { $match: { event: 'newsletter_signup', at: { $gte: from, $lt: to } } },
+      { $group: { _id: null, signups: { $sum: 1 }, visitors: { $addToSet: '$visitorRef' } } },
+      { $project: { _id: 0, signups: 1, uniqueVisitors: { $size: '$visitors' } } },
+    ]),
+    AnalyticsEvent.aggregate([
+      { $match: { event: 'purchase', visitorRef: { $type: 'string', $ne: '' }, at: { $gte: from, $lt: to } } },
+      { $group: { _id: '$visitorRef', orders: { $sum: 1 } } },
+      { $group: { _id: null, purchasers: { $sum: 1 }, repeatPurchasers: { $sum: { $cond: [{ $gt: ['$orders', 1] }, 1, 0] } }, orderEvents: { $sum: '$orders' } } },
+      { $project: { _id: 0, purchasers: 1, repeatPurchasers: 1, orderEvents: 1 } },
+    ]),
+    AnalyticsEvent.aggregate([
+      { $match: { event: 'purchase', at: { $gte: from, $lt: to } } },
+      { $group: { _id: { $hour: { date: '$at', timezone: 'Asia/Karachi' } }, orders: { $sum: 1 }, revenue: { $sum: '$meta.orderValue' } } },
+      { $project: { _id: 0, hour: '$_id', orders: 1, revenue: 1 } },
+      { $sort: { hour: 1 } },
+    ]),
+    AnalyticsEvent.aggregate([
+      { $match: { event: 'purchase', at: { $gte: from, $lt: to } } },
+      { $group: { _id: { $dayOfWeek: { date: '$at', timezone: 'Asia/Karachi' } }, orders: { $sum: 1 }, revenue: { $sum: '$meta.orderValue' } } },
+      { $project: { _id: 0, day: '$_id', orders: 1, revenue: 1 } },
+      { $sort: { day: 1 } },
+    ]),
+    AnalyticsEvent.aggregate([
+      { $match: { at: { $gte: from, $lt: to }, 'meta.affiliateCode': { $type: 'string', $ne: '' } } },
+      { $group: { _id: '$meta.affiliateCode', visitors: { $addToSet: '$visitorRef' }, sessions: { $addToSet: '$sessionRef' }, purchases: { $sum: { $cond: [{ $eq: ['$event', 'purchase'] }, 1, 0] } }, purchaseRevenue: { $sum: { $cond: [{ $eq: ['$event', 'purchase'] }, { $ifNull: ['$meta.orderValue', 0] }, 0] } } } },
+      { $project: { _id: 0, code: '$_id', visitors: { $size: '$visitors' }, sessions: { $size: '$sessions' }, purchases: 1, purchaseRevenue: 1 } },
+      { $sort: { purchases: -1, sessions: -1 } },
+      { $limit: 20 },
     ]),
     AnalyticsEvent.aggregate([
       { $match: { event: 'availability_check', at: { $gte: from, $lt: to } } },
@@ -535,6 +566,16 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
     errors: errors || [],
     scentFinder: scentFinder || [],
     wishlistAdds: wishlistAdds || [],
+    newsletter: newsletter?.[0] || { signups: 0, uniqueVisitors: 0 },
+    repeatPurchases: (() => {
+      const row = repeatPurchaseRows?.[0] || {};
+      const purchasers = number(row.purchasers);
+      const repeat = number(row.repeatPurchasers);
+      return { purchasers, repeatPurchasers: repeat, repeatPurchaseRate: pct(repeat, purchasers), orderEvents: number(row.orderEvents) };
+    })(),
+    buyingHours: buyingHours || [],
+    buyingDays: (buyingDays || []).map((item) => ({ ...item, dayName: ['','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][Number(item.day)] || 'Unknown' })),
+    affiliates: (affiliates || []).map((item) => ({ ...item, conversionRate: pct(item.purchases, item.sessions) })),
     wishlistAdds: wishlistAdds || [],
     coupons: coupons || [],
     citySales: citySales || [],
