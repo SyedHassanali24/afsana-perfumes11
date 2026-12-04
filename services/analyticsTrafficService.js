@@ -20,6 +20,9 @@ const rounded = (value, digits = 1) => {
   return Math.round(number(value) * factor) / factor;
 };
 const pct = (part, total) => total > 0 ? rounded((part / total) * 100) : 0;
+const safeTargetPath = (value) => clean(value, 220).split(/[?#]/, 1)[0]
+  .replace(/^\/order-success\/[^/]+\/?$/i, '/order-success/:orderNumber')
+  .replace(/^\/account\/orders\/[^/]+\/?$/i, '/account/orders/:orderNumber');
 const dateKey = (value) => value instanceof Date ? value.toISOString().slice(0, 10) : String(value || '').slice(0, 10);
 
 function sourceIdentity(value) {
@@ -84,7 +87,7 @@ async function recordEvent(input = {}, geo = {}, userAgent = '') {
     } else if (['productPrice','orderValue','value','pageLoadMs','responseMs','httpStatus','durationMs','quantity','resultsCount'].includes(key)) {
       meta[key] = Math.max(0, Math.min(100000000, number(value)));
     } else {
-      meta[key] = ['query','errorMessage','buttonLabel','bannerTitle'].includes(key) ? redactText(value, key === 'errorMessage' ? 180 : 120) : clean(value, 160);
+      meta[key] = key === 'targetPath' ? safeTargetPath(value) : ['query','errorMessage','buttonLabel','bannerTitle'].includes(key) ? redactText(value, key === 'errorMessage' ? 180 : 120) : clean(value, 160);
     }
   }
   if (input.isNoResults === true) meta.isNoResults = true;
