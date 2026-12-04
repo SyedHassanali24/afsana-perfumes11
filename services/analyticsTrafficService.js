@@ -332,9 +332,9 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
       { $sort: { clicks: -1 } }, { $limit: 15 },
     ]),
     AnalyticsEvent.aggregate([
-      { $match: { at: { $gte: from, $lt: to }, event: 'page_performance', 'meta.metric': { $in: ['LCP', 'INP', 'CLS', 'TTFB', 'FCP'] } } },
-      { $group: { _id: { metric: '$meta.metric', path: '$meta.path' }, average: { $avg: '$meta.value' }, samples: { $sum: 1 }, maximum: { $max: '$meta.value' } } },
-      { $project: { _id: 0, metric: '$_id.metric', path: '$_id.path', average: 1, samples: 1, maximum: 1 } },
+      { $match: { at: { $gte: from, $lt: to }, event: 'page_performance', 'meta.metric': { $in: ['LCP', 'INP', 'CLS', 'TTFB', 'FCP', 'LOAD'] } } },
+      { $group: { _id: { metric: '$meta.metric', path: '$meta.path', device: '$meta.deviceType' }, average: { $avg: '$meta.value' }, samples: { $sum: 1 }, maximum: { $max: '$meta.value' } } },
+      { $project: { _id: 0, metric: '$_id.metric', path: '$_id.path', device: '$_id.device', average: 1, samples: 1, maximum: 1 } },
       { $sort: { metric: 1, average: -1 } },
     ]),
     AnalyticsEvent.aggregate([
