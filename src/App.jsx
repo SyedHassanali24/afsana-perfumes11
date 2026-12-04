@@ -111,11 +111,16 @@ function TrafficTracker() {
 
     const track = () => {
       if (cancelled) return;
-      trackStorefrontPageView(location.pathname, location.search);
+      const route = location.pathname;
+      const fixedRoutes = new Set(['/','/shop','/discover','/journal','/about','/gifting','/contact','/cart','/checkout','/track','/privacy-policy','/data-deletion','/terms-of-service','/login','/register','/forgot-password','/reset-password','/wishlist','/account']);
+      const dynamicRoute = /^\/(?:product|journal|order-success|account\/orders)\/[^/]+\/?$/.test(route);
+      if (fixedRoutes.has(route) || dynamicRoute) trackStorefrontPageView(route, location.search);
+      else sendAnalyticsEvent('not_found', { errorType: '404', errorMessage: 'Storefront route not found.' });
       const nav = performance.getEntriesByType?.('navigation')?.[0];
       if (nav && nav.responseStart >= nav.requestStart) {
         sendAnalyticsEvent('page_performance', { metric: 'TTFB', value: Math.round(nav.responseStart - nav.requestStart) });
       }
+      if (nav && nav.loadEventEnd > 0) sendAnalyticsEvent('page_performance', { metric: 'LOAD', value: Math.round(nav.loadEventEnd) });
       const fcp = performance.getEntriesByName?.('first-contentful-paint')?.[0];
       if (fcp) sendAnalyticsEvent('page_performance', { metric: 'FCP', value: Math.round(fcp.startTime) });
     };
