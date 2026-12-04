@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Sparkles, X, Instagram, Facebook, Youtube, Music2, Pin, Volume2, VolumeX } from 'lucide-react';
 import useApi from '../hooks/useApi';
-import { productsApi, cmsPublicApi, reviewsApi, aiConciergeApi } from '../services';
+import { productsApi, reviewsApi, aiConciergeApi } from '../services';
+import useCmsPublicContent from './useCmsPublicContent';
 import useShopSettings from './useShopSettings';
 import ProductCard from './ProductCard';
 import NewsletterSubscription from './components/NewsletterSubscription';
@@ -621,6 +622,8 @@ function ReferenceHero({ section, config, products }) {
 function CmsSection({ section, products, faq, referenceAssets = {}, shopSettings = null }) {
   const [objectsIndex, setObjectsIndex] = useState(0);
   const c = { ...referenceAssets, ...(section.config || {}) };
+  const isSubPage = Boolean(section.pageKey && section.pageKey !== 'home');
+  const hasCustomBannerImage = Boolean(String(c.imageUrl || '').trim() || String(c.mobileImageUrl || '').trim());
   const align = c.align === 'center' ? 'text-center items-center' : c.align === 'right' ? 'text-right items-end' : 'text-left items-start';
   const style = {
     width: `${Math.min(100, Math.max(20, Number(c.width) || 100))}%`,
@@ -962,7 +965,7 @@ function CmsSection({ section, products, faq, referenceAssets = {}, shopSettings
   if (section.type === 'split_story') {
     const editorialPage = ['discover','journal','house','gifting'].includes(section.pageKey);
     const houseProduct = editorialPage ? catalogProductAt(products, 1) : null;
-    const storyImage = editorialPage ? catalogImage(houseProduct) : (c.aboutStoryImageUrl || c.imageUrl || '');
+    const storyImage = c.aboutStoryImageUrl || c.imageUrl || (editorialPage ? catalogImage(houseProduct) : '');
     return <section className="afsana-ref-story"><div className="container-xl grid items-center gap-12 lg:grid-cols-2">
       <div className="afsana-ref-story-copy">
         <Eyebrow>{c.eyebrow || (editorialPage ? 'THE AFSANA PHILOSOPHY' : 'OUR PHILOSOPHY')}</Eyebrow>
@@ -1012,8 +1015,7 @@ function CmsSection({ section, products, faq, referenceAssets = {}, shopSettings
       </div></div>
     </section>;
   }
-  // On The House page, respect the campaign image explicitly uploaded in CMS.
-  // Other editorial pages retain their existing product-led hero rendering.
+  // The House campaign image is an explicit CMS asset and takes priority over legacy hero layouts.
   if (section.pageKey === 'house' && ['hero', 'image_banner'].includes(section.type) && c.imageUrl) {
     return <section aria-label="The House campaign hero" className="relative overflow-hidden bg-[#120d0a]">
       <picture>
@@ -1031,30 +1033,14 @@ function CmsSection({ section, products, faq, referenceAssets = {}, shopSettings
       </picture>
     </section>;
   }
-  if (section.type === 'hero' && ['reference','inner'].includes(c.layout)) return <ReferenceHero section={section} config={c} products={products}/>;
+  // Remove legacy sub-page placeholders. A CMS-authored banner must have its own image.
+  if (isSubPage && ['hero', 'image_banner'].includes(section.type) && !hasCustomBannerImage) return null;
+  // Preserve the original reference hero on Home; sub-pages use their own CMS image.
+  if (section.type === 'hero' && ['reference','inner'].includes(c.layout) && !(isSubPage && c.layout === 'inner')) return <ReferenceHero section={section} config={c} products={products}/>;
   if (['hero','image_banner','split_story','lookbook'].includes(section.type)) {
-    const editorialPage = ['discover','journal','house','gifting'].includes(section.pageKey);
-    const pageProduct = editorialPage ? catalogProductForEditorialPage(products, section.pageKey) : null;
-    const pageProductImage = catalogImage(pageProduct);
-    if (editorialPage) return <section className="afsana-ref-inner-hero afsana-ref-inner-hero-catalog">
-      <div className="afsana-ref-inner-overlay"/>
-      <div className="container-xl afsana-ref-inner-catalog-grid relative z-10">
-        <div className="afsana-ref-inner-catalog-copy">
-          <p className="afsana-ref-eyebrow">{c.eyebrow || 'THE ART OF SCENT'}</p>
-          <h1>{section.title || 'A world in every note.'}</h1>
-          {c.subtitle && <p>{c.subtitle}</p>}
-          {c.body && <p>{c.body}</p>}
-          {btn}
-        </div>
-        <div className="afsana-ref-inner-catalog-product">
-          {pageProductImage ? <Link to={catalogProductLink(pageProduct)} aria-label={`Explore ${pageProduct.name}`}><img src={pageProductImage} srcSet={responsiveUnsplashSrcSet(pageProductImage, 68)} sizes="(max-width: 700px) 90vw, 42vw" alt={pageProduct.name || 'AFSANA perfume'} width="900" height="1200" loading="eager" decoding="async" fetchPriority="high"/></Link> : <div className="afsana-ref-inner-product-pending"><b>AFSANA</b><span>THE ART OF SCENT</span></div>}
-          {pageProduct?.name && <p>{pageProduct.name}</p>}
-        </div>
-      </div>
-    </section>;
     return <section className={section.type==='hero' ? 'relative overflow-hidden bg-[#182308] text-white' : 'relative overflow-hidden bg-[#faf8f4]'}>
       <div className="absolute inset-0">{c.imageUrl && <picture><source media="(max-width: 700px)" srcSet={responsiveUnsplashSrcSet(c.mobileImageUrl || c.imageUrl, 68) || (c.mobileImageUrl || c.imageUrl)} sizes="100vw"/><img src={c.imageUrl} srcSet={responsiveUnsplashSrcSet(c.imageUrl, 68)} sizes="100vw" alt="" width="1600" height="900" loading={section.type === 'hero' ? 'eager' : 'lazy'} fetchPriority={section.type === 'hero' ? 'high' : 'auto'} decoding="async" className="h-full w-full object-cover"/></picture>}<div className={`absolute inset-0 ${section.type==='hero' ? 'bg-[linear-gradient(90deg,rgba(24,35,8,.98),rgba(38,62,14,.72),rgba(24,35,8,.25))]' : 'bg-black/25'}`}/></div>
-      <div className="container-xl relative" style={style}><div className={`flex min-h-[520px] flex-col justify-center ${align}`}><Eyebrow light={section.type==='hero'}>{c.eyebrow || 'THE ART OF SCENT'}</Eyebrow><h2 className="mt-5 max-w-5xl font-display text-5xl sm:text-8xl leading-[.9]">{section.title || 'SCENTS WITH A STORY.'}</h2>{c.subtitle && <p className="mt-6 max-w-2xl text-sm leading-7 opacity-75">{c.subtitle}</p>}{c.body && <p className="mt-3 max-w-2xl text-sm leading-7 opacity-70">{c.body}</p>}{btn}</div></div>
+      <div className="container-xl relative" style={style}><div className={`flex min-h-[520px] flex-col justify-center ${align}`}>{(section.type === 'hero' || section.title || c.subtitle || c.body) && <Eyebrow light={section.type==='hero'}>{c.eyebrow || 'THE ART OF SCENT'}</Eyebrow>}{(section.title || section.type === 'hero') && <h2 className="mt-5 max-w-5xl font-display text-5xl sm:text-8xl leading-[.9]">{section.title || 'SCENTS WITH A STORY.'}</h2>}{c.subtitle && <p className="mt-6 max-w-2xl text-sm leading-7 opacity-75">{c.subtitle}</p>}{c.body && <p className="mt-3 max-w-2xl text-sm leading-7 opacity-70">{c.body}</p>}{btn}</div></div>
     </section>;
   }
   return null;
@@ -1191,7 +1177,7 @@ function readCmsPreview() {
 }
 
 export function ManagedCmsPage({ pageKey, fallback = null }) {
-  const { data } = useApi(() => cmsPublicApi.content(), [pageKey]);
+  const { data } = useCmsPublicContent();
   const preview = readCmsPreview();
   const queryPage = new URLSearchParams(window.location.search).get('afsanaPageKey');
   const previewSections = Array.isArray(preview?.layouts?.[pageKey]) ? preview.layouts[pageKey] : preview && (queryPage || preview.pageKey || 'home') === pageKey ? preview.sections : null;
@@ -1248,7 +1234,7 @@ export function ScentFinderPage(){
 }
 
 export default function AfsanaSignatureHome(){
-  const { data, loading } = useApi(() => cmsPublicApi.content(), []);
+  const { data, loading } = useCmsPublicContent();
   const preview = readCmsPreview();
   const previewSections = Array.isArray(preview?.layouts?.home) ? preview.layouts.home : preview && (new URLSearchParams(window.location.search).get('afsanaPageKey') || preview.pageKey || 'home') === 'home' ? preview.sections : null;
   useEffect(() => {
