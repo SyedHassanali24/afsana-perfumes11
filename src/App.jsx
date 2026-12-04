@@ -103,6 +103,8 @@ function TrafficTracker() {
     let heartbeatId = null;
     let cancelled = false;
     let lastActiveAt = Date.now();
+    const pageStartedAt = performance.now();
+    let apiRequestCount = 0;
     let lcp = 0;
     let cls = 0;
     let inp = 0;
@@ -138,12 +140,21 @@ function TrafficTracker() {
       if (lcp > 0) sendAnalyticsEvent('page_performance', { metric: 'LCP', value: Math.round(lcp) });
       if (cls > 0) sendAnalyticsEvent('page_performance', { metric: 'CLS', value: Math.round(cls * 1000) / 1000 });
       if (inp > 0) sendAnalyticsEvent('page_performance', { metric: 'INP', value: Math.round(inp) });
+      sendAnalyticsEvent('page_performance', { metric: 'API_TOTAL', value: apiRequestCount });
       observers.forEach((observer) => observer.disconnect());
     };
 
     observe((entries) => entries.forEach((entry) => { lcp = Math.max(lcp, entry.startTime || 0); }), { type: 'largest-contentful-paint', buffered: true });
     observe((entries) => entries.forEach((entry) => { if (!entry.hadRecentInput) cls += entry.value || 0; }), { type: 'layout-shift', buffered: true });
     observe((entries) => entries.forEach((entry) => { inp = Math.max(inp, entry.duration || 0); }), { type: 'event', buffered: true, durationThreshold: 40 });
+    observe((entries) => entries.forEach((entry) => {
+      if (entry.startTime < pageStartedAt) return;
+      try {
+        const url = new URL(entry.name, window.location.origin);
+        if (url.origin === window.location.origin && url.pathname.startsWith('/api/') && ['fetch','xmlhttprequest'].includes(entry.initiatorType)) apiRequestCount += 1;
+      } catch { /* ignore malformed resource entries */ }
+    }), { type: 'resource', buffered: true });
+
 
     if (typeof window.requestIdleCallback === 'function') idleId = window.requestIdleCallback(track, { timeout: 2500 });
     else timerId = window.setTimeout(track, 1200);
