@@ -12,7 +12,7 @@ const sortNum = (v) => (String(v).trim() === '' ? 0 : Number(v));
 const datesIn = (i) => ({ startsAt: toDateInput(i.startsAt), endsAt: toDateInput(i.endsAt) });
 const datesOut = (f) => ({ startsAt: startOfDayIso(f.startsAt), endsAt: endOfDayIso(f.endsAt) });
 const cleanLink = (v) => { const t = String(v || '').trim(); return t === '' ? null : (/^(https?:\/\/|\/|#)/i.test(t) ? t : null); };
-const cleanImage = (v) => { const t = String(v || '').trim(); return t === '' ? null : (/^https?:\/\//i.test(t) ? t : null); };
+const cleanImage = (v) => { const t = String(v || '').trim(); return t === '' ? null : (/^https?:\/\/[^\s/$.?#][^\s]*$/i.test(t) || /^\/[^\s/][^\s]*$/.test(t) || t === '/' ? t : null); };
 
 export const RESOURCE_KEYS = ['banners', 'faqs', 'announcements'];
 
