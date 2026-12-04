@@ -28,11 +28,15 @@ TURNSTILE_SITE_KEY = "0x4AAAAAAF06iSkhZh8g9mEb"
 
 [[durable_objects.bindings]]
 name = "MONGODB_CONNECTION"
-class_name = "MongoDBConnection"
+class_name = "MongoDBConnectionV2"
 
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["MongoDBConnection"]
+
+[[migrations]]
+tag = "v2"
+renamed_classes = [{ from = "MongoDBConnection", to = "MongoDBConnectionV2" }]
 
 [placement]
 mode = "smart"

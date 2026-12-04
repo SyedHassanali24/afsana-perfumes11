@@ -1,5 +1,5 @@
 // Hassan storefront visual baseline redeploy sync
-import { MongoDBConnection } from "./MongoDBConnection.js";
+import { MongoDBConnectionV2 } from "./MongoDBConnection.js";
 import { corsHeaders, securityHeaders } from "./security.js";
 import { buildProductSitemapXml } from "./product-sitemap.js";
 import { getEdgePageMetadata } from "./seo-html.js";
@@ -364,4 +364,4 @@ export default {
     else await task;
   }
 };
-export { MongoDBConnection };
+export { MongoDBConnectionV2 };
