@@ -332,7 +332,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
       { $sort: { clicks: -1 } }, { $limit: 15 },
     ]),
     AnalyticsEvent.aggregate([
-      { $match: { at: { $gte: from, $lt: to }, event: 'page_performance', 'meta.metric': { $in: ['LCP', 'INP', 'CLS', 'TTFB', 'FCP', 'LOAD'] } } },
+      { $match: { at: { $gte: from, $lt: to }, event: 'page_performance', 'meta.metric': { $in: ['LCP', 'INP', 'CLS', 'TTFB', 'FCP', 'LOAD', 'API_TOTAL'] } } },
       { $group: { _id: { metric: '$meta.metric', path: '$meta.path', device: '$meta.deviceType' }, average: { $avg: '$meta.value' }, samples: { $sum: 1 }, maximum: { $max: '$meta.value' } } },
       { $project: { _id: 0, metric: '$_id.metric', path: '$_id.path', device: '$_id.device', average: 1, samples: 1, maximum: 1 } },
       { $sort: { metric: 1, average: -1 } },
@@ -444,6 +444,9 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
     return { country: item.country, visitors: number(item.visitors), previousVisitors: prior, growthPct: prior > 0 ? rounded(((number(item.visitors) - prior) / prior) * 100) : null };
   }).sort((a, b) => b.visitors - a.visitors).slice(0, 10);
   const errorsCount = (errors || []).reduce((sum, row) => sum + number(row.count), 0);
+  const apiErrors = (errors || []).filter((row) => row.type === 'api_error').reduce((sum, row) => sum + number(row.count), 0);
+  const apiRequests = (vitals || []).filter((row) => row.metric === 'API_TOTAL').reduce((sum, row) => sum + number(row.average) * number(row.samples), 0);
+  const apiFailureRate = apiRequests > 0 ? pct(apiErrors, apiRequests) : null;
   const alerts = [];
   if (trafficChange !== null && trafficChange >= 50) alerts.push({ type: 'traffic_spike', severity: 'info', title: 'Traffic spike', detail: 'Visits are up ' + trafficChange + '% compared with the previous 7-day period.' });
   if (trafficChange !== null && trafficChange <= -30) alerts.push({ type: 'traffic_drop', severity: 'warning', title: 'Traffic drop', detail: 'Visits are down ' + Math.abs(trafficChange) + '% compared with the previous 7-day period.' });
@@ -527,6 +530,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
     searches: searches || [],
     clicks: clicks || [],
     vitals: vitals || [],
+    apiHealth: { requests: rounded(apiRequests, 0), failures: apiErrors, failureRate: apiFailureRate },
     errors: errors || [],
     scentFinder: scentFinder || [],
     wishlistAdds: wishlistAdds || [],
