@@ -61,7 +61,7 @@ async function recordEvent(input = {}, geo = {}, userAgent = '') {
   const allowedFields = [
     'productId','productName','productSlug','category','productPrice','quantity',
     'query','resultsCount','bannerId','bannerTitle','buttonLabel','targetPath',
-    'metric','value','errorType','errorMessage','status','orderValue','couponCode','checkoutCity','scentNotes',
+    'metric','value','errorType','errorMessage','status','orderValue','couponCode','checkoutCity',
     'products','scentFamily','scentNotes','pageLoadMs','responseMs','httpStatus',
     'durationMs','campaignContent','affiliateCode',
   ];
@@ -365,6 +365,12 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
       { $match: { 'products.1': { $exists: true } } }, { $limit: 5000 },
     ]),
     AnalyticsEvent.aggregate([
+      { $match: { event: 'wishlist_add', at: { $gte: from, $lt: to } } },
+      { $group: { _id: '$meta.productName', productId: { $first: '$meta.productId' }, saves: { $sum: 1 } } },
+      { $project: { _id: 0, name: '$_id', productId: 1, saves: 1 } },
+      { $sort: { saves: -1 } }, { $limit: 12 },
+    ]),
+    AnalyticsEvent.aggregate([
       { $match: { event: 'availability_check', at: { $gte: from, $lt: to } } },
       { $group: { _id: null, checks: { $sum: 1 }, passed: { $sum: { $cond: [{ $eq: ['$meta.ok', true] }, 1, 0] } },
         averageResponseMs: { $avg: '$meta.responseMs' }, lastCheckAt: { $max: '$at' } } },
@@ -426,26 +432,53 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
   const currentSales = purchaseRevenueRow?.[0] || {};
   const previousSales = previousPurchaseRevenue?.[0] || {};
   const salesChange = number(previousSales.revenue) > 0 ? rounded(((number(currentSales.revenue) - number(previousSales.revenue)) / number(previousSales.revenue)) * 100) : null;
-  const countryGrowth = (current.countries || []).slice(0, 5);
+  const previousCountryVisitors = new Map((previous.countries || []).map((item) => [String(item._id || ''), number(item.visitors)]));
+  const countryGrowth = (current.countries || []).map((item) => {
+    const prior = previousCountryVisitors.get(String(item._id || '')) || 0;
+    return { country: item._id, visitors: number(item.visitors), previousVisitors: prior, growthPct: prior > 0 ? rounded(((number(item.visitors) - prior) / prior) * 100) : null };
+  }).sort((a, b) => b.visitors - a.visitors).slice(0, 10);
   const errorsCount = (errors || []).reduce((sum, row) => sum + number(row.count), 0);
   const alerts = [];
   if (trafficChange !== null && trafficChange >= 50) alerts.push({ type: 'traffic_spike', severity: 'info', title: 'Traffic spike', detail: 'Visits are up ' + trafficChange + '% compared with the previous 7-day period.' });
   if (trafficChange !== null && trafficChange <= -30) alerts.push({ type: 'traffic_drop', severity: 'warning', title: 'Traffic drop', detail: 'Visits are down ' + Math.abs(trafficChange) + '% compared with the previous 7-day period.' });
   if (salesChange !== null && salesChange <= -20) alerts.push({ type: 'sales_drop', severity: 'warning', title: 'Attributed sales are down', detail: 'Tracked purchase revenue is down ' + Math.abs(salesChange) + '% versus the previous period.' });
+  const growingCountry = countryGrowth.find((item) => item.previousVisitors > 0 && item.growthPct >= 50 && item.visitors >= 5);
+  if (growingCountry) alerts.push({ type: 'country_growth', severity: 'info', title: 'Audience growing in ' + growingCountry.country, detail: growingCountry.visitors + ' visitors were recorded, up ' + growingCountry.growthPct + '% versus the previous period.' });
   if (funnel.cartAbandonmentRate >= 65 && cartSessions >= 5) alerts.push({ type: 'cart_abandonment', severity: 'warning', title: 'High cart abandonment', detail: Math.round(funnel.cartAbandonmentRate) + '% of sessions that add to cart do not start checkout.' });
   if ((products?.[0]?.views || 0) > 0) alerts.push({ type: 'top_product', severity: 'info', title: 'Most viewed fragrance', detail: products[0].name + ' has ' + products[0].views + ' tracked product views.' });
   if (errorsCount >= 5) alerts.push({ type: 'website_errors', severity: 'warning', title: 'Website errors detected', detail: errorsCount + ' browser-side errors were recorded in this period.' });
   if (uptimePercent !== null && uptimePercent < 99) alerts.push({ type: 'availability', severity: 'critical', title: 'Availability checks failed', detail: 'Observed availability was ' + uptimePercent + '% during the selected period.' });
+  const weeklyFrom = new Date(to.getTime() - 7 * 86400000);
+  const monthFrom = new Date(to.getTime() - 30 * 86400000);
+  const [weeklyStats, monthlyStats, weeklySales, monthlySales] = await Promise.all([
+    safeDays === 7 ? Promise.resolve(current) : getSessionStats(weeklyFrom, to, to),
+    safeDays === 30 ? Promise.resolve(current) : getSessionStats(monthFrom, to, to),
+    AnalyticsEvent.aggregate([
+      { $match: { at: { $gte: weeklyFrom, $lt: to }, event: 'purchase' } },
+      { $group: { _id: null, revenue: { $sum: '$meta.orderValue' }, purchases: { $sum: 1 } } },
+    ]),
+    safeDays === 30 ? Promise.resolve(purchaseRevenueRow) : AnalyticsEvent.aggregate([
+      { $match: { at: { $gte: monthFrom, $lt: to }, event: 'purchase' } },
+      { $group: { _id: null, revenue: { $sum: '$meta.orderValue' }, purchases: { $sum: 1 } } },
+    ]),
+  ]);
+  const weekSummary = weeklyStats.summary?.[0] || {};
+  const monthSummary = monthlyStats.summary?.[0] || {};
+  const weekSales = weeklySales?.[0] || {};
+  const monthSales = monthlySales?.[0] || {};
   const weekly = {
-    sessions: daily.slice(-7).reduce((sum, item) => sum + item.sessions, 0),
-    pageViews: daily.slice(-7).reduce((sum, item) => sum + item.pageViews, 0),
-    purchases: number(currentSales.purchases),
-    purchaseRevenue: number(currentSales.revenue),
+    sessions: number(weekSummary.sessions),
+    pageViews: number(weekSummary.pageViews),
+    purchases: number(weekSales.purchases),
+    purchaseRevenue: number(weekSales.revenue),
   };
   const monthly = {
-    sessions, pageViews: number(summary.pageViews), visitors,
-    purchases: number(currentSales.purchases), purchaseRevenue: number(currentSales.revenue),
-    conversionRate: pct(purchaseSessions, sessions),
+    sessions: number(monthSummary.sessions),
+    pageViews: number(monthSummary.pageViews),
+    visitors: number(monthSummary.visitors),
+    purchases: number(monthSales.purchases),
+    purchaseRevenue: number(monthSales.revenue),
+    conversionRate: pct(number(monthSummary.purchaseSessions), number(monthSummary.sessions)),
   };
   const summaryText = [];
   if (sessions) summaryText.push('AFSANA recorded ' + sessions + ' sessions from ' + visitors + ' anonymous browsers in the selected period.');
@@ -468,6 +501,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
     daily,
     sources: sourceRows,
     countries: (current.countries || []).map((item) => ({ ...item, share: pct(item.visitors, visitors) })),
+    countryGrowth,
     cities: current.cities || [],
     devices: current.devices || [],
     browsers: current.browsers || [],
@@ -488,6 +522,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
     vitals: vitals || [],
     errors: errors || [],
     scentFinder: scentFinder || [],
+    wishlistAdds: wishlistAdds || [],
     coupons: coupons || [],
     citySales: citySales || [],
     bundles,
@@ -498,7 +533,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
     trafficChange,
     latestSevenSessions: latestSeven,
     previousSevenSessions: previousSeven,
-    demandTrend: { viewsInPeriod: productViews7, direction: trafficChange === null ? 'not_enough_data' : trafficChange > 10 ? 'rising' : trafficChange < -10 ? 'falling' : 'steady' },
+    demandTrend: { viewsInPeriod: productViews7, direction: number(prevSummary.productViewSessions) > 0 ? (number(summary.productViewSessions) > number(prevSummary.productViewSessions) * 1.1 ? 'rising' : number(summary.productViewSessions) < number(prevSummary.productViewSessions) * 0.9 ? 'falling' : 'steady') : 'not_enough_data' },
     availability: {
       checks: number(availabilityRow.checks), passed: number(availabilityRow.passed),
       uptimePercent, averageResponseMs: rounded(availabilityRow.averageResponseMs || 0, 0),
