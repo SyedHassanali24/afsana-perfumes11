@@ -17,5 +17,5 @@ const routes = RESOURCES.flatMap((r) => {
   ];
 });
 // Public read for the shop (live banners, FAQs, announcement bar). Static path, listed first.
-routes.unshift({ method: 'GET', path: '/public', public: true, cache: 5, cacheTags: ['cms'], handler: () => Cms.publicContent() });
+routes.unshift({ method: 'GET', path: '/public', public: true, cache: 1, cacheSWR: 0, cacheTags: ['cms'], handler: () => Cms.publicContent() });
 exports.handler = createHandler('cms', routes);
