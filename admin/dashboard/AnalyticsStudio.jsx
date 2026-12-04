@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays,
+  Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Copy, Link2,
   CheckCircle2, Clock3, Download, Eye, Gauge, Globe2, Heart, MapPin, MousePointerClick,
   Package, RefreshCw, Search, ShieldCheck, ShoppingBag, Sparkles, Timer, TrendingUp,
   Users, Zap,
@@ -143,6 +143,29 @@ function downloadCsv(insights) {
 export default function AnalyticsStudio() {
   const [days,setDays] = useState(30);
   const [tab,setTab] = useState('overview');
+  const [campaignPlatform,setCampaignPlatform] = useState('instagram');
+  const [campaignName,setCampaignName] = useState('profile-link');
+  const [campaignDestination,setCampaignDestination] = useState('/shop');
+  const [campaignCopyState,setCampaignCopyState] = useState('');
+  const campaignUrl = useMemo(() => {
+    const entered = campaignDestination.trim() || '/';
+    const path = entered.startsWith('/') && !entered.startsWith('//') ? entered : '/';
+    const target = new URL(path, window.location.origin);
+    const platformMedium = campaignPlatform === 'youtube' ? 'video' : campaignPlatform === 'whatsapp' ? 'messaging' : 'social';
+    const campaignSlug = String(campaignName || '').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60) || 'afsana-campaign';
+    target.searchParams.set('utm_source',campaignPlatform);
+    target.searchParams.set('utm_medium',platformMedium);
+    target.searchParams.set('utm_campaign',campaignSlug);
+    return target.toString();
+  },[campaignPlatform,campaignName,campaignDestination]);
+  const copyCampaignUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(campaignUrl);
+      setCampaignCopyState('Campaign link copied.');
+    } catch {
+      setCampaignCopyState('Copy is unavailable in this browser. Select and copy the link above.');
+    }
+  };
   const {data,loading,error,reload} = useApi(()=>analyticsApi.insights(days),[days]);
   const analytics = data?.insights;
   const vitals = useMemo(()=>{
@@ -275,8 +298,18 @@ export default function AnalyticsStudio() {
           {tab==='marketing' && <>
             <SectionHeading eyebrow="Acquisition" title="Which channels bring useful visitors" subtitle="Campaign reporting requires UTM links. Revenue attribution is based on the successful purchase event in a tracked session."/>
             <div className="grid grid-cols-2 gap-3 xl:grid-cols-4"><Metric label="Attributed purchases" value={fmt(analytics.campaigns?.reduce((sum,item)=>sum+Number(item.purchases||0),0))} icon={ShoppingBag}/><Metric label="Campaign sessions" value={fmt(analytics.campaigns?.reduce((sum,item)=>sum+Number(item.sessions||0),0))} icon={MousePointerClick} tone="blue"/><Metric label="Tracked purchase value" value={money(analytics.campaignRevenue)} icon={TrendingUp} tone="green"/><Metric label="Campaigns identified" value={fmt(analytics.campaigns?.length)} icon={BarChart3} tone="amber"/></div>
-            <div className="grid gap-4 xl:grid-cols-2"><Panel title="Traffic sources" subtitle="Sessions, page views and purchases by first known source"><SimpleTable columns={[{key:'source',label:'Source',render:(row)=><span className="font-medium text-[#33394e]">{row.source}</span>},{key:'sessions',label:'Sessions',align:'right',render:(row)=>fmt(row.sessions)},{key:'pageViews',label:'Page views',align:'right',render:(row)=>fmt(row.pageViews)},{key:'purchases',label:'Purchases',align:'right',render:(row)=>fmt(row.purchases)},{key:'purchaseRevenue',label:'Tracked value',align:'right',render:(row)=>money(row.purchaseRevenue)}]} rows={analytics.sources}/></Panel><Panel title="Campaign comparison" subtitle="Use UTM-tagged links to compare campaign performance"><SimpleTable columns={[{key:'campaign',label:'Campaign',render:(row)=><span className="font-medium text-[#33394e]">{row.campaign}</span>},{key:'source',label:'Source'},{key:'sessions',label:'Sessions',align:'right',render:(row)=>fmt(row.sessions)},{key:'purchases',label:'Purchases',align:'right',render:(row)=>fmt(row.purchases)},{key:'conversionRate',label:'Conversion',align:'right',render:(row)=>pct(row.conversionRate)},{key:'purchaseRevenue',label:'Tracked value',align:'right',render:(row)=>money(row.purchaseRevenue)}]} rows={analytics.campaigns}/></Panel></div>
-            <Panel title="Campaign link guidance" subtitle="Add utm_source, utm_medium and utm_campaign to every bio, ad, creator or WhatsApp link. The existing dashboard campaign-link generator already creates these tags."/>
+            <div className="grid gap-4 xl:grid-cols-2"><Panel title="Traffic sources" subtitle="Sessions, page views and purchases by first known source"><SimpleTable columns={[{key:'source',label:'Source',render:(row)=><span className="font-medium text-[#33394e]">{row.source}</span>},{key:'sessions',label:'Sessions',align:'right',render:(row)=>fmt(row.sessions)},{key:'pageViews',label:'Page views',align:'right',render:(row)=>fmt(row.pageViews)},{key:'purchases',label:'Purchases',align:'right',render:(row)=>fmt(row.purchases)},{key:'purchaseRevenue',label:'Tracked value',align:'right',render:(row)=>money(row.purchaseRevenue)}]} rows={analytics.sources}/></Panel><Panel title="Campaign comparison" subtitle="UTM-tagged campaigns ranked by visits and tracked orders"><SimpleTable columns={[{key:'campaign',label:'Campaign',render:(row)=><span className="font-medium text-[#33394e]">{row.campaign}</span>},{key:'source',label:'Source'},{key:'sessions',label:'Sessions',align:'right',render:(row)=>fmt(row.sessions)},{key:'purchases',label:'Purchases',align:'right',render:(row)=>fmt(row.purchases)},{key:'conversionRate',label:'Conversion',align:'right',render:(row)=>pct(row.conversionRate)},{key:'purchaseRevenue',label:'Tracked value',align:'right',render:(row)=>money(row.purchaseRevenue)}]} rows={analytics.campaigns}/></Panel></div>
+            <Panel title="Create a trackable campaign link" subtitle="Make a separate link for Instagram, TikTok, YouTube, Facebook, WhatsApp or an email campaign. Use the same campaign name wherever you publish it.">
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-[#555d73]">Platform</span><select value={campaignPlatform} onChange={(event)=>{setCampaignPlatform(event.target.value);setCampaignCopyState('');}} className="min-h-10 w-full rounded-xl border border-[#dedee8] bg-white px-3 text-xs text-[#343950]"><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="youtube">YouTube</option><option value="facebook">Facebook</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option></select></label>
+                <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-[#555d73]">Campaign name</span><input value={campaignName} onChange={(event)=>{setCampaignName(event.target.value);setCampaignCopyState('');}} placeholder="winter-launch" className="min-h-10 w-full rounded-xl border border-[#dedee8] bg-white px-3 text-xs text-[#343950]"/></label>
+                <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-[#555d73]">Landing page</span><input value={campaignDestination} onChange={(event)=>{setCampaignDestination(event.target.value);setCampaignCopyState('');}} placeholder="/shop" className="min-h-10 w-full rounded-xl border border-[#dedee8] bg-white px-3 text-xs text-[#343950]"/></label>
+                <div className="flex items-end"><Button type="button" onClick={copyCampaignUrl} icon={Copy} className="w-full">Copy campaign link</Button></div>
+              </div>
+              <div className="mt-3 break-all rounded-xl border border-[#e9e8f0] bg-[#f8f7fc] p-3 font-mono text-[10px] leading-5 text-[#615a86]">{campaignUrl}</div>
+              {campaignCopyState && <p role="status" className="mt-2 text-xs text-emerald-700">{campaignCopyState}</p>}
+            </Panel>
+            <Panel title="Affiliate performance" subtitle="Uses the referral code stored in the visitor's first-party session"><SimpleTable columns={[{key:'code',label:'Affiliate code',render:(row)=><span className="font-medium text-[#33394e]">{row.code}</span>},{key:'visitors',label:'Visitors',align:'right',render:(row)=>fmt(row.visitors)},{key:'purchases',label:'Purchases',align:'right',render:(row)=>fmt(row.purchases)},{key:'conversionRate',label:'Conversion',align:'right',render:(row)=>pct(row.conversionRate)},{key:'purchaseRevenue',label:'Tracked value',align:'right',render:(row)=>money(row.purchaseRevenue)}]} rows={analytics.affiliates}/></Panel>
           </>}
 
           {tab==='performance' && <>
