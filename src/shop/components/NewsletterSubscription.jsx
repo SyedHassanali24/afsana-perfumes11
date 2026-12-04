@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { emailMarketingApi } from '../../services';
+import { sendAnalyticsEvent } from '../trafficTracking';
 import { Mail, CheckCircle, ArrowRight, Loader2, Sparkles, Gift, ShieldCheck } from 'lucide-react';
 
 export default function NewsletterSubscription() {
@@ -27,6 +28,7 @@ export default function NewsletterSubscription() {
     setStatus('loading');
     try {
       await emailMarketingApi.subscribe({ email: trimmed });
+      sendAnalyticsEvent('newsletter_signup');
       setSubscribedEmail(trimmed);
       setStatus('success');
       setEmail('');
