@@ -204,7 +204,7 @@ function Finder({ section = {} }){
     return score(b)-score(a);
   });
   const match=mappedProduct||ranked[0];
-  useEffect(()=>{if(step>=qs.length&&match&&!resultAnalyticsSent.current){resultAnalyticsSent.current=true;sendAnalyticsEvent('scent_finder_result',{scentFamily:String(match.fragrance?.family||match.fragrance?.gender||'AFSANA').slice(0,80),scentNotes:selectedNotes.join(', ')});}},[step,match?.id,match?.name,selectedNotes.join(',')]);
+  useEffect(()=>{if(step>=qs.length&&match&&!resultAnalyticsSent.current){resultAnalyticsSent.current=true;sendAnalyticsEvent('scent_finder_result',{scentFamily:String(match.fragrance?.family||match.fragrance?.gender||'AFSANA').slice(0,80),scentNotes:selectedNotes});}},[step,match?.id,match?.name,selectedNotes.join(',')]);
   const matchImage=match?.image?.url || match?.media?.find?.((item)=>item?.kind==='main' && item?.url)?.url || match?.media?.find?.((item)=>item?.url)?.url || '';
   const choose=(index)=>setAnswers(prev=>{const next=[...prev];next[step]=index;return next;});
   const next=()=>{if(answers[step]===undefined)return;setStep(v=>Math.min(qs.length,v+1));};
