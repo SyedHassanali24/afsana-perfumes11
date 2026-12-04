@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays,
   CheckCircle2, Clock3, Download, Eye, Gauge, Globe2, Heart, MapPin, MousePointerClick,
-  Package, RefreshCw, Search, ShieldCheck, Smartphone, Sparkles, Timer, TrendingUp,
+  Package, RefreshCw, Search, ShieldCheck, ShoppingBag, Sparkles, Timer, TrendingUp,
   Users, Zap,
 } from 'lucide-react';
 import {
@@ -189,7 +189,7 @@ export default function AnalyticsStudio() {
               <Metric label="Unique visitors" value={fmt(overview.visitors)} detail={fmt(overview.sessions)+' sessions'} icon={Users}/>
               <Metric label="New visitors" value={fmt(overview.newVisitors)} detail={pct(overview.newShare)+' of unique browsers'} icon={Sparkles} tone="green"/>
               <Metric label="Returning visitors" value={fmt(overview.returningVisitors)} detail={pct(overview.returningShare)+' of unique browsers'} icon={RefreshCw} tone="blue"/>
-              <Metric label="Average active time" value={duration(overview.avgSessionSeconds)} detail={duration(overview.avgPageViewsPerSession)+' pages/session' } icon={Timer} tone="amber"/>
+              <Metric label="Average active time" value={duration(overview.avgSessionSeconds)} detail={Number(overview.avgPageViewsPerSession||0).toFixed(2)+' pages/session'} icon={Timer} tone="amber"/>
               <Metric label="Live active visitors" value={fmt(overview.activeVisitors)} detail="Active heartbeat in the last 2 minutes" icon={Activity} tone="green"/>
               <Metric label="Engaged sessions" value={pct(overview.engagementRate)} detail={fmt(overview.engagedSessions)+' engaged sessions'} icon={Zap}/>
               <Metric label="Bounce rate" value={pct(overview.bounceRate)} detail="One page and under 10 seconds active" icon={ArrowDownRight} tone="rose"/>
@@ -312,7 +312,7 @@ export default function AnalyticsStudio() {
               <Panel title="Weekly performance" subtitle="Most recent seven days in the reporting data">
                 <div className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-[#f6f5fb] p-3"><p className="text-[10px] text-[#858da0]">Sessions</p><b className="mt-1 block text-xl text-[#30364b]">{fmt(analytics.reports?.weekly?.sessions)}</b></div><div className="rounded-xl bg-[#f6f5fb] p-3"><p className="text-[10px] text-[#858da0]">Page views</p><b className="mt-1 block text-xl text-[#30364b]">{fmt(analytics.reports?.weekly?.pageViews)}</b></div></div>
               </Panel>
-              <Panel title="Monthly / selected-period report" subtitle="Visitor engagement and attributed purchase signals">
+              <Panel title="Selected-period report" subtitle="Visitor engagement and attributed purchase signals">
                 <div className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-[#f6f5fb] p-3"><p className="text-[10px] text-[#858da0]">Unique visitors</p><b className="mt-1 block text-xl text-[#30364b]">{fmt(analytics.reports?.monthly?.visitors)}</b></div><div className="rounded-xl bg-[#f6f5fb] p-3"><p className="text-[10px] text-[#858da0]">Sessions</p><b className="mt-1 block text-xl text-[#30364b]">{fmt(analytics.reports?.monthly?.sessions)}</b></div><div className="rounded-xl bg-[#f6f5fb] p-3"><p className="text-[10px] text-[#858da0]">Attributed purchases</p><b className="mt-1 block text-xl text-[#30364b]">{fmt(analytics.reports?.monthly?.purchases)}</b></div><div className="rounded-xl bg-[#f6f5fb] p-3"><p className="text-[10px] text-[#858da0]">Purchase conversion</p><b className="mt-1 block text-xl text-[#30364b]">{pct(analytics.reports?.monthly?.conversionRate)}</b></div></div>
               </Panel>
               <Panel title="Export your report" subtitle="Download the selected period as a CSV that opens in Excel">
