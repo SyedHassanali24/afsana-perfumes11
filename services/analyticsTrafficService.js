@@ -309,7 +309,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
   const [
     current, previous, products, searches, clicks, vitals, errors, scentFinder,
     coupons, citySales, productSessions, wishlistAdds, newsletter, repeatPurchaseRows,
-    buyingHours, buyingDays, affiliates, uptime,
+    buyingHours, buyingDays, affiliates, uptime, pageEngagement,
   ] = await Promise.all([
     getSessionStats(from, to, to),
     getSessionStats(previousFrom, previousTo, from),
@@ -402,6 +402,12 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
       { $project: { _id: 0, code: '$_id', visitors: { $size: '$visitors' }, sessions: { $size: '$sessions' }, purchases: 1, purchaseRevenue: 1 } },
       { $sort: { purchases: -1, sessions: -1 } },
       { $limit: 20 },
+    ]),
+    AnalyticsEvent.aggregate([
+      { $match: { event: 'engagement', at: { $gte: from, $lt: to }, 'meta.path': { $type: 'string', $ne: '' } } },
+      { $group: { _id: '$meta.path', activeSeconds: { $sum: '$meta.activeSeconds' }, sessions: { $addToSet: '$sessionRef' } } },
+      { $project: { _id: 0, path: '$_id', activeSeconds: 1, sessions: { $size: '$sessions' }, averageSeconds: { $cond: [{ $gt: [{ $size: '$sessions' }, 0] }, { $divide: ['$activeSeconds', { $size: '$sessions' }] }, 0] } } },
+      { $sort: { averageSeconds: -1 } }, { $limit: 20 },
     ]),
     AnalyticsEvent.aggregate([
       { $match: { event: 'availability_check', at: { $gte: from, $lt: to } } },
@@ -569,6 +575,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
       return { purchasers, repeatPurchasers: repeat, repeatPurchaseRate: pct(repeat, purchasers), orderEvents: number(row.orderEvents) };
     })(),
     buyingHours: buyingHours || [],
+    pageEngagement: pageEngagement || [],
     buyingDays: (buyingDays || []).map((item) => ({ ...item, dayName: ['','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][Number(item.day)] || 'Unknown' })),
     affiliates: (affiliates || []).map((item) => ({ ...item, conversionRate: pct(item.purchases, item.sessions) })),
     wishlistAdds: wishlistAdds || [],
