@@ -8,7 +8,7 @@ import useApi from '../../src/hooks/useApi';
 import { useAuth } from '../../src/auth/AuthContext';
 import { whatsappMarketingApi } from '../../src/services';
 
-const ADMIN_WHATSAPP = '923302237287';
+const ADMIN_WHATSAPP = '923132956206';
 const initialDraft = {
   name: '',
   message: '',
