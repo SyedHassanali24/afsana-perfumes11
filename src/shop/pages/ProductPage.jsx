@@ -37,13 +37,13 @@ const normaliseProductMedia = (product) => {
 };
 
 
-function Media({item,alt,className='',onError}) {
+function Media({item,alt,className='',onError,loading='lazy',fetchPriority='auto'}) {
  const url = mediaUrl(item);
  if (!url) return <Placeholder className={className||'w-full h-full'}/>;
  if (item?.kind==='video' || /\.(mp4|webm|mov)(\?|$)/i.test(url)) {
    return <video className={className||'w-full h-full object-cover'} src={url} autoPlay muted loop playsInline controls={false} aria-label={alt} onError={onError}/>;
  }
- return <img src={url} alt={alt} className={className||'w-full h-full object-cover'} onError={onError}/>;
+ return <img src={url} alt={alt} loading={loading} decoding="async" fetchPriority={fetchPriority} className={className||'w-full h-full object-cover'} onError={onError}/>;
 }
 
 function BottlePreview({name,style}) {
@@ -448,7 +448,7 @@ export default function ProductPage(){
             <div className="absolute inset-0 flex items-center justify-center" style={{transform:'translateZ(42px)'}}>
              <div className="absolute inset-[12%] rounded-full bg-[#b7a0da]/20 blur-3xl"/>
              <button type="button" key={img} className="media-transition block h-full w-full cursor-zoom-in border-0 bg-transparent p-0" onClick={(event)=>{event.stopPropagation();setLightboxOpen(true);}} aria-label={`Open ${p.name} image full size`} aria-haspopup="dialog">
-              <Media item={activeMedia} alt={p.name} onError={()=>setMediaBroken(true)} className="max-h-full max-w-full w-full h-full pointer-events-none object-contain drop-shadow-[0_38px_48px_rgba(25,13,44,.28)]"/>
+              <Media item={activeMedia} alt={p.name} loading="eager" fetchPriority="high" onError={()=>setMediaBroken(true)} className="max-h-full max-w-full w-full h-full pointer-events-none object-contain drop-shadow-[0_38px_48px_rgba(25,13,44,.28)]"/>
              </button>
             </div>
            </div>
