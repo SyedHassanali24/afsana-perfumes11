@@ -7,6 +7,7 @@ const { toResponse, E } = require('../middleware/errors');
 const { hit } = require('../middleware/rateLimit');
 const { paging, escapeRegex } = require('../middleware/pagination');
 const P = require('../services/pricing');
+const CMS = require('../services/cmsRules');
 
 const grant = (module, actions, scope) => ({ module, actions, scope: scope || { kind: 'all', values: [] } });
 
@@ -121,6 +122,13 @@ test('pricing: effective price, shipping, coupons', () => {
   assert.throws(() => P.calcDiscount({ type: 'fixed', value: 100, productIds: ['other'] }, lines, 0), /does not apply/);
 });
 
+
+test('CMS: AI Scent Concierge section exposed by the builder is accepted by the backend', () => {
+  const errors = CMS.crossFieldErrors('homepage', {
+    type: 'ai_concierge', title: '', config: {}, sortOrder: 0, isEnabled: true,
+  });
+  assert.deepEqual(errors, []);
+});
 
 test('public API cache: only approved public GET routes are cacheable and origins are isolated', async () => {
   const PublicApiCache = await import('../cloudflare/public-api-cache.js');
