@@ -245,13 +245,6 @@ export default {
       }
     }
 
-  async scheduled(controller, env, ctx) {
-    const task = runAvailabilityCheck(env).catch((error) => {
-      console.error("[afsana-availability] scheduled check failed:", error?.message || error);
-    });
-    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(task);
-    else await task;
-  },
     const asset = await env.ASSETS.fetch(request);
     const headers = new Headers(asset.headers);
     const contentType = headers.get("Content-Type") || "";
@@ -361,6 +354,14 @@ export default {
     }
 
     return response;
+  },
+
+  async scheduled(controller, env, ctx) {
+    const task = runAvailabilityCheck(env).catch((error) => {
+      console.error("[afsana-availability] scheduled check failed:", error?.message || error);
+    });
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(task);
+    else await task;
   }
 };
 export { MongoDBConnection };
