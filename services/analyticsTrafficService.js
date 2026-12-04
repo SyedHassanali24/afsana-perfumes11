@@ -438,10 +438,10 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
   const currentSales = purchaseRevenueRow?.[0] || {};
   const previousSales = previousPurchaseRevenue?.[0] || {};
   const salesChange = number(previousSales.revenue) > 0 ? rounded(((number(currentSales.revenue) - number(previousSales.revenue)) / number(previousSales.revenue)) * 100) : null;
-  const previousCountryVisitors = new Map((previous.countries || []).map((item) => [String(item._id || ''), number(item.visitors)]));
+  const previousCountryVisitors = new Map((previous.countries || []).map((item) => [String(item.country || ''), number(item.visitors)]));
   const countryGrowth = (current.countries || []).map((item) => {
-    const prior = previousCountryVisitors.get(String(item._id || '')) || 0;
-    return { country: item._id, visitors: number(item.visitors), previousVisitors: prior, growthPct: prior > 0 ? rounded(((number(item.visitors) - prior) / prior) * 100) : null };
+    const prior = previousCountryVisitors.get(String(item.country || '')) || 0;
+    return { country: item.country, visitors: number(item.visitors), previousVisitors: prior, growthPct: prior > 0 ? rounded(((number(item.visitors) - prior) / prior) * 100) : null };
   }).sort((a, b) => b.visitors - a.visitors).slice(0, 10);
   const errorsCount = (errors || []).reduce((sum, row) => sum + number(row.count), 0);
   const alerts = [];
