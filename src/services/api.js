@@ -147,7 +147,7 @@ async function executeRequest(url, path, options) {
         await wait(retryDelay(null, attempt));
         continue;
       }
-      if (!String(path || '').startsWith('/analytics/')) sendAnalyticsEvent('api_error', { errorType: 'NETWORK', errorMessage: 'A storefront API request could not connect.', status: 0 });
+      if (!String(path || '').startsWith('/analytics/')) sendAnalyticsEvent('api_error', { errorType: 'NETWORK', errorMessage: 'A storefront API request could not connect.', status: '0' });
       throw new ApiError(0, 'NETWORK', 'Network error. Please check your connection.', { attempts: maxAttempts });
     }
 
@@ -162,7 +162,7 @@ async function executeRequest(url, path, options) {
   try { data = await res.json(); } catch { /* non-JSON */ }
   if (!res.ok || !data || !data.success) {
     const e = (data && data.error) || {};
-    if (!String(path || '').startsWith('/analytics/')) sendAnalyticsEvent('api_error', { errorType: String(e.code || res.status), errorMessage: 'A storefront API request returned an error.', status: res.status });
+    if (!String(path || '').startsWith('/analytics/')) sendAnalyticsEvent('api_error', { errorType: String(e.code || res.status), errorMessage: 'A storefront API request returned an error.', status: String(res.status) });
     const staffPath = !/^\/(account|cart|wishlist|returns\/mine)(\/|$)/.test(path);
     if (staffPath && res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/me')) window.dispatchEvent(new Event('afsana:unauthorized'));
     if (staffPath && e.code === 'PASSWORD_CHANGE_REQUIRED') window.dispatchEvent(new Event('afsana:must-change-password'));
