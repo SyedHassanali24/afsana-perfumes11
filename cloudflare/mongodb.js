@@ -11,7 +11,7 @@ export async function connectMongo(env) {
     mongoose.__afsanaConnecting = mongoose.connect(env.MONGODB_URI, {
       dbName: env.MONGODB_DB_NAME || "afsana_live",
       serverSelectionTimeoutMS: 8000,
-      maxPoolSize: 5,
+      maxPoolSize: 1,
       minPoolSize: 0,
       maxIdleTimeMS: 20000,
       family: 4,

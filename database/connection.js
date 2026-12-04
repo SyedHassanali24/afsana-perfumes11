@@ -39,7 +39,9 @@ async function connectDB() {
     mongoose.set('strictQuery', true);
     connecting = mongoose.connect(MONGODB_URI, {
       dbName: MONGODB_DB_NAME,
-      maxPoolSize: 5,
+      maxPoolSize: 1,
+      minPoolSize: 0,
+      maxIdleTimeMS: 20000,
       serverSelectionTimeoutMS: 8000,
       family: 4,
       autoIndex: false,

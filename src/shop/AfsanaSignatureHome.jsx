@@ -171,7 +171,7 @@ function Finder({ section = {} }){
     return ()=>observer.disconnect();
   },[]);
   const {data,loading}=useApi(
-    ()=>catalogueNeeded?productsApi.list({sort:'popular',limit:100}):Promise.resolve({products:[]}),
+    ()=>catalogueNeeded?productsApi.list({sort:'popular',limit:36}):Promise.resolve({products:[]}),
     [catalogueNeeded]
   );
   const products=data?.products||[];
