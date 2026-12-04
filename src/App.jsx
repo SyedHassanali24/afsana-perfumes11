@@ -241,7 +241,7 @@ function TrafficTracker() {
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return undefined;
-    const selectors = '.afsana-ref-inner-hero,.afsana-ref-hero,.afsana-ref-collection-hero,.afsana-world-reel,section[aria-label*="banner" i]';
+    const selectors = '.afsana-ref-inner-hero,.afsana-ref-hero,.afsana-ref-collection-hero,.afsana-world-reel,[data-analytics-banner],section[aria-label*="banner" i]';
     const visibleBanners = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (!entry.isIntersecting || entry.target.getAttribute('data-afsana-analytics-seen') === '1') return;
@@ -275,7 +275,7 @@ function TrafficTracker() {
       if (!element || element.closest('header,nav,[role="navigation"]')) return;
       const classes = typeof element.className === 'string' ? element.className : '';
       if (!/(btn|button|cta|banner|shop-now|buy-now)/i.test(classes) && !element.hasAttribute('data-analytics')) return;
-      const hero = element.closest('.afsana-ref-inner-hero,.afsana-ref-hero,.afsana-ref-collection-hero,.afsana-world-reel,section[aria-label*="banner" i]');
+      const hero = element.closest('.afsana-ref-inner-hero,.afsana-ref-hero,.afsana-ref-collection-hero,.afsana-world-reel,[data-analytics-banner],section[aria-label*="banner" i]');
       const title = hero?.querySelector('h1,h2')?.textContent?.trim()?.slice(0, 120) || '';
       let targetPath = '';
       try {
