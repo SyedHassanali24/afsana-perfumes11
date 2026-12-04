@@ -61,7 +61,7 @@ async function recordEvent(input = {}, geo = {}, userAgent = '') {
   const allowedFields = [
     'productId','productName','productSlug','category','productPrice','quantity',
     'query','resultsCount','bannerId','bannerTitle','buttonLabel','targetPath',
-    'metric','value','errorType','errorMessage','status','orderValue','couponCode',
+    'metric','value','errorType','errorMessage','status','orderValue','couponCode','checkoutCity','scentNotes',
     'products','scentFamily','scentNotes','pageLoadMs','responseMs','httpStatus',
     'durationMs','campaignContent','affiliateCode',
   ];
@@ -475,7 +475,7 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
     landingPages: current.landingPages || [],
     exitPages: current.exitPages || [],
     durationBuckets: (current.durationBuckets || []).map((item) => ({
-      label: item.bucket === 3600 ? '1h+' : item.bucket === 600 ? '10–60m' : item.bucket === 180 ? '3–10m' : item.bucket === 60 ? '1–3m' : item.bucket === 30 ? '30–60s' : item.bucket === 10 ? '10–30s' : '<10s',
+      label: item.bucket === '3600+' ? '1h+' : item.bucket === 600 ? '10–60m' : item.bucket === 180 ? '3–10m' : item.bucket === 60 ? '1–3m' : item.bucket === 30 ? '30–60s' : item.bucket === 10 ? '10–30s' : '<10s',
       sessions: item.sessions,
     })),
     popularHours: current.popularHours || [],
