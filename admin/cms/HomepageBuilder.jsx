@@ -230,8 +230,17 @@ export default function HomepageBuilder() {
     return matchesQuery && matchesType;
   });
   const orderRowsFor = (item) => pageRows.filter((entry) => sectionSlot(entry) === sectionSlot(item));
+  // Persist order one record at a time. Parallel PATCH requests can contend
+  // on the shared Mongo connection and leave a subsection only partly reordered.
+  const saveSectionOrder = async (items) => {
+    for (let index = 0; index < items.length; index += 1) {
+      await api.update(items[index].id, { sortOrder: index });
+    }
+    await reload();
+    setNotice('Section order saved.');
+  };
   const reorder = async (sourceId, targetId) => {
-    if (activePage === 'all' || searchTerm.trim() || typeFilter !== 'all' || !sourceId || !targetId || sourceId === targetId) return;
+    if (!sourceId || !targetId || sourceId === targetId) return;
     const source = pageRows.find((item) => item.id === sourceId);
     const target = pageRows.find((item) => item.id === targetId);
     if (!source || !target || sectionSlot(target) !== sectionSlot(source)) return;
@@ -239,19 +248,18 @@ export default function HomepageBuilder() {
     const from = next.findIndex((item) => item.id === sourceId), to = next.findIndex((item) => item.id === targetId);
     if (from < 0 || to < 0) return;
     const [moved] = next.splice(from, 1); next.splice(to, 0, moved);
-    try { await Promise.all(next.map((item, index) => api.update(item.id, { sortOrder: index }))); setNotice('Section order saved.'); reload(); }
-    catch (e) { setNotice(e.message || 'Could not reorder sections.'); }
+    try { await saveSectionOrder(next); }
+    catch (e) { setNotice(e.message || 'Could not reorder sections.'); reload(); }
   };
   const moveBy = async (id, delta) => {
-    if (activePage === 'all' || searchTerm.trim() || typeFilter !== 'all') return;
     const item = pageRows.find((entry) => entry.id === id);
     if (!item) return;
     const next = orderRowsFor(item);
     const from = next.findIndex((entry) => entry.id === id), to = from + delta;
     if (from < 0 || to < 0 || to >= next.length) return;
     const [moved] = next.splice(from, 1); next.splice(to, 0, moved);
-    try { await Promise.all(next.map((entry, index) => api.update(entry.id, { sortOrder: index }))); setNotice('Section order saved.'); reload(); }
-    catch (e) { setNotice(e.message || 'Could not reorder sections.'); }
+    try { await saveSectionOrder(next); }
+    catch (e) { setNotice(e.message || 'Could not reorder sections.'); reload(); }
   };
   const duplicate = async (item) => {
     setBusy(true); setNotice('');
@@ -353,7 +361,8 @@ export default function HomepageBuilder() {
           const PreviewIcon = typeKind === 'video' ? Video : typeKind === 'visual' ? ImageIcon : typeKind === 'stories' ? BookOpen : typeKind === 'products' ? ShoppingBag : Layers;
           const orderRows = orderRowsFor(item);
           const orderIndex = orderRows.findIndex((entry) => entry.id === item.id);
-          const canReorder = activePage !== 'all' && !searchTerm.trim() && typeFilter === 'all';
+          // Reordering stays within the exact placement slot, even in All pages or filtered views.
+          const canReorder = true;
           const title = item.title || config.eyebrow || meta?.label || item.type;
           const cardItems = Array.isArray(config.items) ? config.items : parseItems(config.items);
           const detail = config.subtitle || config.body || cardItems[0]?.text || cardItems[0]?.title || '';
