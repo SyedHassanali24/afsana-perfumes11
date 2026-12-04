@@ -54,8 +54,8 @@ async function recordEvent(input = {}, geo = {}, userAgent = '') {
     ...attribution,
     isNewVisitor: input.isNewVisitor === true,
     activeSeconds: Math.min(60, Math.max(0, Math.round(number(input.activeSeconds)))),
-    country: clean(geo.country, 80),
-    city: clean(geo.city, 100),
+    country: clean(geo.country, 80) || 'Unknown',
+    city: clean(geo.city, 100) || 'Unknown',
     region: clean(geo.region, 100),
     continent: clean(geo.continent, 40),
     timeZone: clean(geo.timeZone, 80),
@@ -79,7 +79,9 @@ async function recordEvent(input = {}, geo = {}, userAgent = '') {
         quantity: Math.max(0, Math.min(99, Math.round(number(item?.quantity)))),
         lineTotal: Math.max(0, Math.min(10000000, number(item?.lineTotal))),
       })).filter((item) => item.name);
-    } else if (['productPrice','productPrice','orderValue','value','pageLoadMs','responseMs','httpStatus','durationMs','quantity','resultsCount'].includes(key)) {
+    } else if (key === 'scentNotes' && Array.isArray(value)) {
+      meta.scentNotes = value.slice(0, 12).map((item) => clean(item, 60)).filter(Boolean);
+    } else if (['productPrice','orderValue','value','pageLoadMs','responseMs','httpStatus','durationMs','quantity','resultsCount'].includes(key)) {
       meta[key] = Math.max(0, Math.min(100000000, number(value)));
     } else {
       meta[key] = ['query','errorMessage'].includes(key) ? redactText(value, key === 'errorMessage' ? 180 : 120) : clean(value, 160);
