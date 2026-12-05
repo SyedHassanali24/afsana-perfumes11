@@ -6,6 +6,7 @@ import { Select } from '../../../admin/components/FormFields';
 import { StateBox, CardsSkeleton, Pager } from '../ui';
 import ProductCard from '../ProductCard';
 import useTitle from '../useTitle';
+import { responsiveUnsplashSrcSet } from '../responsiveImages';
 
 const SORTS = [['newest', 'Newest'], ['price_asc', 'Price: low to high'], ['price_desc', 'Price: high to low'], ['popular', 'Featured']];
 const KEYS = ['q', 'category', 'collection', 'brand', 'gender', 'sort', 'minPrice', 'maxPrice', 'page'];
@@ -87,7 +88,7 @@ export default function ShopPage() {
             <div aria-hidden="true" className="absolute inset-[13%] rounded-full border border-purple-200/80 shadow-[0_0_0_18px_rgba(167,139,250,.06),0_0_0_38px_rgba(125,211,252,.06)]"/>
             <div aria-hidden="true" className="absolute inset-[22%] rounded-full border border-pink-200/80"/>
             <div className="relative z-10 flex aspect-square w-full max-w-[360px] items-center justify-center overflow-hidden rounded-[32px] border border-white/90 bg-white/75 p-3 shadow-[0_25px_80px_rgba(90,55,130,.14)] backdrop-blur-xl sm:max-w-[390px] sm:rounded-[42px] sm:p-5 lg:max-w-[440px]">
-              {collectionVisual ? <img src={collectionVisual} alt="AFSANA fragrance from the collection" loading="lazy" onError={(event)=>{event.currentTarget.style.display='none';}} className="h-full w-full object-contain drop-shadow-[0_20px_22px_rgba(48,28,70,.16)]"/> : <div className="flex h-full w-full flex-col items-center justify-center rounded-[28px] bg-gradient-to-br from-[#fff9db] via-[#fcecff] to-[#eaf8ff] text-center"><span className="font-display text-5xl italic text-purple-700">A.</span><span className="mt-3 text-[8px] font-bold uppercase tracking-[.25em] text-slate-500">THE ART OF SCENT</span></div>}
+              {collectionVisual ? <img src={collectionVisual} srcSet={responsiveUnsplashSrcSet(collectionVisual, 68)} sizes="(max-width: 640px) 82vw, (max-width: 1024px) 40vw, 440px" alt="AFSANA fragrance from the collection" width="900" height="900" loading="eager" fetchPriority="high" decoding="async" onError={(event)=>{event.currentTarget.style.display='none';}} className="h-full w-full object-contain drop-shadow-[0_20px_22px_rgba(48,28,70,.16)]"/> : <div className="flex h-full w-full flex-col items-center justify-center rounded-[28px] bg-gradient-to-br from-[#fff9db] via-[#fcecff] to-[#eaf8ff] text-center"><span className="font-display text-5xl italic text-purple-700">A.</span><span className="mt-3 text-[8px] font-bold uppercase tracking-[.25em] text-slate-500">THE ART OF SCENT</span></div>}
             </div>
             <span aria-hidden="true" className="absolute right-[7%] top-[13%] h-5 w-5 rounded-full bg-[#f6d957] shadow-[0_0_30px_rgba(246,217,87,.65)]"/>
             <span aria-hidden="true" className="absolute bottom-[14%] left-[7%] h-4 w-4 rounded-full bg-pink-300 shadow-[0_0_26px_rgba(244,114,182,.55)]"/>

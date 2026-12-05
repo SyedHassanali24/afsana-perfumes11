@@ -11,9 +11,11 @@ export async function connectMongo(env) {
     mongoose.__afsanaConnecting = mongoose.connect(env.MONGODB_URI, {
       dbName: env.MONGODB_DB_NAME || "afsana_live",
       serverSelectionTimeoutMS: 8000,
-      maxPoolSize: 1,
+      // The Durable Object is the shared API actor; one socket serialized concurrent catalogue reads.
+      // Keep a small, bounded pool so parallel product queries do not queue behind one connection.
+      maxPoolSize: 8,
       minPoolSize: 0,
-      maxIdleTimeMS: 20000,
+      maxIdleTimeMS: 60000,
       family: 4,
       autoIndex: false
     });

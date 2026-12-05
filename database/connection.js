@@ -39,9 +39,11 @@ async function connectDB() {
     mongoose.set('strictQuery', true);
     connecting = mongoose.connect(MONGODB_URI, {
       dbName: MONGODB_DB_NAME,
-      maxPoolSize: 1,
+      // This Durable Object is the shared API actor; one socket serialized concurrent catalogue reads.
+      // Keep a small, bounded pool so list/count/stock queries can overlap without unbounded Atlas connections.
+      maxPoolSize: 8,
       minPoolSize: 0,
-      maxIdleTimeMS: 20000,
+      maxIdleTimeMS: 60000,
       serverSelectionTimeoutMS: 8000,
       family: 4,
       autoIndex: false,
