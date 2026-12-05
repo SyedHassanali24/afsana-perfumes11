@@ -1,36 +1,64 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { X, Gift, ArrowRight, Loader2, CheckCircle, Copy } from 'lucide-react';
+import { X, Gift, ArrowRight, Loader2, CheckCircle, Copy, CalendarDays, Sparkles } from 'lucide-react';
 import { accountApi } from '../services';
 import { useCart } from './CartContext';
 
 const CLAIMED_KEY = 'afsana_welcome_offer_claimed_v1';
 const DISMISSED_KEY = 'afsana_welcome_offer_dismissed_v1';
+const TWELVE_TWELVE_SEEN_KEY = 'afsana_1212_campaign_seen_2026_v1';
+const WELCOME_DELAY_MS = 5000;
+const CAMPAIGN_DELAY_MS = 20000;
+const SKIP_PATHS = ['/login', '/register', '/forgot-password', '/reset-password', '/checkout'];
+const TWELVE_TWELVE_COUPON = 'LUXURY500';
 
 export default function WelcomeOfferPopup() {
-  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState('');
   const [form, setForm] = useState({ email: '', phone: '', marketingConsent: false });
   const [coupon, setCoupon] = useState('');
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const { setCoupon: applyCoupon } = useCart();
+  const { setCoupon: applyCoupon, couponCode } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
-    if (['/login', '/register', '/forgot-password', '/reset-password', '/checkout'].includes(location.pathname)) return undefined;
+    if (SKIP_PATHS.includes(location.pathname) || mode) return undefined;
+
+    let timer;
+    let hasWelcomeBeenHandled = false;
+    let hasCampaignBeenSeen = false;
     try {
-      if (localStorage.getItem(CLAIMED_KEY) === '1' || localStorage.getItem(DISMISSED_KEY) === '1') return undefined;
-    } catch {}
-    const timer = window.setTimeout(() => setOpen(true), 1100);
+      hasWelcomeBeenHandled =
+        localStorage.getItem(CLAIMED_KEY) === '1' ||
+        localStorage.getItem(DISMISSED_KEY) === '1';
+      hasCampaignBeenSeen = localStorage.getItem(TWELVE_TWELVE_SEEN_KEY) === '1';
+    } catch {
+      // Timed popups still work when browser storage is unavailable.
+    }
+
+    if (hasCampaignBeenSeen) return undefined;
+
+    const delay = hasWelcomeBeenHandled ? CAMPAIGN_DELAY_MS : WELCOME_DELAY_MS;
+    timer = window.setTimeout(() => {
+      if (hasWelcomeBeenHandled) {
+        try { localStorage.setItem(TWELVE_TWELVE_SEEN_KEY, '1'); } catch {}
+        setMode('campaign');
+      } else {
+        setMode('welcome');
+      }
+    }, delay);
+
     return () => window.clearTimeout(timer);
-  }, [location.pathname]);
+  }, [location.pathname, mode]);
 
   const dismiss = () => {
-    setOpen(false);
+    setMode('');
     try { localStorage.setItem(DISMISSED_KEY, '1'); } catch {}
   };
+
+  const dismissCampaign = () => setMode('');
 
   const submit = async (event) => {
     event.preventDefault();
@@ -69,67 +97,212 @@ export default function WelcomeOfferPopup() {
   };
 
   const shopNow = () => {
-    setOpen(false);
+    setMode('');
     navigate('/shop');
   };
 
-  if (!open) return null;
+  const claimTwelveTwelveOffer = () => {
+    // Keep an already-claimed welcome coupon rather than silently replacing it.
+    if (!couponCode) applyCoupon(TWELVE_TWELVE_COUPON);
+    setMode('');
+    navigate('/shop?campaign=1212');
+  };
+
+  if (!mode) return null;
 
   return (
-    <div className="afsana-welcome-offer-backdrop fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto p-3 sm:p-6" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) dismiss(); }}>
-      <section className="afsana-welcome-offer-panel relative my-auto w-full max-w-[520px] overflow-hidden rounded-[24px] bg-white text-[#20251d] shadow-[0_30px_100px_rgba(0,0,0,.4)]" role="dialog" aria-modal="true" aria-labelledby="afsana-welcome-title">
-        <button type="button" onClick={dismiss} aria-label="Close welcome offer" className="absolute right-3 top-3 z-10 grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-black/10 text-white transition hover:bg-black/20">
-          <X className="h-5 w-5"/>
-        </button>
-        <div className="afsana-welcome-offer-hero relative overflow-hidden bg-[#194629] px-6 pb-7 pt-9 text-white sm:px-9 sm:pt-11">
-          <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border border-[#ffbd37]/25 shadow-[0_0_0_22px_rgba(255,189,55,.05),0_0_0_48px_rgba(255,189,55,.035)]"/>
-          <p className="relative text-[9px] font-bold uppercase tracking-[.32em] text-[#ffcf73]">AFSANA · A FIRST GESTURE</p>
-          <div className="relative mt-5 flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center rounded-xl bg-[#ffbd37] text-[#194629]"><Gift className="h-5 w-5"/></span>
-            <span className="text-[10px] font-semibold uppercase tracking-[.2em] text-white/75">A welcome gift for you</span>
-          </div>
-          <h2 id="afsana-welcome-title" className="relative mt-5 font-display text-5xl font-medium leading-[.92] tracking-[-.04em] sm:text-6xl">Enjoy <span className="text-[#ffbd37]">10% off.</span></h2>
-          <p className="relative mt-4 max-w-sm text-sm leading-6 text-white/75">A little something for discovering your next signature fragrance.</p>
-        </div>
-
-        <div className="px-6 py-6 sm:px-9 sm:py-8">
-          {!coupon ? (
-            <>
-              <p className="mb-5 text-xs leading-5 text-[#6e7569]">Enter your email and mobile number to receive a personal 10% welcome code. It can be used once on any AFSANA perfume and expires in 7 days.</p>
-              <form onSubmit={submit} className="space-y-4">
-                <label className="block">
-                  <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[.12em] text-[#52604e]">Email address</span>
-                  <input type="email" required autoComplete="email" maxLength={200} value={form.email} onChange={(e) => setForm((x) => ({ ...x, email: e.target.value }))} placeholder="you@example.com" className="w-full rounded-xl border border-[#dfe5db] bg-[#fafbf8] px-4 py-3.5 text-sm outline-none transition focus:border-[#194629] focus:ring-2 focus:ring-[#194629]/10"/>
-                </label>
-                <label className="block">
-                  <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[.12em] text-[#52604e]">WhatsApp / mobile number</span>
-                  <input type="tel" required autoComplete="tel" maxLength={18} value={form.phone} onChange={(e) => setForm((x) => ({ ...x, phone: e.target.value }))} placeholder="03XX XXXXXXX" className="w-full rounded-xl border border-[#dfe5db] bg-[#fafbf8] px-4 py-3.5 text-sm outline-none transition focus:border-[#194629] focus:ring-2 focus:ring-[#194629]/10"/>
-                </label>
-                <label className="flex items-start gap-3 rounded-xl bg-[#f5f7f2] p-3.5">
-                  <input type="checkbox" checked={form.marketingConsent} onChange={(e) => setForm((x) => ({ ...x, marketingConsent: e.target.checked }))} className="mt-0.5 h-4 w-4 accent-[#194629]"/>
-                  <span className="text-[11px] leading-5 text-[#596353]">I agree to receive occasional AFSANA offers and fragrance updates by email or WhatsApp. I can opt out at any time.</span>
-                </label>
-                {problem && <p role="alert" className="rounded-lg bg-[#fff1ef] px-3 py-2 text-xs text-[#a03d33]">{problem}</p>}
-                <button type="submit" disabled={busy} className="inline-flex min-h-[50px] w-full items-center justify-center gap-3 rounded-xl bg-[#194629] px-5 text-[10px] font-bold uppercase tracking-[.16em] text-white transition hover:bg-[#123a22] disabled:cursor-wait disabled:opacity-60">
-                  {busy ? <><Loader2 className="h-4 w-4 animate-spin"/> Claiming your gift</> : <>Unlock my 10% code <ArrowRight className="h-4 w-4"/></>}
-                </button>
-              </form>
-            </>
-          ) : (
-            <div className="text-center">
-              <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#eaf3e8] text-[#194629]"><CheckCircle className="h-6 w-6"/></span>
-              <h3 className="mt-4 font-display text-3xl text-[#20251d]">Your welcome gift is ready.</h3>
-              <p className="mt-2 text-xs leading-5 text-[#6e7569]">Your code has been saved to your basket and is valid for 7 days. It can be redeemed once on any perfume.</p>
-              <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-dashed border-[#a7b7a0] bg-[#f5f8f2] px-4 py-4">
-                <strong className="font-mono text-lg tracking-[.08em] text-[#194629]">{coupon}</strong>
-                <button type="button" onClick={copyCode} className="inline-flex items-center gap-2 rounded-lg border border-[#d7e0d2] bg-white px-3 py-2 text-[10px] font-bold uppercase text-[#194629]"><Copy className="h-3.5 w-3.5"/>{copied ? 'Copied' : 'Copy'}</button>
-              </div>
-              <button type="button" onClick={shopNow} className="mt-5 inline-flex min-h-[50px] w-full items-center justify-center gap-3 rounded-xl bg-[#194629] px-5 text-[10px] font-bold uppercase tracking-[.16em] text-white transition hover:bg-[#123a22]">Explore fragrances <ArrowRight className="h-4 w-4"/></button>
+    <div
+      className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-[#100d24]/75 p-3 backdrop-blur-sm sm:p-6"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          if (mode === 'welcome') dismiss();
+          else dismissCampaign();
+        }
+      }}
+    >
+      {mode === 'welcome' ? (
+        <section
+          className="relative my-auto grid w-full max-w-[880px] overflow-hidden rounded-[22px] bg-[#f8f6f1] text-[#17112f] shadow-[0_28px_100px_rgba(0,0,0,.42)] md:grid-cols-[.9fr_1.1fr]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="afsana-welcome-title"
+        >
+          <div className="relative min-h-[190px] overflow-hidden bg-[#17112f] sm:min-h-[250px] md:min-h-[570px]">
+            <img
+              src="/afsana-astral-drift-house-hero.webp"
+              alt="AFSANA signature fragrance"
+              width="900"
+              height="1200"
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#100d24]/80 via-[#100d24]/10 to-transparent md:bg-gradient-to-b md:from-[#100d24]/45 md:via-transparent md:to-[#100d24]/65" />
+            <div className="absolute bottom-5 left-5 right-5 text-white sm:bottom-7 sm:left-7 sm:right-7">
+              <p className="text-xs font-semibold tracking-[.22em] text-[#e8d59b]">AFSANA · THE ART OF SCENT</p>
+              <p className="mt-2 max-w-xs font-display text-2xl leading-tight sm:text-3xl">Find the fragrance that feels like you.</p>
             </div>
-          )}
-          <p className="mt-4 text-center text-[9px] leading-4 text-[#90978d]">Offer terms: one use per code, valid for 7 days, on AFSANA perfumes only.</p>
-        </div>
-      </section>
+          </div>
+
+          <div className="relative px-5 pb-6 pt-7 sm:px-8 sm:pb-8 sm:pt-9 md:px-10 md:py-10">
+            <button
+              type="button"
+              onClick={dismiss}
+              aria-label="Close welcome offer"
+              className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-[#ded9ce] bg-white text-[#17112f] transition hover:bg-[#eee9df] sm:right-5 sm:top-5"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            {!coupon ? (
+              <>
+                <div className="flex items-center gap-2 pr-12 text-sm font-semibold text-[#6e5a2b]">
+                  <Gift className="h-5 w-5" />
+                  <span>WELCOME OFFER</span>
+                </div>
+                <h2 id="afsana-welcome-title" className="mt-5 font-display text-[42px] font-medium leading-[.98] tracking-[-.045em] sm:text-[54px]">
+                  Enjoy <span className="text-[#8d7131]">10% OFF.</span>
+                </h2>
+                <p className="mt-4 max-w-md text-base leading-7 text-[#5f5a68]">
+                  A welcome gift for discovering your next signature fragrance. Claim your personal code below.
+                </p>
+
+                <form onSubmit={submit} className="mt-6 space-y-4">
+                  <label className="block">
+                    <span className="mb-2 block text-sm font-semibold text-[#28223a]">Email address</span>
+                    <input
+                      type="email"
+                      required
+                      autoComplete="email"
+                      maxLength={200}
+                      value={form.email}
+                      onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
+                      placeholder="you@example.com"
+                      className="min-h-[52px] w-full rounded-xl border border-[#d9d3c8] bg-white px-4 text-base text-[#17112f] outline-none transition placeholder:text-[#a29baa] focus:border-[#8d7131] focus:ring-2 focus:ring-[#8d7131]/15"
+                    />
+                  </label>
+
+                  <label className="block">
+                    <span className="mb-2 block text-sm font-semibold text-[#28223a]">WhatsApp / mobile number</span>
+                    <input
+                      type="tel"
+                      required
+                      autoComplete="tel"
+                      maxLength={18}
+                      value={form.phone}
+                      onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))}
+                      placeholder="03XX XXXXXXX"
+                      className="min-h-[52px] w-full rounded-xl border border-[#d9d3c8] bg-white px-4 text-base text-[#17112f] outline-none transition placeholder:text-[#a29baa] focus:border-[#8d7131] focus:ring-2 focus:ring-[#8d7131]/15"
+                    />
+                  </label>
+
+                  <label className="flex items-start gap-3 rounded-xl bg-[#efede6] p-3.5">
+                    <input
+                      type="checkbox"
+                      checked={form.marketingConsent}
+                      onChange={(event) => setForm((current) => ({ ...current, marketingConsent: event.target.checked }))}
+                      className="mt-1 h-4 w-4 accent-[#17112f]"
+                    />
+                    <span className="text-sm leading-5 text-[#5f5a68]">
+                      I agree to receive occasional AFSANA offers and fragrance updates by email or WhatsApp. I can opt out at any time.
+                    </span>
+                  </label>
+
+                  {problem && <p role="alert" className="rounded-lg bg-[#fff0ee] px-3 py-2.5 text-sm text-[#a03d33]">{problem}</p>}
+
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="inline-flex min-h-[56px] w-full items-center justify-center gap-3 rounded-xl bg-[#17112f] px-5 text-sm font-bold text-white transition hover:bg-[#30264e] disabled:cursor-wait disabled:opacity-60"
+                  >
+                    {busy ? <><Loader2 className="h-5 w-5 animate-spin" /> Claiming your offer</> : <>Unlock my 10% code <ArrowRight className="h-5 w-5" /></>}
+                  </button>
+                </form>
+                <p className="mt-4 text-xs leading-5 text-[#817b88]">
+                  One use per code · Valid for 7 days · AFSANA perfumes only
+                </p>
+              </>
+            ) : (
+              <div className="flex min-h-[390px] flex-col justify-center text-center sm:min-h-[450px]">
+                <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#e9e5d9] text-[#6e5a2b]">
+                  <CheckCircle className="h-7 w-7" />
+                </span>
+                <h3 className="mt-5 font-display text-3xl leading-tight text-[#17112f] sm:text-4xl">Your welcome gift is ready.</h3>
+                <p className="mt-3 text-base leading-7 text-[#5f5a68]">Your personal 10% code has been added to your basket and is valid for 7 days.</p>
+                <div className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-dashed border-[#b9ad8e] bg-white px-4 py-4">
+                  <strong className="font-mono text-xl tracking-[.08em] text-[#17112f]">{coupon}</strong>
+                  <button type="button" onClick={copyCode} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#ded9ce] bg-[#f8f6f1] px-3 text-sm font-semibold text-[#17112f]">
+                    <Copy className="h-4 w-4" />{copied ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+                <button type="button" onClick={shopNow} className="mt-6 inline-flex min-h-[56px] w-full items-center justify-center gap-3 rounded-xl bg-[#17112f] px-5 text-sm font-bold text-white transition hover:bg-[#30264e]">
+                  Explore fragrances <ArrowRight className="h-5 w-5" />
+                </button>
+              </div>
+            )}
+          </div>
+        </section>
+      ) : (
+        <section
+          className="relative my-auto grid w-full max-w-[820px] overflow-hidden rounded-[22px] bg-[#17112f] text-white shadow-[0_28px_100px_rgba(0,0,0,.42)] md:grid-cols-[1.05fr_.95fr]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="afsana-1212-title"
+        >
+          <div className="relative min-h-[210px] overflow-hidden bg-[#17112f] sm:min-h-[270px] md:min-h-[470px]">
+            <img
+              src="/afsana-astral-drift-house-hero.webp"
+              alt="AFSANA fragrance collection"
+              width="900"
+              height="1200"
+              loading="eager"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#100d24]/85 via-[#100d24]/15 to-transparent" />
+            <div className="absolute bottom-5 left-5 right-5 sm:bottom-7 sm:left-7">
+              <p className="text-xs font-semibold tracking-[.22em] text-[#e8d59b]">AFSANA · LIMITED OFFER</p>
+              <p className="mt-2 font-display text-3xl leading-none sm:text-4xl">12.12</p>
+            </div>
+          </div>
+
+          <div className="relative flex flex-col justify-center px-5 py-7 sm:px-8 sm:py-9 md:px-9">
+            <button
+              type="button"
+              onClick={dismissCampaign}
+              aria-label="Close 12.12 offer"
+              className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-white/20 bg-white/10 text-white transition hover:bg-white/20"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="flex items-center gap-2 pr-12 text-sm font-semibold text-[#e8d59b]">
+              <CalendarDays className="h-5 w-5" />
+              <span>12.12 FRAGRANCE EVENT</span>
+            </div>
+            <h2 id="afsana-1212-title" className="mt-5 font-display text-[48px] leading-[.95] tracking-[-.04em] sm:text-[58px]">
+              A little more luxury.
+            </h2>
+            <p className="mt-4 text-base leading-7 text-white/75">
+              Enjoy <strong className="text-white">PKR 500 OFF</strong> on orders of PKR 4,000 or more with code <strong className="text-[#e8d59b]">LUXURY500</strong>.
+            </p>
+            <div className="mt-5 flex items-center gap-3 rounded-xl border border-white/15 bg-white/5 px-4 py-3">
+              <Sparkles className="h-5 w-5 shrink-0 text-[#e8d59b]" />
+              <span className="text-sm leading-5 text-white/80">Tap below and the offer code will be added to your basket.</span>
+            </div>
+            <button
+              type="button"
+              onClick={claimTwelveTwelveOffer}
+              className="mt-6 inline-flex min-h-[56px] w-full items-center justify-center gap-3 rounded-xl bg-[#e8d59b] px-5 text-sm font-bold text-[#17112f] transition hover:bg-white"
+            >
+              Claim 12.12 offer <ArrowRight className="h-5 w-5" />
+            </button>
+            <p className="mt-4 text-xs leading-5 text-white/55">Flat PKR 500 off · Minimum order PKR 4,000 · Subject to coupon validity at checkout</p>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
