@@ -23,7 +23,7 @@ function catalogCacheVariant(url) {
   }
 
   // Public product detail reads are keyed by their slug; admin paths have extra segments.
-  if (/^\\/api\\/products\\/[a-z0-9][a-z0-9-]{0,79}$/i.test(url.pathname)) return '';
+  if (/^\/api\/products\/[a-z0-9][a-z0-9-]{0,79}$/i.test(url.pathname)) return '';
   return null;
 }
 
