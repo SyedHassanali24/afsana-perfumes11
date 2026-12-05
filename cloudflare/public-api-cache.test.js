@@ -31,6 +31,11 @@ test('caches public product detail by slug but never admin collection paths', ()
   assert.equal(publicApiCacheKey(request('/api/products/admin/list')), null);
 });
 
+test('preserves the featured-product route cache lifetime', () => {
+  const response = new Response('{}', { status: 200, headers: { 'Cache-Control': 'public, max-age=60' } });
+  assert.equal(publicApiCacheTtlMs(response, request('/api/products/featured')), 60_000);
+});
+
 test('caps cached stock and price payloads to the short catalogue TTL', () => {
   const response = new Response('{}', { status: 200, headers: { 'Cache-Control': 'public, max-age=60' } });
   assert.equal(publicApiCacheTtlMs(response, request('/api/products/dragon')), CATALOG_TTL_MS);
