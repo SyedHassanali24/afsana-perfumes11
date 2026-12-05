@@ -3,13 +3,29 @@ const EPOCH_KEY = PREFIX + 'epoch';
 const INITIAL_EPOCH = 'initial';
 const INTERNAL_TTL_MS = 5 * 60 * 1000;
 
-// Cache only small, explicitly-public responses needed by the first storefront render.
-// Product lists are intentionally excluded because their stock/price data changes more often.
+// Cache only explicitly-public storefront data. Catalogue responses have a short TTL because
+// product price and stock can change; checkout always revalidates availability on the server.
+const CATALOG_TTL_MS = 10 * 1000;
 const CACHEABLE_PATHS = new Set([
   '/api/cms/public',
   '/api/settings/public',
   '/api/products/featured',
 ]);
+
+function catalogCacheVariant(url) {
+  if (url.pathname === '/api/products') {
+    const params = new URLSearchParams(url.searchParams);
+    params.sort();
+    const query = params.toString();
+    // Keep the cache bounded to the two high-traffic, unfiltered catalogue reads.
+    if (query === 'limit=12' || query === 'limit=4&sort=popular') return query;
+    return null;
+  }
+
+  // Public product detail reads are keyed by their slug; admin paths have extra segments.
+  if (url.pathname !== '/api/products/featured' && /^\/api\/products\/[a-z0-9][a-z0-9-]{0,79}$/i.test(url.pathname)) return '';
+  return null;
+}
 
 // Only storefront origins that receive CORS access get independent cache entries.
 // Untrusted or absent Origin values share one variant to prevent cache-key amplification.
@@ -26,17 +42,19 @@ async function getPublicApiCacheEpoch(storage) {
 function publicApiCacheKey(request, epoch = INITIAL_EPOCH) {
   if (!request || request.method !== 'GET') return null;
   const url = new URL(request.url);
-  if (!CACHEABLE_PATHS.has(url.pathname)) return null;
+  const catalogVariant = catalogCacheVariant(url);
+  if (!CACHEABLE_PATHS.has(url.pathname) && catalogVariant === null) return null;
 
-  // These allowlisted handlers do not read query parameters, so omit them to
-  // keep the number of stored cache variants bounded.
+  // Only the two known catalogue query shapes and individual public product slugs are cached.
+  // This prevents arbitrary search/filter URLs from creating unbounded storage variants.
   const requestOrigin = request.headers.get('Origin') || '';
   const origin = CACHEABLE_ORIGINS.has(requestOrigin) ? requestOrigin : '';
+  const variant = catalogVariant === null ? '' : ':' + encodeURIComponent(catalogVariant);
   // The epoch prevents an older in-flight GET from repopulating cache after a write.
-  return PREFIX + encodeURIComponent(epoch) + ':' + encodeURIComponent(origin) + ':' + encodeURIComponent(url.pathname);
+  return PREFIX + encodeURIComponent(epoch) + ':' + encodeURIComponent(origin) + ':' + encodeURIComponent(url.pathname) + variant;
 }
 
-function publicApiCacheTtlMs(response) {
+function publicApiCacheTtlMs(response, request) {
   if (!response || response.status !== 200 || response.headers.has('Set-Cookie')) return 0;
   const policy = String(response.headers.get('Cache-Control') || '').toLowerCase();
   if (!/\bpublic\b/.test(policy) || /\b(private|no-store)\b/.test(policy)) return 0;
@@ -44,12 +62,14 @@ function publicApiCacheTtlMs(response) {
   if (!maxAge) return 0;
   const declaredTtlMs = Number(maxAge[1]) * 1000;
   if (!Number.isFinite(declaredTtlMs) || declaredTtlMs <= 0) return 0;
-  // Respect the route's HTTP freshness lifetime and apply the internal five-minute ceiling.
-  return Math.min(INTERNAL_TTL_MS, declaredTtlMs);
+  // Stock and price are included in catalogue payloads, so cap their server-side cache at 10 seconds.
+  const isCatalogRequest = request && catalogCacheVariant(new URL(request.url)) !== null;
+  const ttlCeiling = isCatalogRequest ? CATALOG_TTL_MS : INTERNAL_TTL_MS;
+  return Math.min(ttlCeiling, declaredTtlMs);
 }
 
-function publicApiCacheable(response) {
-  return publicApiCacheTtlMs(response) > 0;
+function publicApiCacheable(response, request) {
+  return publicApiCacheTtlMs(response, request) > 0;
 }
 
 async function readPublicApiCache(storage, request, now = Date.now(), epoch) {
@@ -88,7 +108,7 @@ async function readPublicApiCache(storage, request, now = Date.now(), epoch) {
 async function writePublicApiCache(storage, request, response, now = Date.now(), epoch) {
   const keyEpoch = epoch === undefined ? await getPublicApiCacheEpoch(storage) : epoch;
   const key = publicApiCacheKey(request, keyEpoch);
-  const ttlMs = publicApiCacheTtlMs(response);
+  const ttlMs = publicApiCacheTtlMs(response, request);
   if (!key || ttlMs <= 0) return false;
 
   const body = await response.clone().text();
@@ -121,6 +141,8 @@ export {
   CACHEABLE_PATHS,
   CACHEABLE_ORIGINS,
   INTERNAL_TTL_MS,
+  CATALOG_TTL_MS,
+  catalogCacheVariant,
   getPublicApiCacheEpoch,
   publicApiCacheKey,
   publicApiCacheTtlMs,
