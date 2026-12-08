@@ -443,7 +443,7 @@ const purchaseRewardRequestBody = z.object({
   email: z.string().trim().email().max(254),
 });
 const purchaseRewardVerifyBody = purchaseRewardRequestBody.extend({
-  otp: z.string().regex(/^\\d{6}$/),
+  otp: z.string().regex(/^\d{6}$/),
 });
 
 module.exports = {
