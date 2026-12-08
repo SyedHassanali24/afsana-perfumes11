@@ -43,7 +43,8 @@ The printed QR is a static URL shared by every physical card. The phone camera /
 - `/privilege` is a storefront page and the API routes are `/api/privilege/activate/request` and `/api/privilege/activate/verify`.
 - Successful email OTP verification activates the cycle and creates customer-bound 30% and 15% coupons.
 - Checkout verifies the reward tier against the activation timestamp and original order eligibility; redeeming either tier marks the reward `Redeemed` and disables the alternative coupon in the same transaction.
-- Admin APIs and the `Privilege Card Manager` page support search, status counts, manual issue for eligible delivered orders, and audited revoke.
+- Admin APIs and the `Privilege Card Manager` page support search, QR page visits, unique visitors, verified activations, status counts, manual issue for eligible delivered orders, and audited revoke.
+- Re-verifying an already active reward lets the customer recover the same codes without restarting its countdown.
 - Reward records are marked `Expired` and their coupons disabled when the manager summary/list is loaded after expiry. A background expiry job is not yet included.
 
 ## OTP delivery constraint
@@ -51,7 +52,6 @@ The repository has an email OTP delivery chain in `services/otpMailer.js` (Email
 
 ## Admin requirements
 Remaining follow-up work:
-- Add QR page-visit and activation conversion metrics to the manager; generic storefront page-view analytics already track the `/privilege` page.
 - Add a scheduled expiry task rather than relying only on manager reads to mark expired records.
 - Add campaign enable/disable and editable offer copy only if the owner requests it; preserve the approved 30% / 15% windows by default.
 
