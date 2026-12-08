@@ -36,13 +36,16 @@ async function requestActivation({ orderNumber, email }) {
 
   const order = await eligibleDeliveredOrder(number, recipient);
   if (!order) throw genericInvalid();
-  const reward = await PurchaseReward.findOne({ orderId: order._id, customerId: order.customerId, status: 'Unclaimed' });
+  const now = new Date();
+  const reward = await PurchaseReward.findOne({
+    orderId: order._id, customerId: order.customerId,
+    $or: [{ status: 'Unclaimed' }, { status: 'Active', expiresAt: { $gt: now } }],
+  });
   if (!reward) throw genericInvalid();
 
-  const now = new Date();
   const cooldown = new Date(now.getTime() - 60 * 1000);
   const reserved = await PurchaseReward.findOneAndUpdate(
-    { _id: reward._id, status: 'Unclaimed', $or: [{ lastOtpRequestedAt: { $exists: false } }, { lastOtpRequestedAt: { $lte: cooldown } }] },
+    { _id: reward._id, status: { $in: ['Unclaimed', 'Active'] }, $or: [{ lastOtpRequestedAt: { $exists: false } }, { lastOtpRequestedAt: { $lte: cooldown } }] },
     { $set: { lastOtpRequestedAt: now } },
     { new: true },
   );
@@ -92,9 +95,12 @@ async function verifyActivation({ orderNumber, email, otp }) {
 
   const order = await eligibleDeliveredOrder(number, recipient);
   if (!order) throw genericInvalid();
-  const reward = await PurchaseReward.findOne({ orderId: order._id, customerId: order.customerId, status: 'Unclaimed' });
-  if (!reward) throw genericInvalid();
   const now = new Date();
+  const reward = await PurchaseReward.findOne({
+    orderId: order._id, customerId: order.customerId,
+    $or: [{ status: 'Unclaimed' }, { status: 'Active', expiresAt: { $gt: now } }],
+  });
+  if (!reward) throw genericInvalid();
   const challenge = await PurchaseRewardChallenge.findOne({
     rewardId: reward._id, customerId: order.customerId, email: recipient,
     consumedAt: { $exists: false }, expiresAt: { $gt: now },
@@ -120,8 +126,27 @@ async function verifyActivation({ orderNumber, email, otp }) {
     );
     if (!consumed) throw new ApiError(400, 'INVALID_OTP', 'The verification code has expired or was already used.');
 
-    const current = await PurchaseReward.findOne({ _id: reward._id, status: 'Unclaimed' }).session(session);
+    const current = await PurchaseReward.findOne({ _id: reward._id, status: { $in: ['Unclaimed', 'Active'] } }).session(session);
     if (!current) throw genericInvalid();
+
+    // Re-scanning an already activated card can recover its existing codes, but
+    // never creates a fresh cycle or restarts its countdown.
+    if (current.status === 'Active') {
+      if (!current.expiresAt || current.expiresAt <= now || !current.coupon30Code || !current.coupon15Code) throw genericInvalid();
+      const day30Existing = new Date(new Date(current.activatedAt).getTime() + 30 * DAY_MS);
+      return {
+        activated: true,
+        alreadyActive: true,
+        reward: {
+          orderNumber: number,
+          status: 'Active',
+          activatedAt: current.activatedAt,
+          expiresAt: current.expiresAt,
+          first30Days: { percent: 30, code: current.coupon30Code, endsAt: day30Existing },
+          days31To45: { percent: 15, code: current.coupon15Code, startsAt: day30Existing, endsAt: current.expiresAt },
+        },
+      };
+    }
 
     const expiresAt = rewardExpiry(now);
     const day30 = new Date(now.getTime() + 30 * DAY_MS);
