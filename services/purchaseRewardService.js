@@ -176,7 +176,17 @@ function shapeAdminReward(row) {
   };
 }
 
+async function expireActiveRewards() {
+  const now = new Date();
+  const expired = await PurchaseReward.find({ status: 'Active', expiresAt: { $lte: now } }).select('coupon30Id coupon15Id').lean();
+  if (!expired.length) return;
+  await PurchaseReward.updateMany({ _id: { $in: expired.map((row) => row._id) }, status: 'Active', expiresAt: { $lte: now } }, { $set: { status: 'Expired' } });
+  const couponIds = expired.flatMap((row) => [row.coupon30Id, row.coupon15Id].filter(Boolean));
+  if (couponIds.length) await Coupon.updateMany({ _id: { $in: couponIds } }, { $set: { isActive: false } });
+}
+
 async function listAdmin(query = {}) {
+  await expireActiveRewards();
   const { page, limit, skip } = paging(query);
   const filter = {};
   if (query.status) filter.status = query.status;
@@ -198,6 +208,7 @@ async function listAdmin(query = {}) {
 }
 
 async function summaryAdmin() {
+  await expireActiveRewards();
   const [total, grouped] = await Promise.all([
     PurchaseReward.countDocuments({}),
     PurchaseReward.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
