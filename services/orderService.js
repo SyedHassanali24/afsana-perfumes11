@@ -11,6 +11,7 @@ const { publicShipment, staffShipment } = require('./shippingService');
 const { withTx } = require('./tx');
 const { audit } = require('./audit');
 const R = require('./orderRules');
+const PR = require('./purchaseRewardRules');
 const { normalizeCode, validatePartner, discountFor } = require('./affiliateRules');
 const { sendTransactionalEmail } = require('./otpMailer');
 const { sendWhatsAppTemplate } = require('./whatsappService');
@@ -115,6 +116,8 @@ async function placeOrder(input, cust, idempotencyKey, { scheduleBackground } = 
     if (!txCustomer) throw E.conflict('Customer record is no longer available.');
 
     const manualCode = normalizeCode(input.couponCode);
+    let rewardForCoupon = null;
+    let rewardTierForCoupon = null;
     const linkCode = normalizeCode(input.referralCode);
     coupon = manualCode ? await Coupon.findOne({ code: manualCode, isDeleted: false }).session(session) : null;
     const manualPartner = manualCode && !coupon
@@ -143,6 +146,20 @@ async function placeOrder(input, cust, idempotencyKey, { scheduleBackground } = 
       const problem = validatePartner(referralPartner, { subtotal, customerId: txCustomer._id });
       if (problem) throw E.badRequest(problem);
       referralAppliedAt = new Date();
+    }
+    if (coupon && /^(AF30|AF15)-/.test(String(coupon.code || ''))) {
+      rewardTierForCoupon = coupon.code.startsWith('AF30-') ? '30' : '15';
+      rewardForCoupon = await PurchaseReward.findOne({
+        status: 'Active',
+        customerId: txCustomer._id,
+        $or: [
+          { coupon30Id: coupon._id, coupon30Code: coupon.code },
+          { coupon15Id: coupon._id, coupon15Code: coupon.code },
+        ],
+      }).session(session);
+      if (!rewardForCoupon || !PR.canRedeemReward(rewardForCoupon, rewardTierForCoupon, new Date())) {
+        throw E.badRequest('This AFSANA privilege reward is no longer valid or its discount period has ended.');
+      }
     }
     if (coupon) {
       const customerUses = (coupon.usage || []).filter((u) => String(u.customerId) === String(txCustomer._id)).length;
@@ -194,6 +211,22 @@ async function placeOrder(input, cust, idempotencyKey, { scheduleBackground } = 
     }], { session });
     await OrderItem.insertMany(lines.map(({ categoryId, ...l }) => ({ ...l, orderId: o._id, lineTotal: l.lineTotal })), { session });
     if (coupon) await Coupon.updateOne({ _id: coupon._id }, { $push: { usage: { customerId: txCustomer._id, orderId: o._id, at: new Date() } } }, { session });
+    if (rewardForCoupon) {
+      const redeemed = await PurchaseReward.findOneAndUpdate(
+        {
+          _id: rewardForCoupon._id,
+          customerId: txCustomer._id,
+          status: 'Active',
+          redeemedAt: { $exists: false },
+          ...(rewardTierForCoupon === '30' ? { coupon30Id: coupon._id } : { coupon15Id: coupon._id }),
+        },
+        { $set: { status: 'Redeemed', redeemedCouponId: coupon._id, redeemedAt: new Date(), redeemedOrderId: o._id } },
+        { new: true, session },
+      );
+      if (!redeemed) throw E.conflict('This AFSANA privilege reward has already been used.');
+      const alternateCouponId = rewardTierForCoupon === '30' ? rewardForCoupon.coupon15Id : rewardForCoupon.coupon30Id;
+      if (alternateCouponId) await Coupon.updateOne({ _id: alternateCouponId }, { $set: { isActive: false } }, { session });
+    }
     if (referralPartner) {
       const usedPartner = await AffiliatePartner.findOneAndUpdate(
         {
