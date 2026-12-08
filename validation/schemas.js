@@ -438,6 +438,13 @@ const backupData = z.object({ name: z.string().trim().max(40), after: z.string()
 const backupPictures = z.object({ after: z.string().trim().max(40).optional(), limit: z.number().int().min(1).max(200).optional(), confirmPassword });
 
 
+const purchaseRewardAdminQuery = z.object({
+  q: z.string().trim().max(80).optional(),
+  status: z.enum(['Unclaimed', 'Active', 'Redeemed', 'Expired', 'Revoked']).optional(),
+  ...paging,
+});
+const purchaseRewardIssueBody = z.object({ orderNumber: z.string().trim().min(6).max(40) });
+const purchaseRewardRevokeBody = z.object({ reason: z.string().trim().min(3).max(300) });
 const purchaseRewardRequestBody = z.object({
   orderNumber: z.string().trim().min(6).max(40),
   email: z.string().trim().email().max(254),
@@ -447,7 +454,7 @@ const purchaseRewardVerifyBody = purchaseRewardRequestBody.extend({
 });
 
 module.exports = {
-  purchaseRewardRequestBody, purchaseRewardVerifyBody,
+  purchaseRewardRequestBody, purchaseRewardVerifyBody, purchaseRewardAdminQuery, purchaseRewardIssueBody, purchaseRewardRevokeBody,
   settingsStore, settingsBank, settingsShipping, settingsReturns,
   backupOverview, backupData, backupPictures,
   uploadBody, videoUploadStartBody, videoUploadChunkBody,
