@@ -127,6 +127,23 @@ async function verifyActivation({ orderNumber, email, otp }) {
   }
 
   return withTx(async (session) => {
+    // Re-check the source purchase inside the same transaction that activates
+    // the reward. The earlier lookup only authorizes the OTP request; it must
+    // not be treated as current eligibility if an order was returned/refunded
+    // while the customer was entering the code.
+    const currentOrder = await Order.findOne({
+      _id: order._id,
+      customerId: order.customerId,
+      status: 'Delivered',
+      paymentStatus: 'Paid',
+    }).select('_id customerId customer').session(session).lean();
+    const currentReturn = currentOrder
+      ? await Return.exists({ orderId: currentOrder._id, status: { $in: ['Pending', 'Approved', 'Received', 'Refunded'] } }).session(session)
+      : true;
+    if (!currentOrder || normalizeEmail(currentOrder.customer && currentOrder.customer.email) !== recipient || currentReturn) {
+      throw genericInvalid();
+    }
+
     const consumed = await PurchaseRewardChallenge.findOneAndUpdate(
       { _id: challenge._id, otpDigest: candidate, consumedAt: { $exists: false }, expiresAt: { $gt: now }, attempts: { $lt: 5 } },
       { $set: { consumedAt: now, verifiedAt: now } },
