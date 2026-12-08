@@ -2,7 +2,6 @@
 
 ## Status
 Feature branch implementation in progress: `feat/afsana-purchase-reward-qr`. Production remains unchanged; do not merge or deploy until reviewed and explicitly approved.
-Do not deploy or merge until reviewed and explicitly approved.
 
 ## Permanent printed QR destination
 `https://afsanaperfumes.store/privilege`
