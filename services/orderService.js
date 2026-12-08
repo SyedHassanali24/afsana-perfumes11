@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { Order, OrderItem, Payment, Customer, CustomerEmail, Coupon, AffiliatePartner, Product, ProductVariant, Setting, Notification, Cart, nextNumber } = require('../database/models');
+const { Order, OrderItem, Payment, Customer, CustomerEmail, Coupon, AffiliatePartner, Product, ProductVariant, Setting, Notification, Cart, nextNumber, PurchaseReward } = require('../database/models');
 const { E } = require('../middleware/errors');
 const { samePhone } = require('./phone');
 const { paging: pg, pageMeta, escapeRegex } = require('../middleware/pagination');
@@ -448,6 +448,15 @@ async function changeStatus(ctx, id, status, note, scopes) {
     if (status === 'Delivered') {
       if (order.paymentMethod === 'COD') { await Payment.updateMany({ orderId: id }, { $set: { status: 'Paid', receivedBy: ctx.user._id, receivedAt: new Date() } }, { session }); await Order.updateOne({ _id: id }, { $set: { paymentStatus: 'Paid' } }, { session }); }
       if (order.customerId && order.status !== 'Return Requested') await Customer.updateOne({ _id: order.customerId }, { $inc: { 'stats.totalSpent': order.total } }, { session });
+      // Issue exactly one unclaimed physical-card reward for each delivered, account-linked purchase.
+      // Activation/45-day countdown happens later after customer verification on /privilege.
+      if (order.customerId) {
+        await PurchaseReward.updateOne(
+          { orderId: order._id },
+          { $setOnInsert: { customerId: order.customerId, orderId: order._id, orderNumber: order.orderNumber, status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'purchase_delivery' } },
+          { upsert: true, session, setDefaultsOnInsert: true },
+        );
+      }
     }
     await audit(ctx, { action: 'order.status_changed', module: 'orders', recordId: id, oldValue: order.status, newValue: status }, session);
     return updated;
