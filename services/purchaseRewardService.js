@@ -2,6 +2,8 @@
 
 const crypto = require('crypto');
 const { Order, Return, PurchaseReward, PurchaseRewardChallenge, Coupon } = require('../database/models');
+const { paging, pageMeta, escapeRegex } = require('../middleware/pagination');
+const { audit } = require('./audit');
 const { ApiError } = require('../middleware/errors');
 const { secret } = require('../middleware/auth');
 const { sendTransactionalEmail } = require('./otpMailer');
@@ -152,4 +154,100 @@ async function verifyActivation({ orderNumber, email, otp }) {
   });
 }
 
-module.exports = { requestActivation, verifyActivation };
+
+function shapeAdminReward(row) {
+  const customer = row.customerId || {};
+  const order = row.orderId || {};
+  return {
+    id: row._id,
+    orderNumber: order.orderNumber || row.orderNumber,
+    customer: { name: customer.name || '', email: customer.email || '', phone: customer.phone || '' },
+    order: { status: order.status || '', paymentStatus: order.paymentStatus || '', total: order.total || 0, createdAt: order.createdAt || null },
+    status: row.status,
+    issuedAt: row.issuedAt,
+    activatedAt: row.activatedAt || null,
+    expiresAt: row.expiresAt || null,
+    coupon30Code: row.coupon30Code || '',
+    coupon15Code: row.coupon15Code || '',
+    redeemedAt: row.redeemedAt || null,
+    redeemedOrderId: row.redeemedOrderId || null,
+    revokedAt: row.revokedAt || null,
+    revokeReason: row.revokeReason || '',
+  };
+}
+
+async function listAdmin(query = {}) {
+  const { page, limit, skip } = paging(query);
+  const filter = {};
+  if (query.status) filter.status = query.status;
+  if (query.q) {
+    const pattern = new RegExp(escapeRegex(query.q), 'i');
+    filter.$or = [{ orderNumber: pattern }, { coupon30Code: pattern }, { coupon15Code: pattern }];
+  }
+  const [rows, total, grouped] = await Promise.all([
+    PurchaseReward.find(filter).populate('customerId', 'name email phone').populate('orderId', 'orderNumber status paymentStatus total createdAt')
+      .sort({ issuedAt: -1 }).skip(skip).limit(limit).lean(),
+    PurchaseReward.countDocuments(filter),
+    PurchaseReward.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+  ]);
+  return {
+    rewards: rows.map(shapeAdminReward),
+    counts: Object.fromEntries(grouped.map((item) => [item._id, item.count])),
+    pagination: pageMeta(total, page, limit),
+  };
+}
+
+async function summaryAdmin() {
+  const [total, grouped] = await Promise.all([
+    PurchaseReward.countDocuments({}),
+    PurchaseReward.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+  ]);
+  const counts = Object.fromEntries(grouped.map((item) => [item._id, item.count]));
+  return {
+    total,
+    unclaimed: counts.Unclaimed || 0,
+    active: counts.Active || 0,
+    redeemed: counts.Redeemed || 0,
+    expired: counts.Expired || 0,
+    revoked: counts.Revoked || 0,
+    activationRate: total ? Math.round(((counts.Active || 0) + (counts.Redeemed || 0) + (counts.Expired || 0)) / total * 1000) / 10 : 0,
+  };
+}
+
+async function issueAdmin(ctx, orderNumber) {
+  const number = cleanOrderNumber(orderNumber);
+  const order = await Order.findOne({ orderNumber: number, status: 'Delivered', paymentStatus: 'Paid' }).select('_id orderNumber customerId').lean();
+  if (!order || !order.customerId) throw genericInvalid();
+  return withTx(async (session) => {
+    const returned = await Return.exists({ orderId: order._id, status: { $in: ['Pending', 'Approved', 'Received', 'Refunded'] } }).session(session);
+    if (returned) throw new ApiError(409, 'ORDER_NOT_ELIGIBLE', 'A returned or refunded order cannot receive a privilege reward.');
+    const existing = await PurchaseReward.findOne({ orderId: order._id }).session(session);
+    if (existing) throw new ApiError(409, 'REWARD_EXISTS', 'This order already has a reward record.');
+    const [reward] = await PurchaseReward.create([{
+      customerId: order.customerId, orderId: order._id, orderNumber: order.orderNumber,
+      status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'admin',
+    }], { session });
+    await audit(ctx, { action: 'purchase_reward.issued', module: 'coupons', recordId: reward._id, newValue: { orderNumber: order.orderNumber, customerId: order.customerId } }, session);
+    return { reward: { id: reward._id, orderNumber: reward.orderNumber, status: reward.status, issuedAt: reward.issuedAt } };
+  });
+}
+
+async function revokeAdmin(ctx, rewardId, reason) {
+  const note = String(reason || '').trim();
+  if (note.length < 3) throw new ApiError(400, 'VALIDATION_ERROR', 'Add a short reason for revoking this reward.');
+  return withTx(async (session) => {
+    const reward = await PurchaseReward.findOne({ _id: rewardId, status: { $in: ['Unclaimed', 'Active'] } }).session(session);
+    if (!reward) throw new ApiError(409, 'REWARD_NOT_REVOCABLE', 'Only unclaimed or active rewards can be revoked.');
+    const oldStatus = reward.status;
+    reward.status = 'Revoked';
+    reward.revokedAt = new Date();
+    reward.revokeReason = note.slice(0, 300);
+    await reward.save({ session });
+    const couponIds = [reward.coupon30Id, reward.coupon15Id].filter(Boolean);
+    if (couponIds.length) await Coupon.updateMany({ _id: { $in: couponIds } }, { $set: { isActive: false } }, { session });
+    await audit(ctx, { action: 'purchase_reward.revoked', module: 'coupons', recordId: reward._id, oldValue: { status: oldStatus }, newValue: { status: 'Revoked', reason: reward.revokeReason } }, session);
+    return { revoked: true, status: reward.status };
+  });
+}
+
+module.exports = { requestActivation, verifyActivation, listAdmin, summaryAdmin, issueAdmin, revokeAdmin };
