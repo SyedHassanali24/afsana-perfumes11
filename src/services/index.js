@@ -45,6 +45,11 @@ export const inventoryApi = {
   setThreshold: (variantId, lowStockThreshold) => api(`/inventory/${variantId}/threshold`, { method: 'PATCH', body: { lowStockThreshold } }),
 };
 
+export const purchaseRewardApi = {
+  requestActivation: (body) => api('/privilege/activate/request', { method: 'POST', body }),
+  verifyActivation: (body) => api('/privilege/activate/verify', { method: 'POST', body }),
+};
+
 export const ordersApi = {
   checkout: (body, idempotencyKey) => api('/orders', { method: 'POST', body, idempotencyKey, retryable: Boolean(idempotencyKey) }),
   track: (orderNumber, phone) => api(`/orders/track/${orderNumber}`, { query: { phone } }),
