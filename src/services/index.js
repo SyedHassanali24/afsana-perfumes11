@@ -48,6 +48,13 @@ export const inventoryApi = {
 export const purchaseRewardApi = {
   requestActivation: (body) => api('/privilege/activate/request', { method: 'POST', body }),
   verifyActivation: (body) => api('/privilege/activate/verify', { method: 'POST', body }),
+  adminSummary: () => api('/privilege/admin/summary'),
+  adminList: (query) => api('/privilege/admin/list', { query }),
+  adminIssue: (orderNumber) => api('/privilege/admin/issue', { method: 'POST', body: { orderNumber } }),
+  adminRevoke: (id, reason) => api('/privilege/admin/' + id + '/revoke', { method: 'POST', body: { reason } }),
+};
+  requestActivation: (body) => api('/privilege/activate/request', { method: 'POST', body }),
+  verifyActivation: (body) => api('/privilege/activate/verify', { method: 'POST', body }),
 };
 
 export const ordersApi = {
