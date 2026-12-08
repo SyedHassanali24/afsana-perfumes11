@@ -488,12 +488,16 @@ async function changeStatus(ctx, id, status, note, scopes) {
       if (order.customerId && order.status !== 'Return Requested') await Customer.updateOne({ _id: order.customerId }, { $inc: { 'stats.totalSpent': order.total } }, { session });
       // Issue exactly one unclaimed physical-card reward for each delivered, account-linked purchase.
       // Activation/45-day countdown happens later after customer verification on /privilege.
-      if (order.customerId) {
-        await PurchaseReward.updateOne(
-          { orderId: order._id },
-          { $setOnInsert: { customerId: order.customerId, orderId: order._id, orderNumber: order.orderNumber, status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'purchase_delivery' } },
-          { upsert: true, session, setDefaultsOnInsert: true },
-        );
+      const paymentEligible = order.paymentMethod === 'COD' || order.paymentStatus === 'Paid';
+      if (order.customerId && paymentEligible) {
+        const liveReturn = await Return.exists({ orderId: order._id, status: { $in: ['Pending', 'Approved', 'Received', 'Refunded'] } }).session(session);
+        if (!liveReturn) {
+          await PurchaseReward.updateOne(
+            { orderId: order._id },
+            { $setOnInsert: { customerId: order.customerId, orderId: order._id, orderNumber: order.orderNumber, status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'purchase_delivery' } },
+            { upsert: true, session, setDefaultsOnInsert: true },
+          );
+        }
       }
     }
     await audit(ctx, { action: 'order.status_changed', module: 'orders', recordId: id, oldValue: order.status, newValue: status }, session);
@@ -519,6 +523,16 @@ async function setPayment(ctx, id, { paymentStatus, reference }, scopes) {
     );
     if (!locked) throw E.conflict('This order payment was just updated. Refresh and try again.');
     await Payment.updateMany({ orderId: id }, { $set: { status: paymentStatus, reference, ...(paymentStatus === 'Paid' ? { receivedBy: ctx.user._id, receivedAt: new Date() } : {}) } }, { session });
+    if (paymentStatus === 'Paid' && o.status === 'Delivered' && o.customerId) {
+      const liveReturn = await Return.exists({ orderId: o._id, status: { $in: ['Pending', 'Approved', 'Received', 'Refunded'] } }).session(session);
+      if (!liveReturn) {
+        await PurchaseReward.updateOne(
+          { orderId: o._id },
+          { $setOnInsert: { customerId: o.customerId, orderId: o._id, orderNumber: o.orderNumber, status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'purchase_delivery' } },
+          { upsert: true, session, setDefaultsOnInsert: true },
+        );
+      }
+    }
     await audit(ctx, { action: 'payment.status_changed', module: 'payments', recordId: id, oldValue: old, newValue: paymentStatus }, session);
   });
 }
