@@ -10,7 +10,7 @@ Do not deploy or merge until reviewed and explicitly approved.
 The printed QR is a static URL shared by every physical card. The phone camera / Google Lens opens the URL directly; the storefront does not need an in-page QR scanner.
 
 ## Reward policy
-- Every eligible, successfully delivered and paid account-linked purchase with a valid checkout email creates exactly one new reward cycle for that customer. COD is marked paid on delivery; a delivered bank-transfer order earns its reward once payment is confirmed. Guest orders without a linked customer account are not auto-issued in this implementation.
+- Every eligible, successfully delivered and paid purchase with a customer record and valid checkout email creates exactly one new reward cycle for that customer. COD is marked paid on delivery; a delivered bank-transfer order earns its reward once payment is confirmed. Guest checkout is supported because checkout creates or matches a customer record by phone; the order must still contain a valid checkout email for OTP activation.
 - The reward is tied to the unique order ID, not to the QR scan.
 - Day 1–30 from reward activation: 30% discount.
 - Day 31–45: 15% discount.
@@ -39,7 +39,7 @@ The printed QR is a static URL shared by every physical card. The phone camera /
 - Storefront routes are registered in `src/App.jsx`; admin navigation in `admin/components/Sidebar.jsx`.
 
 ## Current implementation
-- Eligible paid + delivered account-linked orders with a valid checkout email automatically receive one `Unclaimed` reward record, protected by a unique order index.
+- Eligible paid + delivered orders with a customer record and valid checkout email automatically receive one `Unclaimed` reward record, protected by a unique order index.
 - `/privilege` is a storefront page and the API routes are `/api/privilege/activate/request` and `/api/privilege/activate/verify`.
 - Successful email OTP verification activates the cycle and creates customer-bound 30% and 15% coupons.
 - Checkout verifies the reward tier against the activation timestamp and original order eligibility; redeeming either tier marks the reward `Redeemed` and disables the alternative coupon in the same transaction.
