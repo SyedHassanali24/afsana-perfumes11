@@ -437,7 +437,17 @@ const backupOverview = z.object({ confirmPassword });
 const backupData = z.object({ name: z.string().trim().max(40), after: z.string().trim().max(40).optional(), limit: z.number().int().min(1).max(200).optional(), confirmPassword });
 const backupPictures = z.object({ after: z.string().trim().max(40).optional(), limit: z.number().int().min(1).max(200).optional(), confirmPassword });
 
+
+const purchaseRewardRequestBody = z.object({
+  orderNumber: z.string().trim().min(6).max(40),
+  email: z.string().trim().email().max(254),
+});
+const purchaseRewardVerifyBody = purchaseRewardRequestBody.extend({
+  otp: z.string().regex(/^\\d{6}$/),
+});
+
 module.exports = {
+  purchaseRewardRequestBody, purchaseRewardVerifyBody,
   settingsStore, settingsBank, settingsShipping, settingsReturns,
   backupOverview, backupData, backupPictures,
   uploadBody, videoUploadStartBody, videoUploadChunkBody,
