@@ -22,7 +22,7 @@ const cleanOrderNumber = (value) => String(value || '').trim().toUpperCase();
 async function requestActivation({ orderNumber, email }) {
   const number = cleanOrderNumber(orderNumber);
   const recipient = normalizeEmail(email);
-  if (!/^AFS-[A-Z0-9-]{4,30}$/.test(number) || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient)) throw genericInvalid();
+  if (!/^AFS-[A-Z0-9-]{4,30}$/.test(number) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) throw genericInvalid();
 
   const order = await Order.findOne({ orderNumber: number, status: 'Delivered', 'customer.email': recipient }).select('_id orderNumber customerId customer').lean();
   if (!order || !order.customerId) throw genericInvalid();
@@ -78,7 +78,7 @@ async function verifyActivation({ orderNumber, email, otp }) {
   const number = cleanOrderNumber(orderNumber);
   const recipient = normalizeEmail(email);
   const code = String(otp || '').trim();
-  if (!/^AFS-[A-Z0-9-]{4,30}$/.test(number) || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient) || !/^\\d{6}$/.test(code)) throw genericInvalid();
+  if (!/^AFS-[A-Z0-9-]{4,30}$/.test(number) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || !/^\d{6}$/.test(code)) throw genericInvalid();
 
   const order = await Order.findOne({ orderNumber: number, status: 'Delivered', 'customer.email': recipient }).select('_id customerId').lean();
   if (!order || !order.customerId) throw genericInvalid();
