@@ -1,7 +1,7 @@
 // Phase 7 — returns & refunds. Business rules live in returnRules.js (pure, tested); this file loads data and writes it.
 // Every state-changing operation first "touches" the order (returnRevision++) inside the transaction. Two people acting on the
 // same order at once therefore conflict, one is retried, and it then sees the other's result -> no over-returning, no double refund.
-const { Order, OrderItem, Payment, Customer, Return, Refund, Notification, Setting, nextNumber } = require('../database/models');
+const { Order, OrderItem, Payment, Customer, Return, Refund, Notification, Setting, nextNumber, PurchaseReward, Coupon } = require('../database/models');
 const { E } = require('../middleware/errors');
 const { paging, pageMeta, escapeRegex } = require('../middleware/pagination');
 const { scopeFilter } = require('../middleware/permissions');
@@ -242,6 +242,18 @@ async function issueRefund(ctx, id, { amount, method, reference, reason }, scope
       { $set: { status: 'Refunded', refundedAt: new Date(), refundedAmount: amount, handledBy: ctx.user._id }, $push: { timeline: { event: EVENT.Refunded, status: 'Refunded', note: reason, by: ctx.user._id } } }, { new: true, session });
     if (!upd) throw E.conflict('This return was just updated by someone else. Please refresh.');
     const [refund] = await Refund.create([{ orderId: order._id, orderNumber: order.orderNumber, returnId: id, customerId: order.customerId, amount, reason, method, reference: reference || undefined, approvedBy: ctx.user._id }], { session });
+    // A refunded source purchase can no longer support an unused privilege reward.
+    const earnedReward = await PurchaseReward.findOne({ orderId: order._id, status: { $in: ['Unclaimed', 'Active'] } }).session(session);
+    if (earnedReward) {
+      const previousRewardStatus = earnedReward.status;
+      earnedReward.status = 'Revoked';
+      earnedReward.revokedAt = new Date();
+      earnedReward.revokeReason = 'The source purchase was refunded.';
+      await earnedReward.save({ session });
+      const rewardCoupons = [earnedReward.coupon30Id, earnedReward.coupon15Id].filter(Boolean);
+      if (rewardCoupons.length) await Coupon.updateMany({ _id: { $in: rewardCoupons } }, { $set: { isActive: false } }, { session });
+      await audit(ctx, { action: 'purchase_reward.revoked', module: 'coupons', recordId: earnedReward._id, oldValue: { status: previousRewardStatus }, newValue: { status: 'Revoked', reason: earnedReward.revokeReason } }, session);
+    }
     const payStatus = R.paymentStatusAfterRefund(order.total, already + amount, order.paymentStatus);
     await Order.updateOne({ _id: order._id }, { $set: { paymentStatus: payStatus } }, { session });
     await Payment.updateMany({ orderId: order._id }, { $set: { status: payStatus } }, { session });
