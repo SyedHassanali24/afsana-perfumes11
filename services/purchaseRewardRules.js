@@ -5,7 +5,7 @@ const REWARD_DAYS_30 = 30;
 const REWARD_DAYS_TOTAL = 45;
 
 function canEarnReward(order) {
-  if (!order || order.status !== 'Delivered') return false;
+  if (!order || order.status !== 'Delivered' || order.paymentStatus !== 'Paid') return false;
   if (order.returnStatus && ['Pending', 'Approved', 'Received', 'Refunded'].includes(order.returnStatus)) return false;
   if (order.paymentStatus === 'Refunded' || order.paymentStatus === 'Partially Refunded') return false;
   return true;
