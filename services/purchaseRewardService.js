@@ -12,7 +12,7 @@ const { withTx } = require('./tx');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const normalizeEmail = (value) => String(value || '').trim().toLowerCase();
-const validEmail = (value) => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizeEmail(value));
+const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeEmail(value));
 const digestOtp = (otp, challengeId) => crypto.createHmac('sha256', secret()).update(String(challengeId) + ':' + String(otp)).digest('hex');
 const safeEqual = (a, b) => {
   const left = Buffer.from(String(a || ''), 'hex');
