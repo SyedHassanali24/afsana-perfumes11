@@ -50,4 +50,5 @@ module.exports = {
   tierAt,
   rewardExpiry,
   isRewardClaimable,
+  canRedeemReward,
 };
