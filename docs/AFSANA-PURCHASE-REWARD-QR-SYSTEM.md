@@ -1,7 +1,7 @@
 # AFSANA Purchase Reward QR System
 
 ## Status
-Implementation planning / feature branch: `feat/afsana-purchase-reward-qr`.
+Feature branch implementation in progress: `feat/afsana-purchase-reward-qr`. Production remains unchanged; do not merge or deploy until reviewed and explicitly approved.
 Do not deploy or merge until reviewed and explicitly approved.
 
 ## Permanent printed QR destination
@@ -21,12 +21,13 @@ The printed QR is a static URL shared by every physical card. The phone camera /
 
 ## Identity and abuse prevention
 - QR visits are not reward activations.
-- A customer must prove control of the contact details associated with eligible order history before seeing/claiming rewards.
+- Activation requires the exact order number and the email saved with that order; a six-digit OTP is sent to that email.
+- OTP validity is 10 minutes, with a 60-second per-reward resend cooldown and a five-attempt verification cap.
 - Each reward/coupon is customer-bound and order-bound.
 - Coupons are one-use and validated server-side during checkout.
 - The 30% and 15% windows are mutually exclusive for one reward cycle: redeeming either tier consumes that reward cycle and disables its alternative tier.
 - Duplicate checkout requests and concurrent coupon submissions must not double-redeem.
-- Rate-limit OTP requests and verification attempts; store only OTP digests; expire challenges and tokens.
+- Rate-limit OTP requests and verification attempts; store HMAC-protected OTP digests; expire challenges automatically.
 - Never expose whether an arbitrary phone/email has an order in public responses.
 
 ## Existing project integration points reviewed
@@ -37,16 +38,22 @@ The printed QR is a static URL shared by every physical card. The phone camera /
 - Existing Mongo models are exported from `database/models/index.js`.
 - Storefront routes are registered in `src/App.jsx`; admin navigation in `admin/components/Sidebar.jsx`.
 
+## Current implementation
+- Delivered orders automatically receive one `Unclaimed` reward record, protected by a unique order index.
+- `/privilege` is a storefront page and the API routes are `/api/privilege/activate/request` and `/api/privilege/activate/verify`.
+- Successful email OTP verification activates the cycle and creates customer-bound 30% and 15% coupons.
+- Checkout verifies the reward tier against the activation timestamp and original order eligibility; redeeming either tier marks the reward `Redeemed` and disables the alternative coupon in the same transaction.
+- Admin APIs and the `Privilege Card Manager` page support search, status counts, manual issue for eligible delivered orders, and audited revoke.
+- Reward records are marked `Expired` and their coupons disabled when the manager summary/list is loaded after expiry. A background expiry job is not yet included.
+
 ## OTP delivery constraint
-The repository has an email OTP delivery chain in `services/otpMailer.js` (EmailJS / Gmail / Resend / OpenMail paths). No SMS OTP provider was identified in the reviewed integration points. To avoid adding a paid provider, the initial implementation should verify the customer's phone + order email together and deliver the one-time code to the order email. Do not claim mobile SMS OTP unless a provider is configured.
+The repository has an email OTP delivery chain in `services/otpMailer.js` (EmailJS / Gmail / Resend / OpenMail paths). The reward activation flow reuses the configured transactional email provider. No SMS OTP provider is added or required.
 
 ## Admin requirements
-Create a dedicated Purchase Rewards area with:
-- summary counts: QR page visits, verified customers, active rewards, redeemed rewards, expired rewards;
-- searchable reward/order/customer records;
-- reward state and expiry;
-- manual revoke/void action with audit log;
-- configurable campaign enable/disable and offer copy, while preserving the approved 30% / 15% windows unless the owner changes them.
+Remaining follow-up work:
+- Add QR page-visit and activation conversion metrics to the manager; generic storefront page-view analytics already track the `/privilege` page.
+- Add a scheduled expiry task rather than relying only on manager reads to mark expired records.
+- Add campaign enable/disable and editable offer copy only if the owner requests it; preserve the approved 30% / 15% windows by default.
 
 ## Rollout safety
 - Keep the printed destination stable.
