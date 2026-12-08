@@ -8,6 +8,7 @@ const AdminLayout = lazy(() => import('../admin/components/AdminLayout'));
 const Dashboard = lazy(() => import('../admin/dashboard/Dashboard'));
 const AnalyticsPage = lazy(() => import('../admin/dashboard/AnalyticsPage'));
 const CouponsList = lazy(() => import('../admin/coupons/CouponsList'));
+const PrivilegeRewardsPage = lazy(() => import('../admin/marketing/PrivilegeRewardsPage'));
 const CmsPage = lazy(() => import('../admin/cms/CmsPage'));
 const ProductsList = lazy(() => import('../admin/products/ProductsList'));
 const InventoryList = lazy(() => import('../admin/inventory/InventoryList'));
@@ -326,6 +327,7 @@ export default function App() {
           <Route path="/admin/growth" element={page('dashboard.view', <GrowthPage />)} />
           <Route path="/admin/accountant" element={page('finance.view', <VirtualAccountantPage />)} />
           <Route path="/admin/marketing" element={page('coupons.view', <CouponsList />)} />
+          <Route path="/admin/privilege" element={page('coupons.view', <PrivilegeRewardsPage />)} />
           <Route path="/admin/cms" element={page('homepage.view', <CmsPage />)} />
           <Route path="/admin/settings" element={page('settings.view', <SettingsPage />)} />
           <Route path="/admin/backup" element={page('backup.export', <BackupPage />)} />
