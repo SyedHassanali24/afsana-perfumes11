@@ -40,3 +40,20 @@ test('each delivered order can be claimed once; existing reward blocks duplicate
 test('expiry is exactly 45 days after activation', () => {
   assert.equal(R.rewardExpiry(start).getTime(), start.getTime() + 45 * R.DAY_MS);
 });
+
+test('a reward permits only the currently active discount tier', () => {
+  const reward = { status: 'Active', activatedAt: start, expiresAt: atDay(45) };
+  assert.equal(R.canRedeemReward(reward, '30', atDay(10)), true);
+  assert.equal(R.canRedeemReward(reward, '15', atDay(10)), false);
+  assert.equal(R.canRedeemReward(reward, '30', atDay(30)), false);
+  assert.equal(R.canRedeemReward(reward, '15', atDay(30)), true);
+  assert.equal(R.canRedeemReward(reward, '15', atDay(45)), false);
+});
+
+test('redeemed, revoked, expired, and malformed tier rewards cannot be redeemed', () => {
+  const base = { activatedAt: start, expiresAt: atDay(45) };
+  assert.equal(R.canRedeemReward({ ...base, status: 'Redeemed' }, '30', atDay(1)), false);
+  assert.equal(R.canRedeemReward({ ...base, status: 'Revoked' }, '30', atDay(1)), false);
+  assert.equal(R.canRedeemReward({ ...base, status: 'Active', redeemedAt: atDay(1) }, '30', atDay(2)), false);
+  assert.equal(R.canRedeemReward({ ...base, status: 'Active' }, '99', atDay(1)), false);
+});
