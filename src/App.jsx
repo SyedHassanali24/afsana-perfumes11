@@ -45,6 +45,7 @@ const CartPage = lazy(() => import('./shop/pages/CartPage'));
 const CheckoutPage = lazy(() => import('./shop/pages/CheckoutPage'));
 const OrderSuccessPage = lazy(() => import('./shop/pages/OrderSuccessPage'));
 const TrackOrderPage = lazy(() => import('./shop/pages/TrackOrderPage'));
+const PrivilegePage = lazy(() => import('./shop/pages/PrivilegePage'));
 const ContactPage = lazy(() => import('./shop/pages/ContactPage'));
 const AboutPage = lazy(() => import('./shop/pages/AboutPage'));
 const JournalPage = lazy(() => import('./shop/pages/JournalPage'));
@@ -117,7 +118,7 @@ function TrafficTracker() {
     const track = () => {
       if (cancelled) return;
       const route = location.pathname;
-      const fixedRoutes = new Set(['/','/shop','/discover','/journal','/about','/gifting','/contact','/cart','/checkout','/track','/privacy-policy','/data-deletion','/terms-of-service','/login','/register','/forgot-password','/reset-password','/wishlist','/account']);
+      const fixedRoutes = new Set(['/','/shop','/discover','/journal','/about','/gifting','/contact','/cart','/checkout','/track','/privacy-policy','/data-deletion','/terms-of-service','/privilege','/login','/register','/forgot-password','/reset-password','/wishlist','/account']);
       const dynamicRoute = /^\/(?:product|journal|order-success|account\/orders)\/[^/]+\/?$/.test(route);
       if (fixedRoutes.has(route) || dynamicRoute) trackStorefrontPageView(route, location.search);
       else sendAnalyticsEvent('not_found', { errorType: '404', errorMessage: 'Storefront route not found.' });
@@ -354,6 +355,7 @@ export default function App() {
             <Route path="/checkout" element={<><ManagedCmsPage pageKey="checkout_before" /><CheckoutPage /><ManagedCmsPage pageKey="checkout_after" /></>} />
             <Route path="/order-success/:orderNumber" element={<OrderSuccessPage />} />
             <Route path="/track" element={<><ManagedCmsPage pageKey="track_before" /><TrackOrderPage /><ManagedCmsPage pageKey="track_after" /></>} />
+            <Route path="/privilege" element={<PrivilegePage />} />
             <Route path="/contact" element={<><ManagedCmsPage pageKey="contact_before" /><ContactPage /><ManagedCmsPage pageKey="contact_after" /></>} />
             <Route path="/wishlist" element={<WishlistPage />} />
             <Route path="/account" element={mine(<AccountPage />)} />
