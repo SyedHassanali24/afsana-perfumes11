@@ -73,11 +73,14 @@ export default function PrivilegeRewardsPage() {
       {message && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{message}</div>}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <Metric label="All rewards" value={summary?.total} icon={Gift} hint="One record per eligible order" />
+        <Metric label="QR visits" value={summary?.qrVisits} icon={Gift} hint="Privilege page views (180-day analytics window)" />
+        <Metric label="Unique visitors" value={summary?.uniqueQrVisitors} icon={Users} hint="Distinct anonymous visitors" />
+        <Metric label="All rewards" value={summary?.total} icon={Ticket} hint="One record per eligible order" />
         <Metric label="Unclaimed" value={summary?.unclaimed} icon={Ticket} hint="Issued, waiting for activation" />
+        <Metric label="Activated" value={summary?.activated} icon={ShieldCheck} hint="Verified by email OTP" />
         <Metric label="Active" value={summary?.active} icon={ShieldCheck} hint="Reward countdown is running" />
         <Metric label="Redeemed" value={summary?.redeemed} icon={Users} hint="One-time discount consumed" />
-        <Metric label="Activation rate" value={summary ? summary.activationRate + '%' : '—'} icon={Gift} hint="Activated or completed rewards" />
+        <Metric label="Activation rate" value={summary ? summary.activationRate + '%' : '—'} icon={Gift} hint="Verified rewards / issued rewards" />
       </div>
 
       <form onSubmit={issue} className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-end">
