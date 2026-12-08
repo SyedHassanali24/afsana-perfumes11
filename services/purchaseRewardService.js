@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
-const { Order, PurchaseReward, PurchaseRewardChallenge, Coupon } = require('../database/models');
+const { Order, Return, PurchaseReward, PurchaseRewardChallenge, Coupon } = require('../database/models');
 const { ApiError } = require('../middleware/errors');
 const { secret } = require('../middleware/auth');
 const { sendTransactionalEmail } = require('./otpMailer');
@@ -19,13 +19,21 @@ const safeEqual = (a, b) => {
 const genericInvalid = () => new ApiError(400, 'REWARD_NOT_AVAILABLE', 'Reward details could not be verified. Check your order number and email, then try again.');
 const cleanOrderNumber = (value) => String(value || '').trim().toUpperCase();
 
+async function eligibleDeliveredOrder(number, recipient) {
+  const order = await Order.findOne({ orderNumber: number, status: 'Delivered', paymentStatus: 'Paid' })
+    .select('_id orderNumber customerId customer').lean();
+  if (!order || !order.customerId || normalizeEmail(order.customer && order.customer.email) !== recipient) return null;
+  const openOrCompletedReturn = await Return.exists({ orderId: order._id, status: { $in: ['Pending', 'Approved', 'Received', 'Refunded'] } });
+  return openOrCompletedReturn ? null : order;
+}
+
 async function requestActivation({ orderNumber, email }) {
   const number = cleanOrderNumber(orderNumber);
   const recipient = normalizeEmail(email);
   if (!/^AFS-[A-Z0-9-]{4,30}$/.test(number) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) throw genericInvalid();
 
-  const order = await Order.findOne({ orderNumber: number, status: 'Delivered', 'customer.email': recipient }).select('_id orderNumber customerId customer').lean();
-  if (!order || !order.customerId) throw genericInvalid();
+  const order = await eligibleDeliveredOrder(number, recipient);
+  if (!order) throw genericInvalid();
   const reward = await PurchaseReward.findOne({ orderId: order._id, customerId: order.customerId, status: 'Unclaimed' });
   if (!reward) throw genericInvalid();
 
@@ -80,8 +88,8 @@ async function verifyActivation({ orderNumber, email, otp }) {
   const code = String(otp || '').trim();
   if (!/^AFS-[A-Z0-9-]{4,30}$/.test(number) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || !/^\d{6}$/.test(code)) throw genericInvalid();
 
-  const order = await Order.findOne({ orderNumber: number, status: 'Delivered', 'customer.email': recipient }).select('_id customerId').lean();
-  if (!order || !order.customerId) throw genericInvalid();
+  const order = await eligibleDeliveredOrder(number, recipient);
+  if (!order) throw genericInvalid();
   const reward = await PurchaseReward.findOne({ orderId: order._id, customerId: order.customerId, status: 'Unclaimed' });
   if (!reward) throw genericInvalid();
   const now = new Date();
