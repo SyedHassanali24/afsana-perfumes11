@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { Order, OrderItem, Payment, Customer, CustomerEmail, Coupon, AffiliatePartner, Product, ProductVariant, Setting, Notification, Cart, nextNumber, PurchaseReward } = require('../database/models');
+const { Order, OrderItem, Payment, Customer, CustomerEmail, Coupon, AffiliatePartner, Product, ProductVariant, Setting, Notification, Cart, nextNumber, PurchaseReward, Return } = require('../database/models');
 const { E } = require('../middleware/errors');
 const { samePhone } = require('./phone');
 const { paging: pg, pageMeta, escapeRegex } = require('../middleware/pagination');
@@ -152,12 +152,17 @@ async function placeOrder(input, cust, idempotencyKey, { scheduleBackground } = 
       rewardForCoupon = await PurchaseReward.findOne({
         status: 'Active',
         customerId: txCustomer._id,
-        $or: [
-          { coupon30Id: coupon._id, coupon30Code: coupon.code },
-          { coupon15Id: coupon._id, coupon15Code: coupon.code },
-        ],
+        ...(rewardTierForCoupon === '30'
+          ? { coupon30Id: coupon._id, coupon30Code: coupon.code }
+          : { coupon15Id: coupon._id, coupon15Code: coupon.code }),
       }).session(session);
-      if (!rewardForCoupon || !PR.canRedeemReward(rewardForCoupon, rewardTierForCoupon, new Date())) {
+      const sourceOrder = rewardForCoupon
+        ? await Order.findOne({ _id: rewardForCoupon.orderId, status: 'Delivered', paymentStatus: 'Paid' }).session(session).lean()
+        : null;
+      const sourceReturn = sourceOrder
+        ? await Return.exists({ orderId: sourceOrder._id, status: { $in: ['Pending', 'Approved', 'Received', 'Refunded'] } }).session(session)
+        : true;
+      if (!rewardForCoupon || !sourceOrder || sourceReturn || !PR.canRedeemReward(rewardForCoupon, rewardTierForCoupon, new Date())) {
         throw E.badRequest('This AFSANA privilege reward is no longer valid or its discount period has ended.');
       }
     }
