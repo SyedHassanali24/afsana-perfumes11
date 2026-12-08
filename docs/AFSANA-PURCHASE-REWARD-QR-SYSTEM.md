@@ -10,7 +10,7 @@ Do not deploy or merge until reviewed and explicitly approved.
 The printed QR is a static URL shared by every physical card. The phone camera / Google Lens opens the URL directly; the storefront does not need an in-page QR scanner.
 
 ## Reward policy
-- Every eligible, successfully delivered and paid purchase creates exactly one new reward cycle for that customer. COD is marked paid on delivery; a delivered bank-transfer order earns its reward once payment is confirmed.
+- Every eligible, successfully delivered and paid account-linked purchase with a valid checkout email creates exactly one new reward cycle for that customer. COD is marked paid on delivery; a delivered bank-transfer order earns its reward once payment is confirmed. Guest orders without a linked customer account are not auto-issued in this implementation.
 - The reward is tied to the unique order ID, not to the QR scan.
 - Day 1–30 from reward activation: 30% discount.
 - Day 31–45: 15% discount.
@@ -21,7 +21,7 @@ The printed QR is a static URL shared by every physical card. The phone camera /
 
 ## Identity and abuse prevention
 - QR visits are not reward activations.
-- Activation requires the exact order number and the email saved with that order; a six-digit OTP is sent to that email.
+- Activation requires the exact order number and the valid email saved with that order; a six-digit OTP is sent to that email. Sending a replacement code invalidates all earlier outstanding codes for that reward.
 - OTP validity is 10 minutes, with a 60-second per-reward resend cooldown and a five-attempt verification cap.
 - Each reward/coupon is customer-bound and order-bound.
 - Coupons are one-use and validated server-side during checkout.
@@ -39,11 +39,11 @@ The printed QR is a static URL shared by every physical card. The phone camera /
 - Storefront routes are registered in `src/App.jsx`; admin navigation in `admin/components/Sidebar.jsx`.
 
 ## Current implementation
-- Delivered orders automatically receive one `Unclaimed` reward record, protected by a unique order index.
+- Eligible paid + delivered account-linked orders with a valid checkout email automatically receive one `Unclaimed` reward record, protected by a unique order index.
 - `/privilege` is a storefront page and the API routes are `/api/privilege/activate/request` and `/api/privilege/activate/verify`.
 - Successful email OTP verification activates the cycle and creates customer-bound 30% and 15% coupons.
 - Checkout verifies the reward tier against the activation timestamp and original order eligibility; redeeming either tier marks the reward `Redeemed` and disables the alternative coupon in the same transaction.
-- Admin APIs and the `Privilege Card Manager` page support search, QR page visits, unique visitors, verified activations, status counts, manual issue for eligible delivered orders, and audited revoke.
+- Admin APIs and the `Privilege Card Manager` page support search, QR page visits, unique visitors, verified activations, status counts, manual issue for eligible paid + delivered orders with a valid checkout email, and audited revoke.
 - Re-verifying an already active reward lets the customer recover the same codes without restarting its countdown.
 - Reward records are marked `Expired` and their coupons disabled when the manager summary/list is loaded after expiry. A background expiry job is not yet included.
 
