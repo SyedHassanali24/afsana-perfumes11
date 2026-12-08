@@ -20,6 +20,7 @@ const handlerLoaders = {
   "email-marketing": () => import("./api/email-marketing/index.js"),
   "whatsapp-marketing": () => import("./api/whatsapp-marketing/index.js"),
   permissions: () => import("./api/permissions/index.js"),
+  privilege: () => import("./api/privilege/index.js"),
   products: () => import("./api/products/index.js"),
   "purchase-orders": () => import("./api/purchase-orders/index.js"),
   returns: () => import("./api/returns/index.js"),
