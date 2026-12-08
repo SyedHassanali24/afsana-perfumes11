@@ -31,6 +31,17 @@ function isRewardClaimable(order, existingReward) {
   return canEarnReward(order) && !existingReward;
 }
 
+// A reward is consumed by either discount tier, so the unused alternative cannot
+// be applied later. The checkout layer must persist this transition atomically.
+function canRedeemReward(reward, couponTier, now = new Date()) {
+  if (!reward || reward.status !== 'Active') return false;
+  if (!['30', '15'].includes(String(couponTier))) return false;
+  if (reward.redeemedAt || reward.redeemedCouponId || reward.redeemedOrderId) return false;
+  if (new Date(now).getTime() >= new Date(reward.expiresAt).getTime()) return false;
+  const tier = tierAt(reward.activatedAt, now);
+  return !!tier && tier.percent === Number(couponTier);
+}
+
 module.exports = {
   DAY_MS,
   REWARD_DAYS_30,
