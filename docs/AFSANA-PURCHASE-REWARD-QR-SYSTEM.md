@@ -10,7 +10,7 @@ Do not deploy or merge until reviewed and explicitly approved.
 The printed QR is a static URL shared by every physical card. The phone camera / Google Lens opens the URL directly; the storefront does not need an in-page QR scanner.
 
 ## Reward policy
-- Every eligible, successfully delivered purchase creates exactly one new reward cycle for that customer.
+- Every eligible, successfully delivered and paid purchase creates exactly one new reward cycle for that customer. COD is marked paid on delivery; a delivered bank-transfer order earns its reward once payment is confirmed.
 - The reward is tied to the unique order ID, not to the QR scan.
 - Day 1–30 from reward activation: 30% discount.
 - Day 31–45: 15% discount.
