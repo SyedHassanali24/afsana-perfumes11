@@ -9,6 +9,8 @@ test('only delivered, non-returned, non-refunded orders can earn', () => {
   assert.equal(R.canEarnReward({ status: 'New' }), false);
   assert.equal(R.canEarnReward({ status: 'Shipped' }), false);
   assert.equal(R.canEarnReward({ status: 'Delivered', paymentStatus: 'Paid' }), true);
+  assert.equal(R.canEarnReward({ status: 'Delivered', paymentStatus: 'Pending' }), false);
+  assert.equal(R.canEarnReward({ status: 'Delivered' }), false);
   assert.equal(R.canEarnReward({ status: 'Delivered', paymentStatus: 'Refunded' }), false);
   assert.equal(R.canEarnReward({ status: 'Delivered', returnStatus: 'Approved' }), false);
 });
