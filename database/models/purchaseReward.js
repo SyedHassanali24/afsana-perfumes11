@@ -13,6 +13,7 @@ const purchaseRewardSchema = new Schema({
   status: { type: String, enum: ['Unclaimed', 'Active', 'Redeemed', 'Expired', 'Revoked'], default: 'Unclaimed', index: true },
   issuedAt: { type: Date, default: Date.now },
   activatedAt: Date,
+  lastOtpRequestedAt: Date,
   expiresAt: Date,
   coupon30Id: { type: ObjectId, ref: 'Coupon' },
   coupon30Code: { type: String, uppercase: true, trim: true },
