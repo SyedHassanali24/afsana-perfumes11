@@ -52,6 +52,13 @@ async function requestActivation({ orderNumber, email }) {
   if (!reserved) throw new ApiError(429, 'OTP_COOLDOWN', 'A verification code was recently sent. Please wait one minute before requesting another.');
 
   const otp = String(crypto.randomInt(100000, 1000000));
+  // Only the newest code for this reward may be used. Invalidate every
+  // outstanding challenge before storing the replacement so an older email
+  // cannot become valid again after the newest challenge is consumed.
+  await PurchaseRewardChallenge.updateMany(
+    { rewardId: reward._id, consumedAt: { $exists: false } },
+    { $set: { consumedAt: now } },
+  );
   const challenge = await PurchaseRewardChallenge.create({
     rewardId: reward._id,
     customerId: order.customerId,
