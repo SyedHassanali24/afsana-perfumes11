@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
-const { Order, Return, PurchaseReward, PurchaseRewardChallenge, Coupon } = require('../database/models');
+const { Order, Return, PurchaseReward, PurchaseRewardChallenge, Coupon, AnalyticsEvent } = require('../database/models');
 const { paging, pageMeta, escapeRegex } = require('../middleware/pagination');
 const { audit } = require('./audit');
 const { ApiError } = require('../middleware/errors');
@@ -234,19 +234,25 @@ async function listAdmin(query = {}) {
 
 async function summaryAdmin() {
   await expireActiveRewards();
-  const [total, grouped] = await Promise.all([
+  const [total, grouped, qrVisits, uniqueVisitors, activated] = await Promise.all([
     PurchaseReward.countDocuments({}),
     PurchaseReward.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    AnalyticsEvent.countDocuments({ event: 'page_view', path: '/privilege' }),
+    AnalyticsEvent.distinct('visitorRef', { event: 'page_view', path: '/privilege', visitorRef: { $type: 'string', $ne: '' } }),
+    PurchaseReward.countDocuments({ activatedAt: { $exists: true, $ne: null } }),
   ]);
   const counts = Object.fromEntries(grouped.map((item) => [item._id, item.count]));
   return {
     total,
+    qrVisits,
+    uniqueQrVisitors: uniqueVisitors.length,
+    activated,
     unclaimed: counts.Unclaimed || 0,
     active: counts.Active || 0,
     redeemed: counts.Redeemed || 0,
     expired: counts.Expired || 0,
     revoked: counts.Revoked || 0,
-    activationRate: total ? Math.round(((counts.Active || 0) + (counts.Redeemed || 0) + (counts.Expired || 0)) / total * 1000) / 10 : 0,
+    activationRate: total ? Math.round((activated / total) * 1000) / 10 : 0,
   };
 }
 
