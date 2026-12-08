@@ -12,6 +12,7 @@ const { withTx } = require('./tx');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const normalizeEmail = (value) => String(value || '').trim().toLowerCase();
+const validEmail = (value) => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizeEmail(value));
 const digestOtp = (otp, challengeId) => crypto.createHmac('sha256', secret()).update(String(challengeId) + ':' + String(otp)).digest('hex');
 const safeEqual = (a, b) => {
   const left = Buffer.from(String(a || ''), 'hex');
@@ -265,8 +266,8 @@ async function summaryAdmin() {
 
 async function issueAdmin(ctx, orderNumber) {
   const number = cleanOrderNumber(orderNumber);
-  const order = await Order.findOne({ orderNumber: number, status: 'Delivered', paymentStatus: 'Paid' }).select('_id orderNumber customerId').lean();
-  if (!order || !order.customerId) throw genericInvalid();
+  const order = await Order.findOne({ orderNumber: number, status: 'Delivered', paymentStatus: 'Paid' }).select('_id orderNumber customerId customer').lean();
+  if (!order || !order.customerId || !validEmail(order.customer && order.customer.email)) throw genericInvalid();
   return withTx(async (session) => {
     const returned = await Return.exists({ orderId: order._id, status: { $in: ['Pending', 'Approved', 'Received', 'Refunded'] } }).session(session);
     if (returned) throw new ApiError(409, 'ORDER_NOT_ELIGIBLE', 'A returned or refunded order cannot receive a privilege reward.');
