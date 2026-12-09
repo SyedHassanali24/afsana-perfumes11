@@ -9,6 +9,9 @@ const { secret } = require('../middleware/auth');
 const { sendTransactionalEmail } = require('./otpMailer');
 const { rewardExpiry } = require('./purchaseRewardRules');
 const { withTx } = require('./tx');
+const { scopeFilter } = require('../middleware/permissions');
+const REWARD_SCOPE_MAP = { stores: 'storeId' };
+const rewardStoreFilter = (scopes, uid) => scopeFilter(scopes, uid, REWARD_SCOPE_MAP);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const normalizeEmail = (value) => String(value || '').trim().toLowerCase();
@@ -226,19 +229,20 @@ function shapeAdminReward(row) {
   };
 }
 
-async function expireActiveRewards() {
+async function expireActiveRewards(storeFilter = {}) {
   const now = new Date();
-  const expired = await PurchaseReward.find({ status: 'Active', expiresAt: { $lte: now } }).select('coupon30Id coupon15Id').lean();
+  const expired = await PurchaseReward.find({ ...storeFilter, status: 'Active', expiresAt: { $lte: now } }).select('coupon30Id coupon15Id').lean();
   if (!expired.length) return;
-  await PurchaseReward.updateMany({ _id: { $in: expired.map((row) => row._id) }, status: 'Active', expiresAt: { $lte: now } }, { $set: { status: 'Expired' } });
+  await PurchaseReward.updateMany({ ...storeFilter, _id: { $in: expired.map((row) => row._id) }, status: 'Active', expiresAt: { $lte: now } }, { $set: { status: 'Expired' } });
   const couponIds = expired.flatMap((row) => [row.coupon30Id, row.coupon15Id].filter(Boolean));
   if (couponIds.length) await Coupon.updateMany({ _id: { $in: couponIds } }, { $set: { isActive: false } });
 }
 
-async function listAdmin(query = {}) {
-  await expireActiveRewards();
+async function listAdmin(query = {}, scopes, uid) {
+  const storeFilter = rewardStoreFilter(scopes, uid);
+  await expireActiveRewards(storeFilter);
   const { page, limit, skip } = paging(query);
-  const filter = {};
+  const filter = { ...storeFilter };
   if (query.status) filter.status = query.status;
   if (query.q) {
     const pattern = new RegExp(escapeRegex(query.q), 'i');
@@ -248,7 +252,7 @@ async function listAdmin(query = {}) {
     PurchaseReward.find(filter).populate('customerId', 'name email phone').populate('orderId', 'orderNumber status paymentStatus total createdAt')
       .sort({ issuedAt: -1 }).skip(skip).limit(limit).lean(),
     PurchaseReward.countDocuments(filter),
-    PurchaseReward.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
+    PurchaseReward.aggregate([{ $match: storeFilter }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
   ]);
   return {
     rewards: rows.map(shapeAdminReward),
@@ -257,14 +261,15 @@ async function listAdmin(query = {}) {
   };
 }
 
-async function summaryAdmin() {
-  await expireActiveRewards();
+async function summaryAdmin(scopes, uid) {
+  const storeFilter = rewardStoreFilter(scopes, uid);
+  await expireActiveRewards(storeFilter);
   const [total, grouped, qrVisits, uniqueVisitors, activated] = await Promise.all([
-    PurchaseReward.countDocuments({}),
-    PurchaseReward.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
-    AnalyticsEvent.countDocuments({ event: 'page_view', 'meta.path': '/privilege' }),
-    AnalyticsEvent.distinct('visitorRef', { event: 'page_view', 'meta.path': '/privilege', visitorRef: { $type: 'string', $ne: '' } }),
-    PurchaseReward.countDocuments({ activatedAt: { $exists: true, $ne: null } }),
+    PurchaseReward.countDocuments(storeFilter),
+    PurchaseReward.aggregate([{ $match: storeFilter }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
+    AnalyticsEvent.countDocuments({ ...storeFilter, event: 'page_view', 'meta.path': '/privilege' }),
+    AnalyticsEvent.distinct('visitorRef', { ...storeFilter, event: 'page_view', 'meta.path': '/privilege', visitorRef: { $type: 'string', $ne: '' } }),
+    PurchaseReward.countDocuments({ ...storeFilter, activatedAt: { $exists: true, $ne: null } }),
   ]);
   const counts = Object.fromEntries(grouped.map((item) => [item._id, item.count]));
   return {
@@ -281,17 +286,18 @@ async function summaryAdmin() {
   };
 }
 
-async function issueAdmin(ctx, orderNumber) {
+async function issueAdmin(ctx, orderNumber, scopes, uid) {
+  const storeFilter = rewardStoreFilter(scopes, uid);
   const number = cleanOrderNumber(orderNumber);
-  const order = await Order.findOne({ orderNumber: number, status: 'Delivered', paymentStatus: 'Paid' }).select('_id orderNumber customerId customer').lean();
+  const order = await Order.findOne({ ...storeFilter, orderNumber: number, status: 'Delivered', paymentStatus: 'Paid' }).select('_id orderNumber customerId customer storeId').lean();
   if (!order || !order.customerId || !validEmail(order.customer && order.customer.email)) throw genericInvalid();
   return withTx(async (session) => {
     const returned = await Return.exists({ orderId: order._id, status: { $in: ['Pending', 'Approved', 'Received', 'Refunded'] } }).session(session);
     if (returned) throw new ApiError(409, 'ORDER_NOT_ELIGIBLE', 'A returned or refunded order cannot receive a privilege reward.');
-    const existing = await PurchaseReward.findOne({ orderId: order._id }).session(session);
+    const existing = await PurchaseReward.findOne({ orderId: order._id, ...storeFilter }).session(session);
     if (existing) throw new ApiError(409, 'REWARD_EXISTS', 'This order already has a reward record.');
     const [reward] = await PurchaseReward.create([{
-      customerId: order.customerId, orderId: order._id, orderNumber: order.orderNumber,
+      customerId: order.customerId, orderId: order._id, orderNumber: order.orderNumber, storeId: order.storeId || 'main',
       status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'admin',
     }], { session });
     await audit(ctx, { action: 'purchase_reward.issued', module: 'coupons', recordId: reward._id, newValue: { orderNumber: order.orderNumber, customerId: order.customerId } }, session);
@@ -299,11 +305,12 @@ async function issueAdmin(ctx, orderNumber) {
   });
 }
 
-async function revokeAdmin(ctx, rewardId, reason) {
+async function revokeAdmin(ctx, rewardId, reason, scopes, uid) {
+  const storeFilter = rewardStoreFilter(scopes, uid);
   const note = String(reason || '').trim();
   if (note.length < 3) throw new ApiError(400, 'VALIDATION_ERROR', 'Add a short reason for revoking this reward.');
   return withTx(async (session) => {
-    const reward = await PurchaseReward.findOne({ _id: rewardId, status: { $in: ['Unclaimed', 'Active'] } }).session(session);
+    const reward = await PurchaseReward.findOne({ _id: rewardId, ...storeFilter, status: { $in: ['Unclaimed', 'Active'] } }).session(session);
     if (!reward) throw new ApiError(409, 'REWARD_NOT_REVOCABLE', 'Only unclaimed or active rewards can be revoked.');
     const oldStatus = reward.status;
     reward.status = 'Revoked';
