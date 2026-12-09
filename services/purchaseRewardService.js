@@ -262,8 +262,8 @@ async function summaryAdmin() {
   const [total, grouped, qrVisits, uniqueVisitors, activated] = await Promise.all([
     PurchaseReward.countDocuments({}),
     PurchaseReward.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
-    AnalyticsEvent.countDocuments({ event: 'page_view', path: '/privilege' }),
-    AnalyticsEvent.distinct('visitorRef', { event: 'page_view', path: '/privilege', visitorRef: { $type: 'string', $ne: '' } }),
+    AnalyticsEvent.countDocuments({ event: 'page_view', 'meta.path': '/privilege' }),
+    AnalyticsEvent.distinct('visitorRef', { event: 'page_view', 'meta.path': '/privilege', visitorRef: { $type: 'string', $ne: '' } }),
     PurchaseReward.countDocuments({ activatedAt: { $exists: true, $ne: null } }),
   ]);
   const counts = Object.fromEntries(grouped.map((item) => [item._id, item.count]));
