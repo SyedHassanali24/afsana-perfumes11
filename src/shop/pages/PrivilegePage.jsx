@@ -50,9 +50,9 @@ export default function PrivilegePage() {
     event.preventDefault();
     setError(''); setNotice(''); setBusy(true);
     try {
-      await purchaseRewardApi.requestActivation({ orderNumber: form.orderNumber.trim().toUpperCase(), email: form.email.trim().toLowerCase() });
+      const result = await purchaseRewardApi.requestActivation({ orderNumber: form.orderNumber.trim().toUpperCase(), email: form.email.trim().toLowerCase() });
       setStage('verify');
-      setNotice('Your verification code has been sent to the email used for this order.');
+      setNotice(result?.message || 'The verification email request was accepted. Check Inbox, Spam and Promotions.');
     } catch (err) {
       setError(err.status === 429 ? 'Please wait before requesting another code.' : err.message || 'We could not verify these details.');
     } finally { setBusy(false); }
@@ -102,7 +102,7 @@ export default function PrivilegePage() {
               <>
                 <div className="flex items-center gap-2 text-[#8b6b3f]"><Gift className="h-4 w-4" /><p className="text-[10px] font-semibold uppercase tracking-[.24em]">Activate your reward</p></div>
                 <h2 className="mt-3 font-display text-3xl">{stage === 'request' ? 'Welcome to your privilege.' : 'Enter your verification code.'}</h2>
-                <p className="mt-2 text-sm leading-6 text-[#655b69]">{stage === 'request' ? 'Enter the details used when placing your AFSANA order.' : 'We have sent a six-digit code to your checkout email. The code is valid for 10 minutes.'}</p>
+                <p className="mt-2 text-sm leading-6 text-[#655b69]">{stage === 'request' ? 'Enter the details used when placing your AFSANA order.' : 'Enter the six-digit code sent to your checkout email. It is valid for 10 minutes. Check Spam or Promotions if it is not visible.'}</p>
                 {stage === 'request' ? (
                   <form onSubmit={requestCode} className="mt-7 space-y-4">
                     <label className="block"><span className="mb-2 block text-[10px] font-semibold uppercase tracking-[.16em] text-[#574b5d]">Order number</span><input required value={form.orderNumber} onChange={(e) => update('orderNumber', e.target.value)} placeholder="AFS-000123" autoComplete="off" className="h-12 w-full rounded-xl border border-[#d6c9b8] bg-[#fffefa] px-4 text-sm outline-none transition focus:border-[#9c7a4d] focus:ring-2 focus:ring-[#9c7a4d]/15" /></label>
