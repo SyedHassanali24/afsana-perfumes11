@@ -54,6 +54,7 @@ const analyticsEventSchema = new Schema({
   medium: String, campaign: String, referrerHost: String, path: String, landingPath: String, affiliateCode: String,
   at: { type: Date, default: Date.now, expires: 60 * 60 * 24 * 180 },
 });
+storeScoped(analyticsEventSchema);
 analyticsEventSchema.index({ event: 1, at: -1 });
 analyticsEventSchema.index({ productId: 1, event: 1 });
 analyticsEventSchema.index({ storeId: 1, affiliateCode: 1, event: 1, at: -1 });

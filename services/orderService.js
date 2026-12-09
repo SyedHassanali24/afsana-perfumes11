@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { Order, OrderItem, Payment, Customer, CustomerEmail, Coupon, AffiliatePartner, Product, ProductVariant, Setting, Notification, Cart, nextNumber } = require('../database/models');
+const { Order, OrderItem, Payment, Customer, CustomerEmail, Coupon, AffiliatePartner, Product, ProductVariant, Setting, Notification, Cart, nextNumber, PurchaseReward, Return } = require('../database/models');
 const { E } = require('../middleware/errors');
 const { samePhone } = require('./phone');
 const { paging: pg, pageMeta, escapeRegex } = require('../middleware/pagination');
@@ -11,6 +11,7 @@ const { publicShipment, staffShipment } = require('./shippingService');
 const { withTx } = require('./tx');
 const { audit } = require('./audit');
 const R = require('./orderRules');
+const PR = require('./purchaseRewardRules');
 const { normalizeCode, validatePartner, discountFor } = require('./affiliateRules');
 const { sendTransactionalEmail } = require('./otpMailer');
 const { sendWhatsAppTemplate } = require('./whatsappService');
@@ -115,6 +116,8 @@ async function placeOrder(input, cust, idempotencyKey, { scheduleBackground } = 
     if (!txCustomer) throw E.conflict('Customer record is no longer available.');
 
     const manualCode = normalizeCode(input.couponCode);
+    let rewardForCoupon = null;
+    let rewardTierForCoupon = null;
     const linkCode = normalizeCode(input.referralCode);
     coupon = manualCode ? await Coupon.findOne({ code: manualCode, isDeleted: false }).session(session) : null;
     const manualPartner = manualCode && !coupon
@@ -143,6 +146,25 @@ async function placeOrder(input, cust, idempotencyKey, { scheduleBackground } = 
       const problem = validatePartner(referralPartner, { subtotal, customerId: txCustomer._id });
       if (problem) throw E.badRequest(problem);
       referralAppliedAt = new Date();
+    }
+    if (coupon && /^(AF30|AF15)-/.test(String(coupon.code || ''))) {
+      rewardTierForCoupon = coupon.code.startsWith('AF30-') ? '30' : '15';
+      rewardForCoupon = await PurchaseReward.findOne({
+        status: 'Active',
+        customerId: txCustomer._id,
+        ...(rewardTierForCoupon === '30'
+          ? { coupon30Id: coupon._id, coupon30Code: coupon.code }
+          : { coupon15Id: coupon._id, coupon15Code: coupon.code }),
+      }).session(session);
+      const sourceOrder = rewardForCoupon
+        ? await Order.findOne({ _id: rewardForCoupon.orderId, status: 'Delivered', paymentStatus: 'Paid' }).session(session).lean()
+        : null;
+      const sourceReturn = sourceOrder
+        ? await Return.exists({ orderId: sourceOrder._id, status: { $in: ['Pending', 'Approved', 'Received', 'Refunded'] } }).session(session)
+        : true;
+      if (!rewardForCoupon || !sourceOrder || sourceReturn || !PR.canRedeemReward(rewardForCoupon, rewardTierForCoupon, new Date())) {
+        throw E.badRequest('This AFSANA privilege reward is no longer valid or its discount period has ended.');
+      }
     }
     if (coupon) {
       const customerUses = (coupon.usage || []).filter((u) => String(u.customerId) === String(txCustomer._id)).length;
@@ -194,6 +216,22 @@ async function placeOrder(input, cust, idempotencyKey, { scheduleBackground } = 
     }], { session });
     await OrderItem.insertMany(lines.map(({ categoryId, ...l }) => ({ ...l, orderId: o._id, lineTotal: l.lineTotal })), { session });
     if (coupon) await Coupon.updateOne({ _id: coupon._id }, { $push: { usage: { customerId: txCustomer._id, orderId: o._id, at: new Date() } } }, { session });
+    if (rewardForCoupon) {
+      const redeemed = await PurchaseReward.findOneAndUpdate(
+        {
+          _id: rewardForCoupon._id,
+          customerId: txCustomer._id,
+          status: 'Active',
+          redeemedAt: { $exists: false },
+          ...(rewardTierForCoupon === '30' ? { coupon30Id: coupon._id } : { coupon15Id: coupon._id }),
+        },
+        { $set: { status: 'Redeemed', redeemedCouponId: coupon._id, redeemedAt: new Date(), redeemedOrderId: o._id } },
+        { new: true, session },
+      );
+      if (!redeemed) throw E.conflict('This AFSANA privilege reward has already been used.');
+      const alternateCouponId = rewardTierForCoupon === '30' ? rewardForCoupon.coupon15Id : rewardForCoupon.coupon30Id;
+      if (alternateCouponId) await Coupon.updateOne({ _id: alternateCouponId }, { $set: { isActive: false } }, { session });
+    }
     if (referralPartner) {
       const usedPartner = await AffiliatePartner.findOneAndUpdate(
         {
@@ -448,6 +486,19 @@ async function changeStatus(ctx, id, status, note, scopes) {
     if (status === 'Delivered') {
       if (order.paymentMethod === 'COD') { await Payment.updateMany({ orderId: id }, { $set: { status: 'Paid', receivedBy: ctx.user._id, receivedAt: new Date() } }, { session }); await Order.updateOne({ _id: id }, { $set: { paymentStatus: 'Paid' } }, { session }); }
       if (order.customerId && order.status !== 'Return Requested') await Customer.updateOne({ _id: order.customerId }, { $inc: { 'stats.totalSpent': order.total } }, { session });
+      // Issue exactly one unclaimed physical-card reward for each delivered, account-linked purchase.
+      // Activation/45-day countdown happens later after customer verification on /privilege.
+      const paymentEligible = order.paymentMethod === 'COD' || order.paymentStatus === 'Paid';
+      if (order.customerId && paymentEligible && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(order.customer && order.customer.email || '').trim())) {
+        const liveReturn = await Return.exists({ orderId: order._id, status: { $in: ['Pending', 'Approved', 'Received', 'Refunded'] } }).session(session);
+        if (!liveReturn) {
+          await PurchaseReward.updateOne(
+            { orderId: order._id },
+            { $setOnInsert: { customerId: order.customerId, orderId: order._id, orderNumber: order.orderNumber, storeId: order.storeId || 'main', status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'purchase_delivery' } },
+            { upsert: true, session, setDefaultsOnInsert: true },
+          );
+        }
+      }
     }
     await audit(ctx, { action: 'order.status_changed', module: 'orders', recordId: id, oldValue: order.status, newValue: status }, session);
     return updated;
@@ -472,6 +523,16 @@ async function setPayment(ctx, id, { paymentStatus, reference }, scopes) {
     );
     if (!locked) throw E.conflict('This order payment was just updated. Refresh and try again.');
     await Payment.updateMany({ orderId: id }, { $set: { status: paymentStatus, reference, ...(paymentStatus === 'Paid' ? { receivedBy: ctx.user._id, receivedAt: new Date() } : {}) } }, { session });
+    if (paymentStatus === 'Paid' && o.status === 'Delivered' && o.customerId && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(o.customer && o.customer.email || '').trim())) {
+      const liveReturn = await Return.exists({ orderId: o._id, status: { $in: ['Pending', 'Approved', 'Received', 'Refunded'] } }).session(session);
+      if (!liveReturn) {
+        await PurchaseReward.updateOne(
+          { orderId: o._id },
+          { $setOnInsert: { customerId: o.customerId, orderId: o._id, orderNumber: o.orderNumber, storeId: o.storeId || 'main', status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'purchase_delivery' } },
+          { upsert: true, session, setDefaultsOnInsert: true },
+        );
+      }
+    }
     await audit(ctx, { action: 'payment.status_changed', module: 'payments', recordId: id, oldValue: old, newValue: paymentStatus }, session);
   });
 }

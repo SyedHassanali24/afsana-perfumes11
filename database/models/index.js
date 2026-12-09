@@ -1,4 +1,5 @@
 module.exports = {
   ...require('./auth'), ...require('./catalog'), ...require('./inventory'),
   ...require('./sales'), ...require('./marketing'), ...require('./cms'), ...require('./ops'),
+  ...require('./purchaseReward'),
 };
