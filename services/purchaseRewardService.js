@@ -82,6 +82,8 @@ async function requestActivation({ orderNumber, email }) {
     '<div style="font-size:32px;letter-spacing:9px;font-weight:bold;background:#f4f0e8;padding:18px;text-align:center;border-radius:10px">' + otp + '</div>' +
     '<p style="font-size:13px;color:#756d7d">This code expires in 10 minutes. If you did not request it, you can ignore this email.</p>' +
     '</div>';
+  let deliveryStatus = 'unknown';
+  let message = 'Your verification email request was accepted, but delivery status is not available. Check Inbox, Spam and Promotions.';
   try {
     const mailResult = await sendTransactionalEmail({
       to: recipient,
@@ -91,8 +93,8 @@ async function requestActivation({ orderNumber, email }) {
       idempotencyKey: 'afsana-reward-otp-' + String(challenge._id),
     });
     const reportedStatus = String(mailResult && mailResult.status || '').toLowerCase();
-    const deliveryStatus = ['pending', 'sent', 'delivered'].includes(reportedStatus) ? reportedStatus : 'unknown';
-    const message = deliveryStatus === 'delivered'
+    deliveryStatus = ['pending', 'sent', 'delivered'].includes(reportedStatus) ? reportedStatus : 'unknown';
+    message = deliveryStatus === 'delivered'
       ? 'Your email provider reports that the verification email was delivered. Check Spam or Promotions if it is not visible.'
       : deliveryStatus === 'sent'
         ? 'Your email provider reports that the verification email was sent, but inbox arrival is not confirmed. Check Inbox, Spam and Promotions.'
