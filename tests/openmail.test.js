@@ -41,6 +41,31 @@ test('OpenMail sends a branded HTML transaction with an idempotency key', async 
   assert.equal(result.provider, 'openmail');
   assert.equal(result.messageId, 'msg_1001');
   assert.equal(result.threadId, 'thr_1001');
+  assert.equal(result.status, 'sent');
+});
+
+test('OpenMail reports a provider-side failed status as a send failure', async () => {
+  await assert.rejects(
+    sendOpenMail({
+      to: 'customer@example.com',
+      subject: 'Test',
+      text: 'Hello',
+      env,
+      fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ messageId: 'msg_failed', status: 'failed' }) }),
+    }),
+    /OpenMail reported that the transactional email failed/,
+  );
+});
+
+test('OpenMail does not assume delivery when the provider omits its status', async () => {
+  const result = await sendOpenMail({
+    to: 'customer@example.com',
+    subject: 'Test',
+    text: 'Hello',
+    env,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ messageId: 'msg_unknown' }) }),
+  });
+  assert.equal(result.status, 'unknown');
 });
 
 test('OpenMail provider errors are surfaced without logging credentials', async () => {
