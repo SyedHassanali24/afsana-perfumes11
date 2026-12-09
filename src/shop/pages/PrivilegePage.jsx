@@ -71,9 +71,9 @@ export default function PrivilegePage() {
   };
 
   return (
-    <div className="min-h-[70vh] bg-[#0c0a10] pb-16 text-[#f3eadb]">
+    <div className="bg-[#0c0a10] pb-10 text-[#f3eadb]">
       <section className="relative isolate overflow-hidden border-b border-[#b89b6a]/20 bg-[radial-gradient(circle_at_50%_0%,rgba(184,155,106,.18),transparent_50%),linear-gradient(135deg,#17131d,#0c0a10_65%)]">
-        <Container className="py-16 text-center sm:py-24">
+        <Container className="py-12 text-center sm:py-24">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#b89b6a]/45 bg-[#b89b6a]/10 text-[#d8c39f]"><Sparkles className="h-5 w-5" /></div>
           <p className="mt-5 text-[10px] font-semibold uppercase tracking-[.34em] text-[#c6aa7b]">AFSANA · THE ART OF SCENT</p>
           <h1 className="mt-4 font-display text-4xl leading-tight text-[#f2e7d3] sm:text-6xl">The Privilege Card</h1>
@@ -83,7 +83,7 @@ export default function PrivilegePage() {
       </section>
 
       <Container className="max-w-4xl pt-9 sm:pt-12">
-        <div className="grid gap-5 md:grid-cols-[.9fr_1.1fr]">
+        <div className="grid grid-cols-1 gap-5 min-[900px]:grid-cols-[.9fr_1.1fr]">
           <aside className="rounded-2xl border border-[#b89b6a]/25 bg-[#17131d] p-6 sm:p-7">
             <p className="text-[10px] font-semibold uppercase tracking-[.25em] text-[#c6aa7b]">Your reward journey</p>
             <div className="mt-6 space-y-6">
