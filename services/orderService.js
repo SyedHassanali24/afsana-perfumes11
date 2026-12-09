@@ -494,7 +494,7 @@ async function changeStatus(ctx, id, status, note, scopes) {
         if (!liveReturn) {
           await PurchaseReward.updateOne(
             { orderId: order._id },
-            { $setOnInsert: { customerId: order.customerId, orderId: order._id, orderNumber: order.orderNumber, status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'purchase_delivery' } },
+            { $setOnInsert: { customerId: order.customerId, orderId: order._id, orderNumber: order.orderNumber, storeId: order.storeId || 'main', status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'purchase_delivery' } },
             { upsert: true, session, setDefaultsOnInsert: true },
           );
         }
@@ -528,7 +528,7 @@ async function setPayment(ctx, id, { paymentStatus, reference }, scopes) {
       if (!liveReturn) {
         await PurchaseReward.updateOne(
           { orderId: o._id },
-          { $setOnInsert: { customerId: o.customerId, orderId: o._id, orderNumber: o.orderNumber, status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'purchase_delivery' } },
+          { $setOnInsert: { customerId: o.customerId, orderId: o._id, orderNumber: o.orderNumber, storeId: o.storeId || 'main', status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'purchase_delivery' } },
           { upsert: true, session, setDefaultsOnInsert: true },
         );
       }
