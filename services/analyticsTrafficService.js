@@ -55,6 +55,10 @@ async function recordEvent(input = {}, geo = {}, userAgent = '') {
   const device = deviceDetails(userAgent);
   const meta = {
     ...attribution,
+    // Keep canonical page paths in meta because session analytics and the
+    // Privilege QR dashboard aggregate on meta.path / meta.landingPath.
+    path: safeTargetPath(input.path || '/'),
+    landingPath: safeTargetPath(input.landingPath || input.path || '/'),
     isNewVisitor: input.isNewVisitor === true,
     activeSeconds: Math.min(60, Math.max(0, Math.round(number(input.activeSeconds)))),
     country: clean(geo.country, 80) || 'Unknown',
