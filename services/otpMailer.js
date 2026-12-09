@@ -191,7 +191,12 @@ async function sendOpenMail({ to, subject, html, text = '', idempotencyKey, env,
     const detail = String(data?.message || data?.error || ('HTTP ' + response.status)).replace(/[\r\n\t]+/g, ' ').slice(0, 220);
     throw new Error('OpenMail could not send the transactional email (HTTP ' + response.status + '): ' + detail);
   }
-  return { sent: true, provider: 'openmail', messageId: data.messageId || null, threadId: data.threadId || null, status: data.status || 'sent' };
+  const reportedStatus = String(data.status || '').toLowerCase();
+  if (reportedStatus === 'failed') {
+    throw new Error('OpenMail reported that the transactional email failed.');
+  }
+  const status = ['pending', 'sent', 'delivered'].includes(reportedStatus) ? reportedStatus : 'unknown';
+  return { sent: true, provider: 'openmail', messageId: data.messageId || null, threadId: data.threadId || null, status };
 }
 
 module.exports = { sendOtpWithFallback, otpContent, sendGmailOtp, sendGmailTemplate, sendTransactionalEmail, sendResendOtp, sendOpenMail };
