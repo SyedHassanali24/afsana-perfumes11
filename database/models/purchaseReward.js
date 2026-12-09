@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const { Schema } = mongoose;
 const { ObjectId } = Schema.Types;
-const { model: m } = require('./_plugins');
+const { storeScoped, model: m } = require('./_plugins');
 const model = (n, s) => m(mongoose, n, s);
 
 // One unclaimed reward is issued per delivered order. The 45-day clock starts
@@ -26,6 +26,7 @@ const purchaseRewardSchema = new Schema({
   revokeReason: { type: String, trim: true, maxlength: 300 },
   issuedBy: { type: String, enum: ['purchase_delivery', 'customer_claim', 'admin'], default: 'purchase_delivery' },
 }, { timestamps: true });
+storeScoped(purchaseRewardSchema);
 purchaseRewardSchema.index({ orderId: 1, storeId: 1 }, { unique: true });
 purchaseRewardSchema.index({ customerId: 1, status: 1, activatedAt: -1 });
 purchaseRewardSchema.index({ status: 1, expiresAt: 1 });
