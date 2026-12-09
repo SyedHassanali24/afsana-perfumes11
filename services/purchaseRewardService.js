@@ -83,19 +83,28 @@ async function requestActivation({ orderNumber, email }) {
     '<p style="font-size:13px;color:#756d7d">This code expires in 10 minutes. If you did not request it, you can ignore this email.</p>' +
     '</div>';
   try {
-    await sendTransactionalEmail({
+    const mailResult = await sendTransactionalEmail({
       to: recipient,
       subject: 'AFSANA privilege card activation',
       html,
       text: 'Your AFSANA reward activation code is ' + otp + '. It expires in 10 minutes.',
       idempotencyKey: 'afsana-reward-otp-' + String(challenge._id),
     });
+    const reportedStatus = String(mailResult && mailResult.status || '').toLowerCase();
+    const deliveryStatus = ['pending', 'sent', 'delivered'].includes(reportedStatus) ? reportedStatus : 'unknown';
+    const message = deliveryStatus === 'delivered'
+      ? 'Your email provider reports that the verification email was delivered. Check Spam or Promotions if it is not visible.'
+      : deliveryStatus === 'sent'
+        ? 'Your email provider reports that the verification email was sent, but inbox arrival is not confirmed. Check Inbox, Spam and Promotions.'
+        : deliveryStatus === 'pending'
+          ? 'Your verification email request was accepted and delivery is pending. Check Inbox, Spam and Promotions.'
+          : 'Your verification email request was accepted, but delivery status is not available. Check Inbox, Spam and Promotions.';
   } catch (error) {
     await PurchaseRewardChallenge.deleteOne({ _id: challenge._id });
     await PurchaseReward.updateOne({ _id: reward._id, lastOtpRequestedAt: now }, { $unset: { lastOtpRequestedAt: 1 } });
     throw new ApiError(503, 'EMAIL_UNAVAILABLE', 'We could not send the verification email. Please try again later.');
   }
-  return { sent: true, expiresInSeconds: 600, message: 'A verification code has been sent to your order email.' };
+  return { sent: true, expiresInSeconds: 600, deliveryStatus, message };
 }
 
 async function verifyActivation({ orderNumber, email, otp }) {
