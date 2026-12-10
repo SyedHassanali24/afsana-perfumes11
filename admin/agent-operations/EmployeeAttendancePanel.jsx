@@ -21,6 +21,19 @@ const minutesLabel = (value) => {
   const minutes = Number(value || 0);
   return Math.floor(minutes / 60) + "h " + (minutes % 60) + "m";
 };
+const downloadAttendanceCsv = (rows, filename) => {
+  if (!rows.length) return false;
+  const columns = Object.keys(rows[0]);
+  const cell = (value) => '"' + String(value ?? '').replace(/"/g, '""') + '"';
+  const content = [columns.map(cell).join(','), ...rows.map(row => columns.map(key => cell(row[key])).join(','))].join('\\r\\n');
+  const blob = new Blob([String.fromCharCode(0xFEFF), content], { type: 'text/csv;charset=utf-8' });
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = filename; link.style.display = 'none';
+  document.body.appendChild(link); link.click(); link.remove();
+  window.URL.revokeObjectURL(url);
+  return true;
+};
 const tone = (status) => status === "Approved" || status === "Present" || status === "Remote"
   ? "bg-emerald-50 text-emerald-700"
   : status === "Rejected" || status === "Absent" || status === "Cancelled"
@@ -87,6 +100,46 @@ export default function EmployeeAttendancePanel() {
   const pendingLeaves = (leaveData.leaveRequests || []).filter((row) => row.status === "Pending").length;
   const managerAttendance = canEditAttendance && attendance.canManage;
   const managerLeave = canApproveLeaves && leaveData.canReview;
+  const monthlyReport = useMemo(() => {
+    const map = new Map();
+    for (const row of attendance.attendance || []) {
+      const key = String(row.staffId);
+      const item = map.get(key) || {
+        staffId: key, staffName: row.staffName || 'Employee',
+        attendanceDays: 0, Present: 0, Late: 0, 'Half Day': 0, Absent: 0, Remote: 0,
+        workedMinutes: 0, approvedLeaveDays: 0, unpaidLeaveDays: 0,
+      };
+      item.attendanceDays += 1;
+      item[row.status] = (item[row.status] || 0) + 1;
+      item.workedMinutes += Number(row.workedMinutes || 0);
+      map.set(key, item);
+    }
+    for (const leaveRow of leaveData.leaveRequests || []) {
+      if (leaveRow.status !== 'Approved') continue;
+      const key = String(leaveRow.staffId);
+      const item = map.get(key) || {
+        staffId: key, staffName: leaveRow.staffName || 'Employee',
+        attendanceDays: 0, Present: 0, Late: 0, 'Half Day': 0, Absent: 0, Remote: 0,
+        workedMinutes: 0, approvedLeaveDays: 0, unpaidLeaveDays: 0,
+      };
+      item.approvedLeaveDays += Number(leaveRow.days || 0);
+      if (leaveRow.leaveType === 'Unpaid') item.unpaidLeaveDays += Number(leaveRow.days || 0);
+      map.set(key, item);
+    }
+    return [...map.values()].sort((a, b) => a.staffName.localeCompare(b.staffName));
+  }, [attendance.attendance, leaveData.leaveRequests]);
+  const exportMonthlyReport = () => {
+    const rows = monthlyReport.map((row) => ({
+      employee: row.staffName,
+      attendanceRecords: row.attendanceDays,
+      present: row.Present, late: row.Late, halfDay: row['Half Day'],
+      absent: row.Absent, remote: row.Remote,
+      workedHours: (row.workedMinutes / 60).toFixed(2),
+      approvedLeaveDays: row.approvedLeaveDays,
+      approvedUnpaidLeaveDays: row.unpaidLeaveDays,
+    }));
+    if (!downloadAttendanceCsv(rows, 'afsana-attendance-report-' + period + '.csv')) setError('No monthly attendance report is available to export.');
+  };
 
   const checkIn = async () => {
     setSaving(true); setError(""); setNotice("");
@@ -223,6 +276,11 @@ export default function EmployeeAttendancePanel() {
           <Stat icon={XCircle} label="Absent" value={attendance.summary?.Absent || 0}/>
           <Stat icon={UserCheck} label="Remote" value={attendance.summary?.Remote || 0}/>
         </div>
+        {managerAttendance && <section className={card + " space-y-3"}>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-semibold text-ink">Monthly employee report</h3><p className="mt-1 text-sm text-ink-muted">Recorded attendance, worked time and approved leave for {period}.</p></div><button type="button" className={secondary} onClick={exportMonthlyReport}><CalendarDays className="h-4 w-4"/>Export CSV</button></div>
+          {monthlyReport.length ? <div className="overflow-x-auto"><table className="w-full min-w-[1050px] text-sm"><thead><tr className="border-b border-border text-left text-xs text-ink-muted"><th className="py-3 pr-3">Employee</th><th className="pr-3 text-right">Records</th><th className="pr-3 text-right">Present</th><th className="pr-3 text-right">Late</th><th className="pr-3 text-right">Half day</th><th className="pr-3 text-right">Absent</th><th className="pr-3 text-right">Remote</th><th className="pr-3 text-right">Worked</th><th className="pr-3 text-right">Approved leave</th><th className="text-right">Unpaid leave</th></tr></thead><tbody>{monthlyReport.map(row => <tr key={row.staffId} className="border-b border-border/70"><td className="py-3 pr-3 font-medium text-ink">{row.staffName}</td><td className="pr-3 text-right tabular-nums">{row.attendanceDays}</td><td className="pr-3 text-right tabular-nums">{row.Present}</td><td className="pr-3 text-right tabular-nums">{row.Late}</td><td className="pr-3 text-right tabular-nums">{row['Half Day']}</td><td className="pr-3 text-right tabular-nums">{row.Absent}</td><td className="pr-3 text-right tabular-nums">{row.Remote}</td><td className="pr-3 text-right tabular-nums">{minutesLabel(row.workedMinutes)}</td><td className="pr-3 text-right tabular-nums">{row.approvedLeaveDays}</td><td className="text-right tabular-nums">{row.unpaidLeaveDays}</td></tr>)}</tbody></table></div> : <div className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-sm text-ink-muted">No attendance or approved leave records to report for this month.</div>}
+          <p className="text-xs text-ink-muted">This report summarizes recorded attendance only; missing check-in records are not automatically treated as absences. Leave is counted in calendar days.</p>
+        </section>}
 
         {managerAttendance && <form onSubmit={saveManual} className={card + " space-y-3"}>
           <div><h3 className="text-lg font-semibold text-ink">Record / correct attendance</h3><p className="mt-1 text-sm text-ink-muted">Manager updates are password-confirmed and audited.</p></div>
