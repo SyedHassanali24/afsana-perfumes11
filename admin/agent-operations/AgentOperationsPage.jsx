@@ -10,6 +10,7 @@ import { openAgentSaleReceipt } from "./agentReceipt";
 import { findStockItemByCode } from "../../src/lib/employeeBarcode";
 import AgentCommissionsPanel from "./AgentCommissionsPanel";
 import AgentPeriodClosePanel from "./AgentPeriodClosePanel";
+import FixedSalaryPayrollPanel from "./FixedSalaryPayrollPanel";
 import BarcodeCameraScanner from "./BarcodeCameraScanner";
 
 const money = (value) => `Rs. ${Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
@@ -133,6 +134,7 @@ export default function AgentOperationsPage() {
     pinTeam: can("teamRoom.edit"),
     commissions: can("agentCommissions.view"),
     periods: can("businessPeriods.view"),
+    fixedPayroll: can("employeePayroll.view"),
   }), [can]);
   const tabs = [
     { key: "inventory", label: "Inventory", icon: Boxes, show: permissions.stock },
@@ -142,6 +144,7 @@ export default function AgentOperationsPage() {
     { key: "team", label: "Team room", icon: MessageCircle, show: permissions.team },
     { key: "commissions", label: "Commissions & payroll", icon: Wallet, show: permissions.commissions },
     { key: "periods", label: "Monthly close", icon: FileBarChart, show: permissions.periods },
+    { key: "fixed-payroll", label: "Fixed salary payroll", icon: BadgeDollarSign, show: permissions.fixedPayroll },
   ].filter((t) => t.show);
   const [tab, setTab] = useState(tabs[0]?.key || "inventory");
   const [loading, setLoading] = useState(false);
@@ -399,6 +402,7 @@ export default function AgentOperationsPage() {
 
       {tab === "commissions" && permissions.commissions && <AgentCommissionsPanel />}
       {tab === "periods" && permissions.periods && <AgentPeriodClosePanel />}
+      {tab === "fixed-payroll" && permissions.fixedPayroll && <FixedSalaryPayrollPanel />}
 
       {tab === "inventory" && permissions.stock && (
         <div className="space-y-5">
