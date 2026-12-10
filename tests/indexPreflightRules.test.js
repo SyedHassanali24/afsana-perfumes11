@@ -36,5 +36,5 @@ test('OAuth provider preflight checks cross-user duplicates without flagging sam
     providerUserId: '$oauthProviders.providerUserId',
   });
   assert.deepEqual(pipeline[2].$group.userIds, { $addToSet: '$_id' });
-  assert.ok(pipeline[3].$match.$expr.$gt[1].$size === '$userIds');
+  assert.deepEqual(pipeline[3].$match.$expr.$gt, [{ $size: '$userIds' }, 1]);
 });
