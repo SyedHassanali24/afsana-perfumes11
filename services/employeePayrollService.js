@@ -1,11 +1,12 @@
 const {
-  EmployeeSalaryRule, EmployeePayrollRun, EmployeePayrollPayment, Staff, Expense, nextNumber,
+  EmployeeSalaryRule, EmployeePayrollRun, EmployeePayrollPayment, EmployeeLeaveRequest, Staff, Expense, nextNumber,
 } = require('../database/models');
 const { E } = require('../middleware/errors');
 const { withTx } = require('./tx');
 const { audit } = require('./audit');
 const { periodRange, periodForDate } = require('./agentCommissionRules');
 const { roundMoney, calculatePayrollLine } = require('./employeePayrollRules');
+const { overlapDays, daysInMonth, calculateUnpaidLeaveDeduction } = require('./employeeAttendanceRules');
 
 const canAll = (ctx, action) => (ctx.perms.can('employeePayroll', action) || []).some((scope) => scope.kind === 'all');
 const id = (value) => String(value || '');
@@ -49,7 +50,11 @@ function shapeRun(run) {
     items: (run.items || []).map((item) => ({
       staffId: item.staffId, staffName: item.staffName, jobTitle: item.jobTitle || '',
       monthlySalary: item.monthlySalary, monthlyAllowance: item.monthlyAllowance || 0,
-      additions: item.additions || 0, deductions: item.deductions || 0,
+      additions: item.additions || 0,
+      unpaidLeaveDays: item.unpaidLeaveDays || 0,
+      unpaidLeaveDeduction: item.unpaidLeaveDeduction || 0,
+      otherDeductions: item.otherDeductions ?? Math.max(0, Number(item.deductions || 0) - Number(item.unpaidLeaveDeduction || 0)),
+      deductions: item.deductions || 0,
       gross: item.gross, netPay: item.netPay, paidAmount: item.paidAmount || 0,
       balance: roundMoney(item.netPay - (item.paidAmount || 0)),
       paymentStatus: item.paymentStatus, adjustmentNote: item.adjustmentNote || '',
@@ -136,12 +141,28 @@ async function generateRun(ctx, period, body) {
       if (!selected.has(key) && employeeById.has(key)) selected.set(key, rule);
     }
     if (!selected.size) throw E.conflict('No employee has an effective fixed-salary rule for this month. Add salary terms first.');
+    const staffIds = [...selected.values()].map((rule) => rule.staffId);
+    const unpaidLeaves = await EmployeeLeaveRequest.find({
+      staffId: { $in: staffIds }, status: 'Approved', leaveType: 'Unpaid',
+      fromDate: { $lt: range.to }, toDate: { $gte: range.from },
+    }).session(session).lean();
+    const unpaidDaysByStaff = new Map();
+    for (const leave of unpaidLeaves) {
+      const key = id(leave.staffId);
+      unpaidDaysByStaff.set(key, (unpaidDaysByStaff.get(key) || 0) + overlapDays(leave.fromDate, leave.toDate, range));
+    }
+    const monthDays = daysInMonth(period);
     const items = [...selected.entries()].map(([staffId, rule]) => {
       const employee = employeeById.get(staffId);
+      const unpaidLeaveDays = unpaidDaysByStaff.get(staffId) || 0;
+      if (unpaidLeaveDays > monthDays) throw E.conflict('Approved unpaid leave exceeds the number of days in the payroll month.');
+      const unpaidLeaveDeduction = calculateUnpaidLeaveDeduction(rule.monthlySalary, unpaidLeaveDays, period);
       const base = {
         staffId: rule.staffId, staffName: employee.name, jobTitle: employee.jobTitle || '',
         salaryRuleId: rule._id, monthlySalary: rule.monthlySalary,
-        monthlyAllowance: rule.monthlyAllowance || 0, additions: 0, deductions: 0,
+        monthlyAllowance: rule.monthlyAllowance || 0, additions: 0,
+        unpaidLeaveDays, unpaidLeaveDeduction, otherDeductions: 0,
+        deductions: unpaidLeaveDeduction,
         paidAmount: 0, paymentStatus: 'Pending', adjustmentNote: '',
       };
       const totals = lineTotals(base);
@@ -172,13 +193,17 @@ async function updateAdjustment(ctx, period, staffId, body) {
     if (run.status !== 'Draft') throw E.conflict('Adjustments are locked after payroll approval.');
     const item = run.items.find((row) => id(row.staffId) === id(staffId));
     if (!item) throw E.notFound('Employee is not included in this payroll run.');
-    const oldValue = { additions: item.additions, deductions: item.deductions, note: item.adjustmentNote };
+    const unpaidLeaveDeduction = Number(item.unpaidLeaveDeduction || 0);
+    const otherDeductions = Number(item.otherDeductions ?? Math.max(0, Number(item.deductions || 0) - unpaidLeaveDeduction));
+    const oldValue = { additions: item.additions, unpaidLeaveDays: item.unpaidLeaveDays || 0, unpaidLeaveDeduction, otherDeductions, deductions: item.deductions, note: item.adjustmentNote };
     const next = {
       ...item.toObject(), additions: body.additions ?? item.additions,
-      deductions: body.deductions ?? item.deductions,
+      otherDeductions: body.deductions ?? otherDeductions,
+      deductions: unpaidLeaveDeduction + (body.deductions ?? otherDeductions),
     };
     const totals = lineTotals(next);
     item.additions = next.additions;
+    item.otherDeductions = next.otherDeductions;
     item.deductions = next.deductions;
     item.gross = totals.gross;
     item.netPay = totals.netPay;
