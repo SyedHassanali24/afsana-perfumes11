@@ -101,13 +101,16 @@ async function listStock(ctx, query) {
     else if (s.kind === 'box') out.boxes += s.quantity || 0;
     return out;
   }, { units: 0, available: 0, perfumes: 0, bags: 0, boxes: 0 });
-  return { stock: rows.map(stockShape), summary, staffId: staffId || null };
+  return { stock: rows.map(stockShape), summary, staffId: staffId || null, canReconcileAll: hasAll(ctx, 'agentInventory', 'manageStock') };
 }
 
 
 async function reconcileStock(ctx, body) {
-  const scopedId = scopedAgent(ctx, body.staffId, 'agentInventory', 'manageStock');
-  const staffId = scopedId || (body.staffId ? objectId(body.staffId) : currentAgent(ctx));
+  const canReconcileAll = hasAll(ctx, 'agentInventory', 'manageStock');
+  if (!canReconcileAll && body.staffId && id(body.staffId) !== id(currentAgent(ctx))) {
+    throw E.forbidden('You can reconcile only your own assigned stock.');
+  }
+  const staffId = canReconcileAll ? (body.staffId ? objectId(body.staffId) : null) : currentAgent(ctx);
   if (!staffId) throw E.badRequest('Select an employee whose stock is being reconciled.');
   return withTx(async (session) => {
     const stock = await AgentStock.findOne({ staffId, itemKey: body.itemKey }).session(session);
