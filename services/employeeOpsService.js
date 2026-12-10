@@ -521,6 +521,9 @@ async function listFranchises(ctx, query) {
 
 async function createFranchiseSupply(ctx, body) {
   const agentStaffId = currentAgent(ctx);
+  if (!agentStaffId) {
+    throw E.forbidden('Link this account to an employee profile before creating a franchise supply.');
+  }
   const supplyNumber = await nextNumber('franchise-supply', 'AFS', 6);
   const exposeProfit = canViewProfit(ctx.perms);
   const exposeCosts = canViewCosts(ctx.perms);
