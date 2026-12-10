@@ -220,10 +220,10 @@ export default function LoginPage() {
             {!twoFactor && (
               <form onSubmit={submit} className="space-y-5">
                             <label className="block text-xs font-semibold text-[#4c4261]">
-                              Email address
+                              Username or email
                               <span className="relative mt-2 block">
                                 <Mail className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9a8fb0]" size={17} />
-                                <input type="email" name="email" autoComplete="username" required autoFocus value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="name@afsana.com" className={inputClass + ' pl-11'} />
+                                <input type="text" name="email" autoComplete="username" required autoFocus value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="name@afsana.com" className={inputClass + ' pl-11'} />
                               </span>
                             </label>
               
