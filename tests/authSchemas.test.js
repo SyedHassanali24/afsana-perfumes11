@@ -44,3 +44,13 @@ test('privileged login verification accepts the username when an employee has no
     deviceId: 'device-id-01234567890123456789',
   }).success, true);
 });
+
+test('staff password reset accepts username or email identifiers at every step', () => {
+  assert.equal(S.forgotPasswordRequestBody.safeParse({ email: 'sales.agent' }).success, true);
+  assert.equal(S.forgotPasswordVerifyBody.safeParse({ email: 'sales.agent', otp: '123456' }).success, true);
+  assert.equal(S.forgotPasswordResetBody.safeParse({
+    email: 'sales.agent',
+    resetToken: 'a'.repeat(64),
+    password: 'AgentPassword123',
+  }).success, true);
+});
