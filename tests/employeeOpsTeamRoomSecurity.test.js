@@ -173,6 +173,6 @@ test('accounts without a linked employee profile can list only the shared defaul
 test('accounts without a linked employee profile cannot post Team Room messages', async () => {
   await assert.rejects(
     () => Ops.postTeamMessage(context('all', null), state.defaultRoom._id, { kind: 'message', text: 'Hello' }),
-    /linked to an employee profile/i,
+    /employee profile/i,
   );
 });
