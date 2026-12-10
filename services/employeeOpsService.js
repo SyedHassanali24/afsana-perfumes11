@@ -488,6 +488,14 @@ async function listTeamRooms(ctx) {
   return { rooms: rooms.map((r) => ({ id: r._id, name: r.name, description: r.description, isDefault: r.isDefault, members: (r.members || []).length })) };
 }
 
+async function listTeamDirectory() {
+  const active = await Staff.find({ isDeleted: false, status: 'Active' }).populate('roleId').sort({ name: 1 }).limit(500).lean();
+  const { resolve } = require('../middleware/permissions');
+  const employees = active.filter((staff) => resolve({ role: staff.roleId, staff }).can('teamRoom', 'view'))
+    .map((staff) => ({ id: staff._id, name: staff.name, role: staff.roleId?.name || '' }));
+  return { employees };
+}
+
 async function createTeamRoom(ctx, body) {
   const memberIds = [...new Set([id(currentAgent(ctx)), ...(body.members || []).map(id)].filter(Boolean))].map(objectId);
   const existing = await Staff.find({ _id: { $in: memberIds }, isDeleted: false, status: 'Active' }).select('_id').lean();
@@ -537,5 +545,5 @@ module.exports = {
   listProductCatalog, listStock, requestStock, listStockRequests, reviewStockRequest,
   createSale, listSales, monthlyReport, listTransfers, listTransferRecipients, createTransfer, decideTransfer,
   createFranchise, listFranchises, createFranchiseSupply, listFranchiseSupplies, addFranchisePayment,
-  listTeamRooms, createTeamRoom, listTeamMessages, postTeamMessage, pinTeamMessage,
+  listTeamRooms, listTeamDirectory, createTeamRoom, listTeamMessages, postTeamMessage, pinTeamMessage,
 };
