@@ -29,7 +29,7 @@ const agentStockSchema = new Schema({
   name: { type: String, required: true, trim: true, maxlength: 160 },
   sku: { type: String, trim: true, maxlength: 60 },
   image: { type: String, maxlength: 500 },
-  unitCost: { type: Number, min: 0, default: 0 }, // latest admin-approved cost; each issue also snapshots its own cost in the ledger
+  unitCost: { type: Number, min: 0, default: 0 }, // weighted-average acquisition cost; each movement keeps its own cost snapshot
   quantity: { type: Number, min: 0, default: 0 },
   reserved: { type: Number, min: 0, default: 0 }, // units held by unaccepted transfers
   lowStockThreshold: { type: Number, min: 0, default: 1 },
