@@ -5,10 +5,10 @@ const { E } = require('../middleware/errors');
 const { withTx } = require('./tx');
 const { audit } = require('./audit');
 const { periodRange } = require('./agentCommissionRules');
+const { roundMoney, calculatePayrollLine } = require('./employeePayrollRules');
 
 const canAll = (ctx, action) => (ctx.perms.can('employeePayroll', action) || []).some((scope) => scope.kind === 'all');
 const id = (value) => String(value || '');
-const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const periodPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 function requireAll(ctx, action) {
@@ -24,10 +24,8 @@ function rangeForMonth(period) {
 }
 
 function lineTotals(line) {
-  const gross = roundMoney(Number(line.monthlySalary || 0) + Number(line.monthlyAllowance || 0) + Number(line.additions || 0));
-  const deductions = roundMoney(Number(line.deductions || 0));
-  if (deductions > gross) throw E.badRequest('Deductions cannot exceed the employee gross salary.');
-  return { gross, netPay: roundMoney(gross - deductions) };
+  try { return calculatePayrollLine(line); }
+  catch (error) { throw E.badRequest(error.message); }
 }
 
 function refreshRunTotals(run) {
@@ -146,7 +144,7 @@ async function generateRun(ctx, period, body) {
         paidAmount: 0, paymentStatus: 'Pending', adjustmentNote: '',
       };
       const totals = lineTotals(base);
-      return { ...base, ...totals };
+      return { ...base, ...totals, paymentStatus: totals.netPay <= 0 ? 'Paid' : 'Pending' };
     }).sort((a, b) => a.staffName.localeCompare(b.staffName));
     const [run] = await EmployeePayrollRun.create([{
       period, status: 'Draft', items, employeeCount: items.length,
@@ -180,6 +178,7 @@ async function updateAdjustment(ctx, period, staffId, body) {
     item.deductions = next.deductions;
     item.gross = totals.gross;
     item.netPay = totals.netPay;
+    item.paymentStatus = totals.netPay <= 0 ? 'Paid' : 'Pending';
     item.adjustmentNote = body.note ?? item.adjustmentNote;
     refreshRunTotals(run);
     await run.save({ session });
@@ -203,6 +202,7 @@ async function approveRun(ctx, period, body) {
     run.note = body.note ?? run.note;
     run.approvedBy = ctx.user._id;
     run.approvedAt = new Date();
+    refreshRunTotals(run);
     await run.save({ session });
     await audit(ctx, {
       action: 'employee_payroll.run_approved', module: 'employeePayroll', recordId: run._id,
