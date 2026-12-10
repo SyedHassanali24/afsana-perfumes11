@@ -13,6 +13,7 @@ import AgentPeriodClosePanel from "./AgentPeriodClosePanel";
 import FixedSalaryPayrollPanel from "./FixedSalaryPayrollPanel";
 import EmployeeAttendancePanel from "./EmployeeAttendancePanel";
 import BarcodeCameraScanner from "./BarcodeCameraScanner";
+import ConfirmPasswordModal from "../components/ConfirmPasswordModal";
 
 const money = (value) => `Rs. ${Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 const date = (value) => value ? new Date(value).toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" }) : "—";
@@ -176,6 +177,7 @@ export default function AgentOperationsPage() {
   const [requestLine, setRequestLine] = useState({ itemKey: "", kind: "product", variantId: "", name: "", quantity: 1 });
   const [sale, setSale] = useState({ customerName: "", customerPhone: "", customerEmail: "", amountReceived: "", lines: [{ itemKey: "", quantity: 1, unitPrice: "" }] });
   const [transfer, setTransfer] = useState({ toStaffId: "", note: "", lines: [{ itemKey: "", quantity: 1 }] });
+  const [transferDecision, setTransferDecision] = useState(null);
   const [franchise, setFranchise] = useState({ name: "", ownerName: "", phone: "", email: "", address: "", city: "" });
   const [supply, setSupply] = useState({ franchiseId: "", paidAmount: 0, lines: [{ itemKey: "", quantity: 1, unitPrice: "" }] });
   const [payment, setPayment] = useState({ id: "", amount: "", method: "Cash", reference: "" });
@@ -349,11 +351,17 @@ export default function AgentOperationsPage() {
     } catch (e2) { setError(e2.message || "Could not review the stock request."); }
     finally { setSaving(false); }
   };
-  const decideTransfer = async (id, decision) => {
+  const decideTransfer = async (password) => {
+    if (!transferDecision) return;
     setSaving(true); setError("");
-    try { await employeeOpsApi.receiveTransfer(id, { decision }); flash(decision === "accept" ? "Incoming stock accepted." : "Transfer rejected."); await refresh(); }
-    catch (e) { setError(e.message || "Could not update transfer."); }
-    finally { setSaving(false); }
+    try {
+      await employeeOpsApi.receiveTransfer(transferDecision.id, { decision: transferDecision.decision, confirmPassword: password });
+      flash(transferDecision.decision === "accept" ? "Incoming stock accepted." : "Transfer rejected.");
+      await refresh();
+    } catch (e) {
+      setError(e.message || "Could not update transfer.");
+      throw e;
+    } finally { setSaving(false); }
   };
   const recordPayment = async (e) => {
     e.preventDefault();
@@ -481,7 +489,7 @@ export default function AgentOperationsPage() {
             <StockLinesEditor lines={transfer.lines} onChange={(lines) => setTransfer((v) => ({ ...v, lines }))} items={availableSaleStock}/>
             <button className={primary} disabled={saving || !employees.length}><ArrowLeftRight className="h-4 w-4"/>Create transfer</button>
           </form>}
-          <section className={card}><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold text-ink">Transfer history</h2><button type="button" className={secondary + " py-2"} onClick={exportTransfers} disabled={!transfers.length}><Download className="h-4 w-4"/>Export CSV</button></div>{!transfers.length ? <Empty title="No stock transfers yet" detail="Transfers sent to you or by you will appear here."/> : <div className="space-y-3">{transfers.map((t) => <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4"><div><p className="font-semibold text-ink">{t.transferNumber} · {t.fromName} → {t.toName}</p><p className="mt-1 text-sm text-ink-muted">{(t.lines || []).map((l) => `${l.name} × ${l.quantity}`).join(", ")}</p><p className="mt-1 text-xs text-ink-muted">{date(t.createdAt)}</p></div><div className="flex items-center gap-2"><Status value={t.status}/>{t.status === "Pending" && t.toStaffId === user?.staffId && permissions.receiveTransfer && <><button className={secondary} disabled={saving} onClick={() => decideTransfer(t.id, "accept")}>Accept</button><button className="rounded-xl border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50" disabled={saving} onClick={() => decideTransfer(t.id, "reject")}>Reject</button></>}</div></div>)}</div>}</section>
+          <section className={card}><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold text-ink">Transfer history</h2><button type="button" className={secondary + " py-2"} onClick={exportTransfers} disabled={!transfers.length}><Download className="h-4 w-4"/>Export CSV</button></div>{!transfers.length ? <Empty title="No stock transfers yet" detail="Transfers sent to you or by you will appear here."/> : <div className="space-y-3">{transfers.map((t) => <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4"><div><p className="font-semibold text-ink">{t.transferNumber} · {t.fromName} → {t.toName}</p><p className="mt-1 text-sm text-ink-muted">{(t.lines || []).map((l) => `${l.name} × ${l.quantity}`).join(", ")}</p><p className="mt-1 text-xs text-ink-muted">{date(t.createdAt)}</p></div><div className="flex items-center gap-2"><Status value={t.status}/>{t.status === "Pending" && t.toStaffId === user?.staffId && permissions.receiveTransfer && <><button className={secondary} disabled={saving} onClick={() => setTransferDecision({ id: t.id, decision: "accept" })}>Accept</button><button className="rounded-xl border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50" disabled={saving} onClick={() => setTransferDecision({ id: t.id, decision: "reject" })}>Reject</button></>}</div></div>)}</div>}</section>
         </div>
       )}
 
@@ -526,6 +534,18 @@ export default function AgentOperationsPage() {
         <Field label="Confirm with your password"><input required type="password" autoComplete="current-password" className={inputClass} value={reconcilePassword} onChange={(e) => setReconcilePassword(e.target.value)}/></Field>
         <div className="flex justify-end gap-2"><button type="button" className={secondary} onClick={() => {setReconcile(null);setReconcilePassword("");}}>Cancel</button><button className={primary} disabled={saving || !reconcilePassword || !reconcile.note.trim()}><ShieldCheck className="h-4 w-4"/>{saving ? "Saving…" : "Save reconciliation"}</button></div>
       </form></div>}
+
+      <ConfirmPasswordModal
+        open={!!transferDecision}
+        title={transferDecision?.decision === "accept" ? "Confirm stock acceptance" : "Confirm transfer rejection"}
+        message={transferDecision?.decision === "accept"
+          ? "Confirm your password to accept this stock transfer and update your inventory."
+          : "Confirm your password to reject this stock transfer and release the reserved stock."}
+        confirmLabel={transferDecision?.decision === "accept" ? "Accept stock" : "Reject transfer"}
+        danger={transferDecision?.decision === "reject"}
+        onConfirm={decideTransfer}
+        onClose={() => setTransferDecision(null)}
+      />
       {review && permissions.reviewStock && <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-4"><form onSubmit={submitReview} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-surface p-6 shadow-2xl"><div className="flex items-start justify-between gap-4"><div><h2 className="text-xl font-semibold text-ink">Review stock request</h2><p className="mt-1 text-sm text-ink-muted">{review.request.staffName || "Employee"} · {review.request.lines?.length || 0} items</p></div><button type="button" onClick={() => setReview(null)} className="rounded-lg p-2 hover:bg-bg"><X className="h-5 w-5"/></button></div><Field label="Decision"><select className={inputClass} value={review.decision} onChange={(e) => setReview((v) => ({ ...v, decision: e.target.value }))}><option value="approve">Approve and issue stock</option><option value="reject">Reject request</option></select></Field>{review.decision === "approve" && (review.request.lines || []).map((line, index) => <Field key={line.itemKey} label={`${line.name} · ${line.quantity} units — cost per unit (Rs.)`}><input required min="0" type="number" className={inputClass} value={review.costs[index]} onChange={(e) => setReview((v) => ({ ...v, costs: v.costs.map((x, i) => i === index ? e.target.value : x) }))}/></Field>)}<Field label="Admin note (optional)"><input className={inputClass} value={review.note} onChange={(e) => setReview((v) => ({ ...v, note: e.target.value }))}/></Field><Field label="Confirm with your admin password"><input required type="password" autoComplete="current-password" className={inputClass} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}/></Field><div className="flex justify-end gap-2"><button type="button" className={secondary} onClick={() => {setReview(null);setConfirmPassword("");}}>Cancel</button><button className={primary} disabled={saving || !confirmPassword}>{saving ? "Saving…" : "Confirm decision"}</button></div></form></div>}
     </div>
   );
