@@ -1,6 +1,6 @@
 const { periodRange, periodForDate } = require('./agentCommissionRules');
 
-const PERIOD_PATTERN = /^\\d{4}-(0[1-9]|1[0-2])$/;
+const PERIOD_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 function effectiveSalaryRange(period) {
   if (!PERIOD_PATTERN.test(String(period || ''))) {
