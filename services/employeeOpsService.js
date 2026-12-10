@@ -135,6 +135,8 @@ async function reviewStockRequest(ctx, requestId, body) {
   const result = await withTx(async (session) => {
     const request = await AgentStockRequest.findOne({ _id: requestId, status: 'Pending' }).session(session);
     if (!request) throw E.conflict('This stock request was already reviewed or no longer exists.');
+    const approverScope = scopedAgent(ctx, request.staffId, 'agentInventory', 'approve');
+    if (approverScope && id(approverScope) !== id(request.staffId)) throw E.forbidden('You can approve stock only within your assigned employee scope.');
     if (body.decision === 'reject') {
       request.status = 'Rejected'; request.reviewNote = body.note || ''; request.reviewedBy = ctx.user._id; request.reviewedAt = new Date();
       await request.save({ session });
