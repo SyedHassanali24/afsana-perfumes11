@@ -3,6 +3,7 @@ import { CalendarCheck, CalendarDays, CheckCircle2, Clock3, RefreshCw, ShieldChe
 import { useAuth } from "../../src/auth/AuthContext";
 import { employeeAttendanceApi } from "../../src/services";
 import ConfirmPasswordModal from "../components/ConfirmPasswordModal";
+import EmployeeHRManagementPanel from "./EmployeeHRManagementPanel";
 
 const card = "rounded-2xl border border-border bg-surface p-5 shadow-sm";
 const input = "w-full rounded-xl border border-border bg-bg px-3.5 py-3 text-sm text-ink outline-none focus:border-[#8b78cb] focus:ring-2 focus:ring-[#8b78cb]/15";
@@ -257,6 +258,8 @@ export default function EmployeeAttendancePanel() {
       </section>}
 
       {!canViewAttendance && !canViewLeaves && !canRequestLeave && <div className={card}><p className="font-semibold text-ink">No attendance or leave access assigned.</p></div>}
+
+      <EmployeeHRManagementPanel period={period}/>
 
       <ConfirmPasswordModal
         open={Boolean(confirm)}
