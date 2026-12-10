@@ -70,6 +70,24 @@ function calculateUnpaidLeaveDeduction(monthlySalary, unpaidDays, period) {
   return roundMoney((salary / totalDays) * days);
 }
 
+function isLateCheckIn(checkInAt, date, shift) {
+  if (!shift || shift.isActive === false || !shift.startTime) return false;
+  const dayKey = typeof date === 'string' ? date : pktDateKey(date);
+  if (!isRealDateKey(dayKey)) return false;
+  const [year, month, day] = dayKey.split('-').map(Number);
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  if (!Array.isArray(shift.daysOfWeek) || !shift.daysOfWeek.includes(weekday)) return false;
+  const [startHour, startMinute] = String(shift.startTime).split(':').map(Number);
+  const grace = Math.max(0, Number(shift.graceMinutes) || 0);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(checkInAt));
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value);
+  const minute = Number(parts.find((part) => part.type === 'minute')?.value);
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) return false;
+  return hour * 60 + minute >= startHour * 60 + startMinute + grace;
+}
+
 function workedMinutes(checkInAt, checkOutAt) {
   const start = new Date(checkInAt).getTime();
   const end = new Date(checkOutAt).getTime();
@@ -82,5 +100,5 @@ function workedMinutes(checkInAt, checkOutAt) {
 module.exports = {
   DATE_KEY, PERIOD_KEY, DAY_MS, pktDateKey, isRealDateKey, pktDayStart,
   periodRange, daysInMonth, inclusiveDays, overlapDays, roundMoney,
-  calculateUnpaidLeaveDeduction, workedMinutes,
+  calculateUnpaidLeaveDeduction, workedMinutes, isLateCheckIn,
 };
