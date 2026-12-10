@@ -47,9 +47,12 @@ async function createForSaleCommission(sale, ctx, session) {
 }
 
 async function listRules(ctx) {
-  const rules = await AgentCommissionRule.find({}).populate('staffId', 'name username').sort({ staffId: 1, updatedAt: -1 }).limit(500).lean();
-  const allStaff = canAll(ctx, 'create') || canAll(ctx, 'edit') || canAll(ctx, 'view');
-  const staff = allStaff
+  const allAccess = ['view', 'create', 'edit', 'approve'].some((action) => canAll(ctx, action));
+  const ownStaffId = ctx.staff && ctx.staff._id;
+  const filter = allAccess ? {} : { $or: [{ staffId: ownStaffId || null }, { staffId: null }] };
+  const rules = await AgentCommissionRule.find(filter).populate('staffId', 'name username').sort({ staffId: 1, updatedAt: -1 }).limit(500).lean();
+  const staffAccess = ['create', 'edit', 'approve'].some((action) => canAll(ctx, action));
+  const staff = staffAccess
     ? await Staff.find({ isDeleted: false, status: 'Active' }).select('name username').sort({ name: 1 }).limit(500).lean()
     : [];
   return {
@@ -64,6 +67,7 @@ async function listRules(ctx) {
 }
 
 async function createRule(ctx, body) {
+  if (!canAll(ctx, 'create')) throw E.forbidden('Commission rules can be configured only with all-employee access.');
   const staffId = body.staffId ? objectId(body.staffId) : null;
   if (staffId) {
     const staff = await Staff.findOne({ _id: staffId, isDeleted: false, status: 'Active' }).select('_id').lean();
@@ -82,6 +86,7 @@ async function createRule(ctx, body) {
 }
 
 async function updateRule(ctx, ruleId, body) {
+  if (!canAll(ctx, 'edit')) throw E.forbidden('Commission rules can be changed only with all-employee access.');
   return withTx(async (session) => {
     const rule = await AgentCommissionRule.findById(ruleId).session(session);
     if (!rule) throw E.notFound('Commission rule not found.');
@@ -150,6 +155,7 @@ async function listSettlements(ctx, query) {
 }
 
 async function settle(ctx, body) {
+  if (!canAll(ctx, 'approve')) throw E.forbidden('Payouts require all-employee settlement permission.');
   const staffId = resolveStaff(ctx, body.staffId, 'approve');
   if (!staffId) throw E.badRequest('Select an employee before settling commissions.');
   const settlementNumber = await nextNumber('agent-commission-settlement', 'ACP', 6);
