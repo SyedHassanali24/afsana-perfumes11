@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeDollarSign, Boxes,
   Building2, Check, Clock3, FileBarChart, MessageCircle, Package, PackagePlus,
-  Download, Plus, RefreshCw, Send, ShieldCheck, ShoppingBag, Store, Users, Wallet, X,
+  Camera, Download, Plus, RefreshCw, Send, ShieldCheck, ShoppingBag, Store, Users, Wallet, X,
 } from "lucide-react";
 import { useAuth } from "../../src/auth/AuthContext";
 import { employeeOpsApi } from "../../src/services";
 import { openAgentSaleReceipt } from "./agentReceipt";
 import AgentCommissionsPanel from "./AgentCommissionsPanel";
 import AgentPeriodClosePanel from "./AgentPeriodClosePanel";
+import BarcodeCameraScanner from "./BarcodeCameraScanner";
 
 const money = (value) => `Rs. ${Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 const date = (value) => value ? new Date(value).toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" }) : "—";
@@ -27,11 +28,61 @@ const Status = ({ value }) => {
 };
 
 function StockLinesEditor({ lines, onChange, items, showPrice = false, priceLabel = "Unit price (Rs.)" }) {
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanError, setScanError] = useState("");
   const patch = (index, value) => onChange(lines.map((line, i) => i === index ? { ...line, ...value } : line));
   const remove = (index) => onChange(lines.filter((_, i) => i !== index));
   const add = () => onChange([...lines, { itemKey: "", quantity: 1, ...(showPrice ? { unitPrice: "" } : {}) }]);
+  const applyScannedCode = (rawCode) => {
+    const code = String(rawCode || "").replace(/\s+/g, "").toUpperCase();
+    const matches = items.filter((item) => [item.barcode, item.sku].some((value) =>
+      String(value || "").replace(/\s+/g, "").toUpperCase() === code && code
+    ));
+    if (!matches.length) {
+      setScanError("No available stock item matches this barcode or SKU.");
+      return false;
+    }
+    const unique = [...new Map(matches.map((item) => [item.itemKey, item])).values()];
+    if (unique.length !== 1) {
+      setScanError("This barcode matches more than one stock item. Assign a unique barcode or choose the item manually.");
+      return false;
+    }
+    const item = unique[0];
+    const existingIndex = lines.findIndex((line) => line.itemKey === item.itemKey);
+    const currentQuantity = existingIndex >= 0 ? Number(lines[existingIndex].quantity) || 0 : 0;
+    const available = Number(item.available ?? 10000);
+    if (currentQuantity >= available) {
+      setScanError("No more available units remain for " + item.name + ".");
+      return false;
+    }
+    setScanError("");
+    if (existingIndex >= 0) {
+      onChange(lines.map((line, index) => index === existingIndex
+        ? { ...line, quantity: currentQuantity + 1 }
+        : line
+      ));
+    } else if (lines.length >= 30) {
+      setScanError("This transaction already contains 30 different items.");
+      return false;
+    } else {
+      onChange([...lines, {
+        itemKey: item.itemKey,
+        quantity: 1,
+        ...(showPrice ? { unitPrice: String(item.price ?? "") } : {}),
+      }]);
+    }
+    setScannerOpen(false);
+    return true;
+  };
   return <div className="space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-ink">Items ({lines.length}/30)</p><button type="button" className={secondary + " py-2"} onClick={add} disabled={lines.length >= 30}><Plus className="h-4 w-4"/>Add item</button></div>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-sm font-semibold text-ink">Items ({lines.length}/30)</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={secondary + " py-2"} onClick={() => { setScanError(""); setScannerOpen(true); }} disabled={lines.length >= 30 && !items.some((item) => lines.some((line) => line.itemKey === item.itemKey))}><Camera className="h-4 w-4"/>Scan barcode</button>
+        <button type="button" className={secondary + " py-2"} onClick={add} disabled={lines.length >= 30}><Plus className="h-4 w-4"/>Add item</button>
+      </div>
+    </div>
+    {scanError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">{scanError}</p>}
     {lines.map((line, index) => {
       const selected = items.find((item) => item.itemKey === line.itemKey);
       const usedByOtherLine = new Set(lines.filter((_, i) => i !== index).map((item) => item.itemKey).filter(Boolean));
@@ -43,6 +94,7 @@ function StockLinesEditor({ lines, onChange, items, showPrice = false, priceLabe
         <button type="button" className="inline-flex h-[46px] items-center justify-center rounded-xl border border-rose-200 px-3 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-40" title="Remove item" aria-label={`Remove item ${index + 1}`} onClick={() => remove(index)} disabled={lines.length === 1}><X className="h-4 w-4"/></button>
       </div>;
     })}
+    {scannerOpen && <BarcodeCameraScanner onDetected={applyScannedCode} onClose={() => setScannerOpen(false)}/>}
   </div>;
 }
 
@@ -189,7 +241,13 @@ export default function AgentOperationsPage() {
   }, [roomId, permissions.team]);
 
   const productsAndPack = useMemo(() => [...(catalog.products || []), ...(catalog.packaging || [])], [catalog]);
-  const ownStock = useMemo(() => (stock.stock || []).filter((item) => String(item.staffId) === String(user?.staffId)), [stock, user?.staffId]);
+  const catalogByKey = useMemo(() => new Map((catalog.products || []).map((item) => [item.itemKey, item])), [catalog.products]);
+  const ownStock = useMemo(() => (stock.stock || [])
+    .filter((item) => String(item.staffId) === String(user?.staffId))
+    .map((item) => {
+      const product = catalogByKey.get(item.itemKey);
+      return { ...item, barcode: product?.barcode || "", price: product?.price || 0 };
+    }), [stock, user?.staffId, catalogByKey]);
   const stockByKey = useMemo(() => new Map(ownStock.map((s) => [s.itemKey, s])), [ownStock]);
   const selectedRequestItem = productsAndPack.find((i) => i.itemKey === requestLine.itemKey);
   const availableSaleStock = ownStock.filter((s) => s.available > 0);
