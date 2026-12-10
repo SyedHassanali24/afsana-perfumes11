@@ -243,7 +243,6 @@ async function approveRun(ctx, period, body) {
 
 async function recordPayment(ctx, period, body, requestKey) {
   requireAll(ctx, 'approve');
-  const paymentNumber = await nextNumber('employee-payroll-payment', 'EPP', 6);
   return withIdempotency({ scope: 'employee-payroll:payment', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { period, body } }, async (session) => {
     const run = await EmployeePayrollRun.findOne({ period }).session(session);
     if (!run) throw E.notFound('Payroll run not found.');
@@ -254,6 +253,7 @@ async function recordPayment(ctx, period, body, requestKey) {
     if (!item) throw E.notFound('Employee is not included in this payroll run.');
     const balance = roundMoney(item.netPay - item.paidAmount);
     if (body.amount > balance) throw E.badRequest('Payment cannot exceed the remaining salary balance.');
+    const paymentNumber = await nextNumber('employee-payroll-payment', 'EPP', 6);
     const [payment] = await EmployeePayrollPayment.create([{
       paymentNumber, runId: run._id, staffId: item.staffId, period,
       amount: roundMoney(body.amount), method: body.method,
