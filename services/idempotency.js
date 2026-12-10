@@ -57,7 +57,7 @@ async function withIdempotency({ scope, key, actorId, storeId = 'main', payload 
 
   try {
     return await withTx(async (session) => {
-      const filter = { storeId, scope: normalizedScope, key: normalizedKey };
+      const filter = { storeId, actorId, scope: normalizedScope, key: normalizedKey };
       const existing = await IdempotencyRecord.findOne(filter).session(session).lean();
       if (existing) return replay(existing, hash);
 
@@ -79,7 +79,7 @@ async function withIdempotency({ scope, key, actorId, storeId = 'main', payload 
   } catch (error) {
     if (error && error.code === 11000) {
       const existing = await IdempotencyRecord.findOne({
-        storeId, scope: normalizedScope, key: normalizedKey,
+        storeId, actorId, scope: normalizedScope, key: normalizedKey,
       }).lean();
       if (existing) return replay(existing, hash);
     }
