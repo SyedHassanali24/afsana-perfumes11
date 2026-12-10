@@ -1,0 +1,21 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+test('database index preflight covers the project unique indexes and employee operations', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../database/indexes/preflight.js'), 'utf8');
+  const required = [
+    'users.username', 'sessions.tokenHash', 'permissions.key', 'roles.key', 'staff.userId',
+    'categories.slug', 'collections.slug', 'brands.slug', 'fragranceFamilies.slug',
+    'bundles.productId', 'shipments.orderId', 'abandonedCarts.cartId',
+    'customerEmails.email/storeId', 'whatsAppRecipients.campaignId/phone',
+    'offerLeads.email/storeId', 'offerLeads.phone/storeId', 'giftCards.code',
+    'affiliatePartners.code/storeId', 'menus.key', 'pages.slug', 'emailTemplates.event',
+    'purchaseRewards.orderId/storeId', 'employeeAttendance.store/staff/date',
+    'employeePayrollRuns.store/period', 'agentCommissionEntries.store/sale',
+    'agentCommissionRules.active.store/staff', 'franchiseStocks.store/franchise/itemKey',
+  ];
+  for (const label of required) assert.ok(source.includes(label), 'missing unique-index preflight: ' + label);
+  assert.ok(source.includes('oauthProviderDuplicatePipeline()'), 'OAuth array unique index is checked separately');
+});
