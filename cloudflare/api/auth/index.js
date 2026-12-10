@@ -20,7 +20,7 @@ const routes = [
   { method: 'POST', path: '/login/2fa/verify', public: true, turnstileAction: 'staff_2fa', body: S.loginTwoFactorVerifyBody, rateLimit: { limit: 8, windowMs: 15 * 60000 },
     async handler({ body, ip, req }) {
       const { cookie, user, staff } = await verifyAdminLoginOtp({ ...body, ip, userAgent: req.headers['user-agent'] });
-      return res(200, { user: { id: user._id, email: user.email, name: staff.name }, mustChangePassword: !!user.mustChangePassword }, { 'Set-Cookie': cookie });
+      return res(200, { user: { id: user._id, staffId: staff._id, email: user.email, username: user.username, name: staff.name }, mustChangePassword: !!user.mustChangePassword }, { 'Set-Cookie': cookie });
     } },
   { method: 'POST', path: '/logout', allowPasswordChange: true,
     async handler({ ctx }) {
