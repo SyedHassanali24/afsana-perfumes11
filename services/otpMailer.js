@@ -2,17 +2,17 @@
 
 const { getEmailJsConfig, sendEmailJsOtp, sendEmailJsTemplate } = require('./emailjs');
 
-const validEmail = (value) => /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String(value || '').trim());
+const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
 
 // Provider errors can include recipient addresses, bearer credentials, or opaque IDs.
 // Keep only a short, redacted diagnostic for Cloudflare logs; never expose it to shoppers.
 function safeProviderErrorMessage(error) {
   return String(error && error.message || error || 'Unknown email provider error')
-    .replace(/Bearer\\s+[^\\s]+/gi, 'Bearer [redacted]')
-    .replace(/\\bom_[A-Za-z0-9._-]+\\b/g, '[redacted-openmail-key]')
-    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[redacted-email]')
-    .replace(/\\b[0-9a-f]{32,}\\b/gi, '[redacted-token]')
-    .replace(/[\\r\\n\\t]+/g, ' ')
+    .replace(/Bearer\s+[^\s]+/gi, 'Bearer [redacted]')
+    .replace(/\bom_[A-Za-z0-9._-]+\b/g, '[redacted-openmail-key]')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]')
+    .replace(/\b[0-9a-f]{32,}\b/gi, '[redacted-token]')
+    .replace(/[\r\n\t]+/g, ' ')
     .slice(0, 240);
 }
 
@@ -46,7 +46,7 @@ async function sendGmailOtp({ to, subject, html, env, fetchImpl }) {
   const headers = [];
   if (validEmail(sender)) headers.push('From: AFSANA Perfumes <' + sender + '>');
   headers.push('To: ' + to, 'Subject: ' + subject, 'MIME-Version: 1.0', 'Content-Type: text/html; charset=UTF-8');
-  const mime = headers.concat('', html).join('\\r\\n');
+  const mime = headers.concat('', html).join('\r\n');
   const sent = await fetchImpl('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + tokenData.access_token, 'Content-Type': 'application/json' },
@@ -70,7 +70,7 @@ async function sendOtpWithFallback({ to, subject, purpose, otp, env = process.en
   const recipient = String(to || '').trim().toLowerCase();
   const code = String(otp || '');
   if (!validEmail(recipient)) throw new Error('OTP recipient email is invalid.');
-  if (!/^\\d{6}$/.test(code)) throw new Error('OTP must be six digits.');
+  if (!/^\d{6}$/.test(code)) throw new Error('OTP must be six digits.');
   if (typeof fetchImpl !== 'function') throw new Error('Email network client is unavailable.');
 
   const content = otpContent({ purpose: String(purpose || 'security verification'), otp: code });
