@@ -14,6 +14,6 @@ const routes = [
   { method: 'GET', path: '/settlements', permission: ['agentCommissions', 'view'], query: S.listQuery,
     handler: ({ ctx, query }) => C.listSettlements(ctx, query) },
   { method: 'POST', path: '/settlements', permission: ['agentCommissions', 'approve'], body: S.settlementBody, reauth: true,
-    handler: async ({ ctx, body }) => res(201, await C.settle(ctx, body)) },
+    handler: async ({ ctx, body, req }) => res(201, await C.settle(ctx, body, req.headers['idempotency-key'])) },
 ];
 exports.handler = createHandler('agent-commissions', routes);
