@@ -83,11 +83,11 @@ function stockShape(s, exposeCost) {
 }
 
 async function listProductCatalog() {
-  const variants = await ProductVariant.find({ isDeleted: false }).select('productId sku label sizeMl price salePrice isActive').populate('productId', 'name status media').sort({ createdAt: -1 }).limit(1000).lean();
+  const variants = await ProductVariant.find({ isDeleted: false }).select('productId sku barcode label sizeMl price salePrice isActive').populate('productId', 'name status media').sort({ createdAt: -1 }).limit(1000).lean();
   const products = variants.filter((v) => v.productId && v.productId.status === 'Active' && v.isActive !== false)
     .map((v) => ({
       itemKey: id(v._id), kind: 'product', variantId: v._id, productId: v.productId._id,
-      name: v.productId.name, sku: v.sku, size: v.label || (v.sizeMl ? `${v.sizeMl}ml` : ''),
+      name: v.productId.name, sku: v.sku, barcode: v.barcode || '', size: v.label || (v.sizeMl ? `${v.sizeMl}ml` : ''),
       price: v.salePrice || v.price || 0, image: v.productId.media?.[0]?.url || '',
     }));
   return { products, packaging: [{ itemKey: 'pack:bag:afsana-bag', kind: 'bag', name: 'AFSANA Bag' }, { itemKey: 'pack:box:afsana-box', kind: 'box', name: 'AFSANA Box' }] };
