@@ -38,8 +38,9 @@ test("Preview requires an explicit staging MongoDB URI", () => {
     () => getMongoDatabaseConfig({
       AFSANA_ENVIRONMENT: "preview",
       MONGODB_PREVIEW_DB_NAME: "afsana_preview_employee_ops",
+      MONGODB_URI: "mongodb+srv://production.example.invalid",
     }),
-    /\/dedicated MONGODB_PREVIEW_URI\/i/,
+    /dedicated MONGODB_PREVIEW_URI/i,
   );
 });
 
