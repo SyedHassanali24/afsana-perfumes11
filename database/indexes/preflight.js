@@ -7,6 +7,28 @@ const { duplicateKeyPipeline } = require('./preflightRules');
 const CHECKS = [
   ['users.email', models.User, { email: 1 }, { email: { $exists: true, $type: 'string', $ne: '' } }],
   ['users.phone', models.User, { phone: 1 }, { phone: { $exists: true, $type: 'string', $ne: '' } }],
+  ['users.username', models.User, { username: 1 }, { username: { $exists: true, $type: 'string', $ne: '' } }],
+  ['sessions.tokenHash', models.Session, { tokenHash: 1 }, { tokenHash: { $exists: true, $type: 'string', $ne: '' } }],
+  ['permissions.key', models.Permission, { key: 1 }, { key: { $exists: true, $type: 'string', $ne: '' } }],
+  ['roles.key', models.Role, { key: 1 }, { key: { $exists: true, $type: 'string', $ne: '' } }],
+  ['staff.userId', models.Staff, { userId: 1 }, { userId: { $exists: true, $ne: null } }],
+  ['categories.slug', models.Category, { slug: 1 }, { slug: { $exists: true, $type: 'string', $ne: '' } }],
+  ['collections.slug', models.Collection, { slug: 1 }, { slug: { $exists: true, $type: 'string', $ne: '' } }],
+  ['brands.slug', models.Brand, { slug: 1 }, { slug: { $exists: true, $type: 'string', $ne: '' } }],
+  ['fragranceFamilies.slug', models.FragranceFamily, { slug: 1 }, { slug: { $exists: true, $type: 'string', $ne: '' } }],
+  ['bundles.productId', models.Bundle, { productId: 1 }, { productId: { $exists: true, $ne: null } }],
+  ['shipments.orderId', models.Shipment, { orderId: 1 }, { orderId: { $exists: true, $ne: null } }],
+  ['abandonedCarts.cartId', models.AbandonedCart, { cartId: 1 }, {}],
+  ['customerEmails.email/storeId', models.CustomerEmail, { email: 1, storeId: 1 }, { email: { $exists: true, $type: 'string', $ne: '' } }],
+  ['whatsAppRecipients.campaignId/phone', models.WhatsAppCampaignRecipient, { campaignId: 1, phone: 1 }, { campaignId: { $exists: true, $ne: null }, phone: { $exists: true, $type: 'string', $ne: '' } }],
+  ['offerLeads.email/storeId', models.OfferLead, { email: 1, storeId: 1 }, {}],
+  ['offerLeads.phone/storeId', models.OfferLead, { phone: 1, storeId: 1 }, {}],
+  ['giftCards.code', models.GiftCard, { code: 1 }, { code: { $exists: true, $type: 'string', $ne: '' } }],
+  ['affiliatePartners.code/storeId', models.AffiliatePartner, { code: 1, storeId: 1 }, { code: { $exists: true, $type: 'string', $ne: '' } }],
+  ['menus.key', models.Menu, { key: 1 }, { key: { $exists: true, $type: 'string', $ne: '' } }],
+  ['pages.slug', models.Page, { slug: 1 }, { slug: { $exists: true, $type: 'string', $ne: '' } }],
+  ['emailTemplates.event', models.EmailTemplate, { event: 1 }, { event: { $exists: true, $type: 'string', $ne: '' } }],
+  ['purchaseRewards.orderId/storeId', models.PurchaseReward, { orderId: 1, storeId: 1 }, { orderId: { $exists: true, $ne: null } }],
   ['customers.phone/storeId', models.Customer, { phone: 1, storeId: 1 }, { phone: { $exists: true, $type: 'string', $ne: '' } }],
   ['products.slug', models.Product, { slug: 1 }, { slug: { $exists: true, $type: 'string', $ne: '' } }],
   ['products.sku', models.Product, { sku: 1 }, { sku: { $exists: true, $type: 'string', $ne: '' } }],
@@ -494,6 +516,15 @@ async function main() {
     { $unwind: '$payments' },
     { $match: { $expr: { $ne: ['$paymentStatus', '$payments.status'] } } },
   ]);
+  // OAuth identities are an array-backed compound unique index. Unwind provider entries and
+  // count distinct users so repeated keys within one user document are not falsely reported.
+  const duplicateOAuthPairs = await models.User.aggregate(oauthProviderDuplicatePipeline());
+  if (duplicateOAuthPairs.length) {
+    failures += duplicateOAuthPairs.length;
+    console.error('Duplicate unique-key conflict(s) in users.oauthProviders.provider/providerUserId:');
+    for (const row of duplicateOAuthPairs) console.error(JSON.stringify({ key: row._id, users: row.userIds.length }));
+  }
+
   // Employee & agent operations references. These run read-only and report counts only.
   const operationReferences = [
     ['employeeSalaryRules.staffId', models.EmployeeSalaryRule, 'staffId', models.Staff],
