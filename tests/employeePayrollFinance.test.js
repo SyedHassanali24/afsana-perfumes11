@@ -47,6 +47,7 @@ stub('database/models/index.js', {
   nextNumber: async () => `EPP${String(paymentSeq + 1).padStart(6, '0')}`,
 });
 stub('services/tx.js', { withTx: async (fn) => fn(session) });
+stub('services/idempotency.js', { withIdempotency: async (_options, execute) => execute({}) });
 stub('services/audit.js', { audit: async (_ctx, entry, activeSession) => { events.audits.push({ entry, session: activeSession }); } });
 
 const Payroll = require('../services/employeePayrollService');
