@@ -62,8 +62,8 @@ const shiftQuery = z.object({ period: period.optional(), staffId: objectId.optio
 const shiftBody = z.object({
   name: z.string().trim().min(2).max(80),
   daysOfWeek: z.array(z.number().int().min(0).max(6)).min(1).max(7),
-  startTime: z.string().regex(/^(?:[01]\\d|2[0-3]):[0-5]\\d$/),
-  endTime: z.string().regex(/^(?:[01]\\d|2[0-3]):[0-5]\\d$/),
+  startTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
+  endTime: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/),
   breakMinutes: z.number().int().min(0).max(480).default(0),
   graceMinutes: z.number().int().min(0).max(240).default(0),
   isActive: z.boolean().optional(),
