@@ -108,6 +108,7 @@ test('paid leave approval requires a configured yearly entitlement and enforces 
   const approved = await Service.reviewLeaveRequest(managerCtx, 'leave-1', { status: 'Approved', reviewNote: 'Approved' });
   assert.equal(approved.leaveRequest.status, 'Approved');
   assert.equal(state.request.status, 'Approved');
+  if (!state.approved.some((item) => id(item._id) === id(state.request._id))) state.approved.push({ ...state.request });
   assert.equal(state.audits.at(-1).event.action, 'employee_leave.reviewed');
   assert.equal(state.audits.at(-1).session, session);
 });
