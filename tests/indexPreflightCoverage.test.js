@@ -27,3 +27,11 @@ test('customer sparse compound index preflight includes rows with either indexed
   assert.match(line, /\$or:\s*\[\{ phone: \{ \$exists: true \} \}, \{ storeId: \{ \$exists: true \} \}\]/);
   assert.doesNotMatch(line, /\$type: 'string'|\$ne: ''/);
 });
+
+test('database preflight never prints raw duplicate key values or OAuth identifiers', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../database/indexes/preflight.js'), 'utf8');
+  assert.match(source, /conflictingDocumentCount: row\.count/);
+  assert.match(source, /conflictingUserDocumentCount: row\.userIds\.length/);
+  assert.doesNotMatch(source, /key:\s*row\._id/);
+  assert.doesNotMatch(source, /console\.error\(JSON\.stringify\(\{[^}]*row\._id/);
+});
