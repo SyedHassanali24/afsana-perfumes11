@@ -4,6 +4,7 @@ const R = require('../../../services/dashboardRules');
 const { getDashboard } = require('../../../services/dashboardService');
 const { getSecurityOverview } = require('../../../services/securityOverviewService');
 const Traffic = require('../../../services/analyticsTrafficService');
+const { getAnalyticsAccess } = require('../../../services/analyticsAccess');
 const { z } = require('../../../validation/common');
 
 const safePath = z.string().trim().max(220).refine((value) => value.startsWith('/') && !value.startsWith('//'), 'Invalid page path');
@@ -52,14 +53,6 @@ const eventBody = z.object({
 const sourcesQuery = z.object({ days: z.coerce.number().int().min(7).max(90).default(30) });
 
 
-function analyticsAccess(ctx) {
-  return {
-    website: !!ctx.perms.can('websiteAnalytics', 'view'),
-    sales: !!ctx.perms.can('salesAnalytics', 'view'),
-    products: !!ctx.perms.can('productAnalytics', 'view'),
-    customers: !!ctx.perms.can('customerAnalytics', 'view'),
-  };
-}
 function scopedInsights(data, access) {
   const out = { range: data.range, hasEnoughData: data.hasEnoughData, allowed: access };
   if (access.website) Object.assign(out, {
@@ -117,7 +110,7 @@ const routes = [
     handler: async ({ query }) => ({ traffic: await Traffic.getTrafficSources(query.days) }) },
   { method: 'GET', path: '/insights', query: sourcesQuery,
     handler: async ({ ctx, query }) => {
-      const access = analyticsAccess(ctx);
+      const access = getAnalyticsAccess(ctx.perms);
       if (!Object.values(access).some(Boolean)) throw E.forbidden('Analytics access has not been enabled for this account.');
       const data = await Traffic.getAnalyticsInsights(query.days);
       return { insights: scopedInsights(data, access) };
