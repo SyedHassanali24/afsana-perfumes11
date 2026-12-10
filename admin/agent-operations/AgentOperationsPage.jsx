@@ -7,6 +7,7 @@ import {
 import { useAuth } from "../../src/auth/AuthContext";
 import { employeeOpsApi } from "../../src/services";
 import { openAgentSaleReceipt } from "./agentReceipt";
+import { findStockItemByCode } from "../../src/lib/employeeBarcode";
 import AgentCommissionsPanel from "./AgentCommissionsPanel";
 import AgentPeriodClosePanel from "./AgentPeriodClosePanel";
 import BarcodeCameraScanner from "./BarcodeCameraScanner";
@@ -34,20 +35,16 @@ function StockLinesEditor({ lines, onChange, items, showPrice = false, priceLabe
   const remove = (index) => onChange(lines.filter((_, i) => i !== index));
   const add = () => onChange([...lines, { itemKey: "", quantity: 1, ...(showPrice ? { unitPrice: "" } : {}) }]);
   const applyScannedCode = (rawCode) => {
-    const code = String(rawCode || "").replace(/\s+/g, "").toUpperCase();
-    const matches = items.filter((item) => [item.barcode, item.sku].some((value) =>
-      String(value || "").replace(/\s+/g, "").toUpperCase() === code && code
-    ));
-    if (!matches.length) {
+    const match = findStockItemByCode(items, rawCode);
+    if (match.status === "empty" || match.status === "not_found") {
       setScanError("No available stock item matches this barcode or SKU.");
       return false;
     }
-    const unique = [...new Map(matches.map((item) => [item.itemKey, item])).values()];
-    if (unique.length !== 1) {
+    if (match.status === "ambiguous") {
       setScanError("This barcode matches more than one stock item. Assign a unique barcode or choose the item manually.");
       return false;
     }
-    const item = unique[0];
+    const item = match.item;
     const existingIndex = lines.findIndex((line) => line.itemKey === item.itemKey);
     const currentQuantity = existingIndex >= 0 ? Number(lines[existingIndex].quantity) || 0 : 0;
     const available = Number(item.available ?? 10000);
