@@ -7,7 +7,7 @@ import { staffApi } from "../../src/services";
 import { useAuth } from "../../src/auth/AuthContext";
 import { DAYS, FIELD_LABELS } from "../../src/auth/fieldLabels";
 
-const EMPTY = { name: "", email: "", roleId: "", status: "Active", password: "", deniedFields: [], wh: { enabled: false, days: [1, 2, 3, 4, 5, 6], start: "09:00", end: "18:00", timezone: "Asia/Karachi" } };
+const EMPTY = { name: "", username: "", email: "", roleId: "", status: "Active", password: "", deniedFields: [], wh: { enabled: false, days: [1, 2, 3, 4, 5, 6], start: "09:00", end: "18:00", timezone: "Asia/Karachi" } };
 
 /** staffId = edit, null = create. Calls onSaved(result) where result.tempPassword is set when one was generated. */
 export default function StaffFormDrawer({ open, staffId, roles, restrictableFields, onClose, onSaved }) {
@@ -29,7 +29,7 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
       if (!live) return;
       const self = String(s.userId) === String(user?.id);
       setMeta(s.role?.isUnrestricted ? { locked: true, reason: "The Owner account can't be changed here." } : self ? { locked: true, reason: "You can't change your own role or access. Ask another admin." } : { locked: false, reason: "" });
-      setV({ ...EMPTY, name: s.name, email: s.email, roleId: s.role?.id || "", status: s.status, deniedFields: s.deniedFields || [], wh: { ...EMPTY.wh, ...(s.workingHours || {}), days: s.workingHours?.days?.length ? s.workingHours.days : EMPTY.wh.days } });
+      setV({ ...EMPTY, name: s.name, username: s.username || "", email: s.email, roleId: s.role?.id || "", status: s.status, deniedFields: s.deniedFields || [], wh: { ...EMPTY.wh, ...(s.workingHours || {}), days: s.workingHours?.days?.length ? s.workingHours.days : EMPTY.wh.days } });
     }).catch((e) => live && setError(e.message)).finally(() => live && setLoading(false));
     return () => { live = false; };
   }, [open, staffId, roles, user]);
@@ -55,11 +55,11 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
     try {
       let result;
       if (isEdit) {
-        const body = { name: v.name.trim(), confirmPassword: pw };
+        const body = { name: v.name.trim(), username: v.username.trim().toLowerCase(), confirmPassword: pw };
         if (!accessLocked) Object.assign(body, { roleId: v.roleId, status: v.status, deniedFields: v.deniedFields, workingHours: v.wh.enabled ? v.wh : { enabled: false } });
         result = await staffApi.update(staffId, body);
       } else {
-        result = await staffApi.create({ name: v.name.trim(), email: v.email.trim(), roleId: v.roleId, ...(v.password ? { password: v.password } : {}), deniedFields: v.deniedFields, ...(v.wh.enabled ? { workingHours: v.wh } : {}), confirmPassword: pw });
+        result = await staffApi.create({ name: v.name.trim(), username: v.username.trim().toLowerCase(), email: v.email.trim(), roleId: v.roleId, ...(v.password ? { password: v.password } : {}), deniedFields: v.deniedFields, ...(v.wh.enabled ? { workingHours: v.wh } : {}), confirmPassword: pw });
       }
       onSaved(result);
     } catch (err) {
@@ -80,6 +80,7 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
             {error && <p role="alert" className="text-sm text-danger bg-danger-soft rounded-sm px-3 py-2">{error}</p>}
             {meta.reason && <p className="text-sm text-ink-muted bg-bg rounded-sm px-3 py-2">{meta.reason}</p>}
             <Field label="Full name" error={errors.name}><Input value={v.name} error={!!errors.name} onChange={set("name")} /></Field>
+            <Field label="Username" error={errors.username} hint="This is the employee login ID"><Input value={v.username} disabled={false} error={!!errors.username} onChange={(e) => setV((x) => ({ ...x, username: e.target.value.toLowerCase().replace(/\\s+/g, "") }))} /></Field>
             <Field label="Email" error={errors.email} hint={isEdit ? "Email can't be changed" : "Used to sign in"}><Input type="email" value={v.email} disabled={isEdit} error={!!errors.email} onChange={set("email")} /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Role" error={errors.roleId}>
