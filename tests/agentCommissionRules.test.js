@@ -27,6 +27,9 @@ test('fixed incentives are not awarded on zero-value sales', () => {
 test('commission period follows the timestamp on the sale, in YYYY-MM format', () => {
   assert.equal(periodForDate('2026-12-11T00:05:00.000Z'), '2026-12');
   assert.equal(periodForDate('2026-01-01T00:00:00.000Z'), '2026-01');
+  // 19:05 UTC is 00:05 on the first day of the next month in Pakistan.
+  assert.equal(periodForDate('2026-11-30T19:05:00.000Z'), '2026-12');
+  assert.equal(periodForDate('2026-12-31T19:30:00.000Z'), '2027-01');
   assert.throws(() => periodForDate('not-a-date'), /valid sale date/);
 });
 
