@@ -17,6 +17,6 @@ const routes = [
   { method: 'POST', path: '/runs/:period/approve', permission: ['employeePayroll', 'approve'], body: S.runBody, reauth: true,
     handler: ({ ctx, params, body }) => P.approveRun(ctx, params.period, body) },
   { method: 'POST', path: '/runs/:period/payments', permission: ['employeePayroll', 'approve'], body: S.paymentBody, reauth: true,
-    handler: async ({ ctx, params, body }) => res(201, await P.recordPayment(ctx, params.period, body)) },
+    handler: async ({ ctx, params, body, req }) => res(201, await P.recordPayment(ctx, params.period, body, req.headers['idempotency-key'])) },
 ];
 exports.handler = createHandler('employee-payroll', routes);
