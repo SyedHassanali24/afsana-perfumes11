@@ -72,6 +72,32 @@ export const analyticsApi = {
   security: () => api('/analytics/security'), // -> { security: { activeSessions, lockedAccounts, failedAccounts, recentSessions } }
 };
 
+
+export const employeeOpsApi = {
+  catalog: () => api('/agent-operations/catalog'),
+  stock: (query) => api('/agent-operations/stock', { query }),
+  stockRequests: (query) => api('/agent-operations/stock-requests', { query }),
+  requestStock: (body) => api('/agent-operations/stock-requests', { method: 'POST', body }),
+  reviewStockRequest: (id, body) => api(`/agent-operations/stock-requests/${id}/review`, { method: 'PATCH', body }),
+  sales: (query) => api('/agent-operations/sales', { query }),
+  createSale: (body) => api('/agent-operations/sales', { method: 'POST', body }),
+  monthlyReport: (query) => api('/agent-operations/reports/monthly', { query }),
+  employees: () => api('/agent-operations/directory'),
+  transfers: (query) => api('/agent-operations/transfers', { query }),
+  createTransfer: (body) => api('/agent-operations/transfers', { method: 'POST', body }),
+  decideTransfer: (id, body) => api(`/agent-operations/transfers/${id}/decision`, { method: 'PATCH', body }),
+  franchises: (query) => api('/agent-operations/franchises', { query }),
+  createFranchise: (body) => api('/agent-operations/franchises', { method: 'POST', body }),
+  franchiseSupplies: (query) => api('/agent-operations/franchise-supplies', { query }),
+  createFranchiseSupply: (body) => api('/agent-operations/franchise-supplies', { method: 'POST', body }),
+  addFranchisePayment: (id, body) => api(`/agent-operations/franchise-supplies/${id}/payments`, { method: 'POST', body }),
+  rooms: () => api('/agent-operations/team/rooms'),
+  createRoom: (body) => api('/agent-operations/team/rooms', { method: 'POST', body }),
+  messages: (id, query) => api(`/agent-operations/team/rooms/${id}/messages`, { query }),
+  postMessage: (id, body) => api(`/agent-operations/team/rooms/${id}/messages`, { method: 'POST', body }),
+  pinMessage: (id, pinned) => api(`/agent-operations/team/messages/${id}/pin`, { method: 'PATCH', body: { pinned } }),
+};
+
 // ---- Phase 4: team & access (all writes need confirmPassword) ----
 export const staffApi = {
   list: (query) => api('/staff', { query }),
