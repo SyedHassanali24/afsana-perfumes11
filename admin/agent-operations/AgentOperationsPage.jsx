@@ -11,6 +11,7 @@ import { findStockItemByCode } from "../../src/lib/employeeBarcode";
 import AgentCommissionsPanel from "./AgentCommissionsPanel";
 import AgentPeriodClosePanel from "./AgentPeriodClosePanel";
 import FixedSalaryPayrollPanel from "./FixedSalaryPayrollPanel";
+import EmployeeAttendancePanel from "./EmployeeAttendancePanel";
 import BarcodeCameraScanner from "./BarcodeCameraScanner";
 
 const money = (value) => `Rs. ${Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
@@ -135,6 +136,7 @@ export default function AgentOperationsPage() {
     commissions: can("agentCommissions.view"),
     periods: can("businessPeriods.view"),
     fixedPayroll: can("employeePayroll.view"),
+    people: can("employeeAttendance.view") || can("leaveRequests.view") || can("leaveRequests.create"),
   }), [can]);
   const tabs = [
     { key: "inventory", label: "Inventory", icon: Boxes, show: permissions.stock },
@@ -145,6 +147,7 @@ export default function AgentOperationsPage() {
     { key: "commissions", label: "Commissions & payroll", icon: Wallet, show: permissions.commissions },
     { key: "periods", label: "Monthly close", icon: FileBarChart, show: permissions.periods },
     { key: "fixed-payroll", label: "Fixed salary payroll", icon: BadgeDollarSign, show: permissions.fixedPayroll },
+    { key: "attendance", label: "Attendance & leave", icon: Clock3, show: permissions.people },
   ].filter((t) => t.show);
   const [tab, setTab] = useState(tabs[0]?.key || "inventory");
   const [loading, setLoading] = useState(false);
@@ -403,6 +406,7 @@ export default function AgentOperationsPage() {
       {tab === "commissions" && permissions.commissions && <AgentCommissionsPanel />}
       {tab === "periods" && permissions.periods && <AgentPeriodClosePanel />}
       {tab === "fixed-payroll" && permissions.fixedPayroll && <FixedSalaryPayrollPanel />}
+      {tab === "attendance" && permissions.people && <EmployeeAttendancePanel />}
 
       {tab === "inventory" && permissions.stock && (
         <div className="space-y-5">
