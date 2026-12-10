@@ -68,6 +68,7 @@ export default function AgentOperationsPage() {
     reviewStock: can("agentInventory.approve"),
     reconcileStock: can("agentInventory.manageStock"),
     sales: can("agentSales.view"),
+    profit: can("profit.view"),
     createSale: can("agentSales.create"),
     transfers: can("stockTransfers.view"),
     createTransfer: can("stockTransfers.create"),
@@ -97,11 +98,13 @@ export default function AgentOperationsPage() {
   const [movements, setMovements] = useState([]);
   const [requests, setRequests] = useState([]);
   const [sales, setSales] = useState([]);
+  const [salesAccess, setSalesAccess] = useState({ canSeeProfit: false, canSeeCosts: false });
   const [report, setReport] = useState(null);
   const [transfers, setTransfers] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [franchises, setFranchises] = useState([]);
   const [supplies, setSupplies] = useState([]);
+  const [supplyAccess, setSupplyAccess] = useState({ canSeeProfit: false, canSeeCosts: false });
   const [rooms, setRooms] = useState([]);
   const [roomId, setRoomId] = useState("");
   const [messages, setMessages] = useState([]);
@@ -126,7 +129,9 @@ export default function AgentOperationsPage() {
   const exportSales = () => downloadCsv("afsana-agent-sales.csv", sales.map((row) => ({
     saleNumber: row.saleNumber, date: date(row.soldAt), customer: row.customer?.name, phone: row.customer?.phone,
     items: (row.lines || []).map((line) => line.name + " x " + line.quantity).join(" | "),
-    revenue: row.revenue, cost: row.cost, profit: row.profit, margin: row.margin,
+    revenue: row.revenue,
+    ...(salesAccess.canSeeCosts ? { cost: row.cost } : {}),
+    ...(salesAccess.canSeeProfit ? { profit: row.profit, margin: row.margin } : {}),
     paymentStatus: row.paymentStatus, received: row.amountReceived,
   })));
   const exportTransfers = () => downloadCsv("afsana-stock-transfers.csv", transfers.map((row) => ({
@@ -137,8 +142,10 @@ export default function AgentOperationsPage() {
   const exportSupplies = () => downloadCsv("afsana-franchise-ledger.csv", supplies.map((row) => ({
     supplyNumber: row.supplyNumber, franchise: row.franchiseName, date: date(row.suppliedAt),
     items: (row.lines || []).map((line) => line.name + " x " + line.quantity).join(" | "),
-    revenue: row.revenue, cost: row.cost, profit: row.profit, paid: row.paidAmount,
-    balance: row.balanceDue, status: row.paymentStatus,
+    revenue: row.revenue,
+    ...(supplyAccess.canSeeCosts ? { cost: row.cost } : {}),
+    ...(supplyAccess.canSeeProfit ? { profit: row.profit, margin: row.margin } : {}),
+    paid: row.paidAmount, balance: row.balanceDue, status: row.paymentStatus,
   })));
 
   const refresh = useCallback(async () => {
@@ -152,7 +159,7 @@ export default function AgentOperationsPage() {
       take(employeeOpsApi.stockRequests({ limit: 50 }), (v) => setRequests(v.requests || []));
     }
     if (permissions.sales) {
-      take(employeeOpsApi.sales({ limit: 50 }), (v) => setSales(v.sales || []));
+      take(employeeOpsApi.sales({ limit: 50 }), (v) => { setSales(v.sales || []); setSalesAccess({ canSeeProfit: !!v.canSeeProfit, canSeeCosts: !!v.canSeeCosts }); });
       take(employeeOpsApi.monthlyReport({}), setReport);
     }
     if (permissions.transfers) {
@@ -160,7 +167,7 @@ export default function AgentOperationsPage() {
       take(employeeOpsApi.employees(), (v) => setEmployees(v.employees || []));
     }
     if (permissions.franchises) take(employeeOpsApi.franchises({ limit: 50 }), (v) => setFranchises(v.franchises || []));
-    if (permissions.supplies) take(employeeOpsApi.franchiseSupplies({ limit: 50 }), (v) => setSupplies(v.supplies || []));
+    if (permissions.supplies) take(employeeOpsApi.franchiseSupplies({ limit: 50 }), (v) => { setSupplies(v.supplies || []); setSupplyAccess({ canSeeProfit: !!v.canSeeProfit, canSeeCosts: !!v.canSeeCosts }); });
     if (permissions.team) { take(employeeOpsApi.rooms(), (v) => { setRooms(v.rooms || []); setRoomId((old) => old || v.rooms?.[0]?.id || ""); }); if (permissions.postTeam) take(employeeOpsApi.teamDirectory(), (v) => setTeamDirectory(v.employees || [])); }
     const settled = await Promise.allSettled(tasks);
     const failed = settled.find((v) => v.status === "rejected");
@@ -346,7 +353,7 @@ export default function AgentOperationsPage() {
             </div>
           </form>}
           <section className={card}><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold text-ink">My stock ledger</h2><p className="mt-1 text-sm text-ink-muted">Current stock, reserved units and approved acquisition cost.</p></div><span className="text-xs text-ink-muted">{stock.stock?.length || 0} item types</span></div>
-            {!stock.stock?.length ? <Empty title="No stock assigned yet" detail="Submit a stock request. It will appear here after approval."/> : <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="text-xs uppercase tracking-wide text-ink-muted"><tr><th className="pb-3">Assigned agent</th><th className="pb-3">Item</th><th className="pb-3">Type</th><th className="pb-3 text-right">Total</th><th className="pb-3 text-right">Reserved</th><th className="pb-3 text-right">Available</th><th className="pb-3 text-right">Unit cost</th>{permissions.reconcileStock && <th className="pb-3 text-right">Actions</th>}</tr></thead><tbody>{stock.stock.map((s) => <tr key={String(s.staffId)+":"+s.itemKey} className="border-t border-border"><td className="py-3 text-ink-muted">{s.staffName || user?.name || "—"}</td><td className="py-3 font-medium text-ink">{s.name}<span className="block text-xs text-ink-muted">{s.sku}</span></td><td className="py-3 capitalize text-ink-muted">{s.kind}</td><td className="py-3 text-right tabular-nums">{s.quantity}</td><td className="py-3 text-right tabular-nums">{s.reserved}</td><td className="py-3 text-right font-semibold tabular-nums">{s.available}</td><td className="py-3 text-right tabular-nums">{money(s.unitCost)}</td>{permissions.reconcileStock && <td className="py-3 text-right">{(stock.canReconcileAll || String(s.staffId) === String(user?.staffId)) && <button type="button" className="text-xs font-semibold text-[#7157b5] hover:underline" onClick={() => {setReconcile({staffId:s.staffId,itemKey:s.itemKey,staffName:s.staffName,itemName:s.name,currentQuantity:s.quantity,countedQuantity:String(s.quantity),note:""});setReconcilePassword("");}}>Reconcile</button>}</td>}</tr>)}</tbody></table></div>}
+            {!stock.stock?.length ? <Empty title="No stock assigned yet" detail="Submit a stock request. It will appear here after approval."/> : <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="text-xs uppercase tracking-wide text-ink-muted"><tr><th className="pb-3">Assigned agent</th><th className="pb-3">Item</th><th className="pb-3">Type</th><th className="pb-3 text-right">Total</th><th className="pb-3 text-right">Reserved</th><th className="pb-3 text-right">Available</th>{stock.canSeeCosts && <th className="pb-3 text-right">Unit cost</th>}{permissions.reconcileStock && <th className="pb-3 text-right">Actions</th>}</tr></thead><tbody>{stock.stock.map((s) => <tr key={String(s.staffId)+":"+s.itemKey} className="border-t border-border"><td className="py-3 text-ink-muted">{s.staffName || user?.name || "—"}</td><td className="py-3 font-medium text-ink">{s.name}<span className="block text-xs text-ink-muted">{s.sku}</span></td><td className="py-3 capitalize text-ink-muted">{s.kind}</td><td className="py-3 text-right tabular-nums">{s.quantity}</td><td className="py-3 text-right tabular-nums">{s.reserved}</td><td className="py-3 text-right font-semibold tabular-nums">{s.available}</td>{stock.canSeeCosts && <td className="py-3 text-right tabular-nums">{money(s.unitCost)}</td>}{permissions.reconcileStock && <td className="py-3 text-right">{(stock.canReconcileAll || String(s.staffId) === String(user?.staffId)) && <button type="button" className="text-xs font-semibold text-[#7157b5] hover:underline" onClick={() => {setReconcile({staffId:s.staffId,itemKey:s.itemKey,staffName:s.staffName,itemName:s.name,currentQuantity:s.quantity,countedQuantity:String(s.quantity),note:""});setReconcilePassword("");}}>Reconcile</button>}</td>}</tr>)}</tbody></table></div>}
           </section>
           <section className={card}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
