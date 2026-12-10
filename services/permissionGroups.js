@@ -8,6 +8,6 @@ module.exports = [
   ['Content', ['homepage', 'navigation', 'banners', 'pages', 'faq', 'announcements', 'seo']],
   ['Finance', ['finance', 'expenses', 'profit']],
   ['Team & security', ['staff', 'roles', 'permissions', 'accessScope', 'temporaryAccess', 'sessions', 'auditLogs', 'security', 'teamRoom']],
-  ['Agent operations', ['agentInventory', 'agentSales', 'stockTransfers', 'franchises', 'franchiseSupplies', 'agentCommissions']],
+  ['Agent operations', ['agentInventory', 'agentSales', 'stockTransfers', 'franchises', 'franchiseSupplies', 'agentCommissions', 'businessPeriods']],
   ['System', ['notifications', 'email', 'whatsapp', 'tracking', 'backup', 'settings']],
 ];
