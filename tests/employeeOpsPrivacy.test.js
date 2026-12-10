@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { canViewProfit, canViewCosts, visibleStockLines, visibleAgentPerformance } = require('../services/employeeOpsPrivacy');
+const { granted, canViewProfit, canViewCosts, visibleStockLines, visibleAgentPerformance } = require('../services/employeeOpsPrivacy');
 
 const all = new Set(['profit.view']);
 
@@ -44,4 +44,10 @@ test('monthly agent performance does not leak cost breakdown without cost visibi
   assert.equal(safe.cost, undefined);
   assert.equal(safe.directCost, undefined);
   assert.equal(safe.franchiseCost, undefined);
+});
+
+test('franchise financial aggregates require franchiseSupplies.view independently of sales view', () => {
+  const perms = { can: (module) => module === 'agentSales' ? [{ kind: 'all', values: [] }] : null, deniedFields: new Set() };
+  assert.equal(granted(perms, 'agentSales', 'view'), true);
+  assert.equal(granted(perms, 'franchiseSupplies', 'view'), false);
 });
