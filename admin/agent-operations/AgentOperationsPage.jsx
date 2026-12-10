@@ -170,7 +170,7 @@ export default function AgentOperationsPage() {
   };
   const decideTransfer = async (id, decision) => {
     setSaving(true); setError("");
-    try { await employeeOpsApi.decideTransfer(id, { decision }); flash(decision === "accept" ? "Incoming stock accepted." : "Transfer rejected."); await refresh(); }
+    try { await employeeOpsApi.receiveTransfer(id, { decision }); flash(decision === "accept" ? "Incoming stock accepted." : "Transfer rejected."); await refresh(); }
     catch (e) { setError(e.message || "Could not update transfer."); }
     finally { setSaving(false); }
   };
