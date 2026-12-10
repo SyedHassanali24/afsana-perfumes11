@@ -98,7 +98,7 @@ async function main() {
     if (!rows.length) continue;
     failures += rows.length;
     console.error(`Duplicate unique-key conflict(s) in ${name}:`);
-    for (const row of rows) console.error(JSON.stringify({ key: row._id, count: row.count }));
+    for (const row of rows) console.error(JSON.stringify({ conflictingDocumentCount: row.count }));
   }
   failures += await referenceCheck('sessions.userId', models.Session, [
     { $lookup: { from: models.User.collection.name, localField: 'userId', foreignField: '_id', as: 'user' } },
@@ -522,7 +522,7 @@ async function main() {
   if (duplicateOAuthPairs.length) {
     failures += duplicateOAuthPairs.length;
     console.error('Duplicate unique-key conflict(s) in users.oauthProviders.provider/providerUserId:');
-    for (const row of duplicateOAuthPairs) console.error(JSON.stringify({ key: row._id, users: row.userIds.length }));
+    for (const row of duplicateOAuthPairs) console.error(JSON.stringify({ conflictingUserDocumentCount: row.userIds.length }));
   }
 
   // Employee & agent operations references. These run read-only and report counts only.
