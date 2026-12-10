@@ -48,8 +48,8 @@ stub('services/tx.js', {
 const { withIdempotency, validateKey } = require('../services/idempotency');
 const actorId = '507f1f77bcf86cd799439011';
 
-test('idempotency keys are optional but validated when supplied', () => {
-  assert.equal(validateKey(undefined), '');
+test('idempotency keys are required and validated', () => {
+  assert.throws(() => validateKey(undefined), /Invalid Idempotency-Key/i);
   assert.equal(validateKey('request-key-001'), 'request-key-001');
   assert.throws(() => validateKey('bad key'), /Invalid Idempotency-Key/i);
 });
@@ -146,9 +146,16 @@ test('request fingerprints exclude passwords, OTPs, tokens and authorization sec
 });
 
 
-test('idempotency rejects missing actors and invalid scopes before executing business writes', async () => {
+test('idempotency rejects missing keys, actors and invalid scopes before executing business writes', async () => {
   records.clear();
   let writes = 0;
+  await assert.rejects(
+    () => withIdempotency({ scope: 'agent-sale:create', actorId, payload: {} }, async () => {
+      writes += 1;
+      return {};
+    }),
+    (error) => error.status === 400,
+  );
   await assert.rejects(
     () => withIdempotency({ scope: 'agent-sale:create', key: 'missing-actor-01', payload: {} }, async () => {
       writes += 1;
