@@ -76,6 +76,11 @@ export default function AgentOperationsPage() {
   const [supply, setSupply] = useState({ franchiseId: "", itemKey: "", quantity: 1, unitPrice: "", paidAmount: 0 });
   const [payment, setPayment] = useState({ id: "", amount: "", method: "Cash", reference: "" });
   const [messageText, setMessageText] = useState("");
+  const [messageKind, setMessageKind] = useState("message");
+  const [teamDirectory, setTeamDirectory] = useState([]);
+  const [groupName, setGroupName] = useState("");
+  const [groupMembers, setGroupMembers] = useState([]);
+  const [createGroupOpen, setCreateGroupOpen] = useState(false);
 
   const flash = (text) => { setNotice(text); window.setTimeout(() => setNotice(""), 3500); };
   const refresh = useCallback(async () => {
@@ -97,7 +102,7 @@ export default function AgentOperationsPage() {
     }
     if (permissions.franchises) take(employeeOpsApi.franchises({ limit: 50 }), (v) => setFranchises(v.franchises || []));
     if (permissions.supplies) take(employeeOpsApi.franchiseSupplies({ limit: 50 }), (v) => setSupplies(v.supplies || []));
-    if (permissions.team) take(employeeOpsApi.rooms(), (v) => { setRooms(v.rooms || []); setRoomId((old) => old || v.rooms?.[0]?.id || ""); });
+    if (permissions.team) { take(employeeOpsApi.rooms(), (v) => { setRooms(v.rooms || []); setRoomId((old) => old || v.rooms?.[0]?.id || ""); }); if (permissions.postTeam) take(employeeOpsApi.teamDirectory(), (v) => setTeamDirectory(v.employees || [])); }
     const settled = await Promise.allSettled(tasks);
     const failed = settled.find((v) => v.status === "rejected");
     if (failed) setError(failed.reason?.message || "Some information could not be loaded.");
@@ -186,8 +191,23 @@ export default function AgentOperationsPage() {
     e.preventDefault();
     if (!roomId || !messageText.trim()) return;
     setSaving(true); setError("");
-    try { await employeeOpsApi.postMessage(roomId, { text: messageText.trim(), kind: "message" }); setMessageText(""); const v = await employeeOpsApi.messages(roomId, { limit: 100 }); setMessages(v.messages || []); }
+    try { await employeeOpsApi.postMessage(roomId, { text: messageText.trim(), kind: messageKind }); setMessageText(""); setMessageKind("message"); const v = await employeeOpsApi.messages(roomId, { limit: 100 }); setMessages(v.messages || []); }
     catch (e2) { setError(e2.message || "Could not send message."); }
+    finally { setSaving(false); }
+  };
+  const createTeamRoom = async (e) => {
+    e.preventDefault();
+    if (!groupName.trim()) return;
+    setSaving(true); setError("");
+    try {
+      const result = await employeeOpsApi.createRoom({ name: groupName.trim(), members: groupMembers });
+      const nextId = result.room?.id;
+      const v = await employeeOpsApi.rooms();
+      setRooms(v.rooms || []);
+      if (nextId) setRoomId(nextId);
+      setGroupName(""); setGroupMembers([]); setCreateGroupOpen(false);
+      flash("Team group created.");
+    } catch (e2) { setError(e2.message || "Could not create the team group."); }
     finally { setSaving(false); }
   };
   const pinMessage = async (id, pinned) => {
@@ -263,11 +283,17 @@ export default function AgentOperationsPage() {
       {tab === "team" && permissions.team && (
         <div className={card + " space-y-4"}>
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-ink">AFSANA Team Room</h2><p className="mt-1 text-sm text-ink-muted">Internal messages and shared notes. No push, SMS or email notifications.</p></div><span className="inline-flex items-center gap-2 rounded-full bg-[#f1edfb] px-3 py-1.5 text-xs font-semibold text-[#7157b5]"><Users className="h-4 w-4"/>Private team space</span></div>
-          <Field label="Team group"><select className={inputClass} value={roomId} onChange={(e) => setRoomId(e.target.value)}>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+          <div className="flex flex-wrap items-center justify-between gap-3"><Field label="Team group"><select className={inputClass} value={roomId} onChange={(e) => setRoomId(e.target.value)}>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>{permissions.postTeam && <button type="button" className={secondary} onClick={() => setCreateGroupOpen((v) => !v)}><Plus className="h-4 w-4"/>New group</button>}</div>
+          {createGroupOpen && permissions.postTeam && <form onSubmit={createTeamRoom} className="space-y-3 rounded-2xl border border-border bg-bg p-4">
+            <h3 className="font-semibold text-ink">Create a team group</h3>
+            <Field label="Group name"><input required className={inputClass} value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="e.g. AFSANA Sales Team"/></Field>
+            <Field label="Add members" hint="Only active employees with Team Room access are listed."><select multiple size="5" className={inputClass} value={groupMembers} onChange={(e) => setGroupMembers(Array.from(e.target.selectedOptions).map((o) => o.value))}>{teamDirectory.filter((m) => m.id !== user?.staffId).map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? " · "+m.role : ""}</option>)}</select></Field>
+            <div className="flex justify-end gap-2"><button type="button" className={secondary} onClick={() => setCreateGroupOpen(false)}>Cancel</button><button className={primary} disabled={saving || !groupName.trim()}><Users className="h-4 w-4"/>Create group</button></div>
+          </form>}
           <div className="flex min-h-[350px] flex-col gap-3 rounded-2xl bg-[#f7f5fa] p-4">
-            {!messages.length ? <div className="m-auto text-center"><MessageCircle className="mx-auto h-9 w-9 text-[#a99bc9]"/><p className="mt-3 font-semibold text-ink">Start the team conversation</p><p className="mt-1 text-sm text-ink-muted">Shared messages will be visible to this group's members.</p></div> : messages.map((m) => <div key={m.id} className={`max-w-[92%] rounded-2xl border border-[#e8e2f1] bg-white p-3 shadow-sm sm:max-w-[75%] ${m.authorName === user?.name ? "self-end" : "self-start"}`}><div className="flex flex-wrap items-center gap-2 text-xs"><strong className="text-[#473563]">{m.authorName}</strong><span className="text-ink-muted">{date(m.createdAt)}</span>{m.pinned && <span className="rounded-full bg-[#f1edfb] px-2 py-0.5 text-[#7157b5]">Pinned</span>}</div><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink">{m.text}</p>{permissions.pinTeam && <button className="mt-2 text-xs font-semibold text-[#7157b5]" onClick={() => pinMessage(m.id, !m.pinned)}>{m.pinned ? "Unpin" : "Pin note"}</button>}</div>)}
+            {!messages.length ? <div className="m-auto text-center"><MessageCircle className="mx-auto h-9 w-9 text-[#a99bc9]"/><p className="mt-3 font-semibold text-ink">Start the team conversation</p><p className="mt-1 text-sm text-ink-muted">Shared messages will be visible to this group's members.</p></div> : messages.map((m) => <div key={m.id} className={`max-w-[92%] rounded-2xl border border-[#e8e2f1] bg-white p-3 shadow-sm sm:max-w-[75%] ${m.authorName === user?.name ? "self-end" : "self-start"}`}><div className="flex flex-wrap items-center gap-2 text-xs"><strong className="text-[#473563]">{m.authorName}</strong><span className="rounded-full bg-[#f1edfb] px-2 py-0.5 text-[#7157b5]">{m.kind === "note" ? "Shared note" : m.kind === "announcement" ? "Announcement" : "Message"}</span><span className="text-ink-muted">{date(m.createdAt)}</span>{m.pinned && <span className="rounded-full bg-[#f1edfb] px-2 py-0.5 text-[#7157b5]">Pinned</span>}</div><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink">{m.text}</p>{permissions.pinTeam && <button className="mt-2 text-xs font-semibold text-[#7157b5]" onClick={() => pinMessage(m.id, !m.pinned)}>{m.pinned ? "Unpin" : "Pin note"}</button>}</div>)}
           </div>
-          {permissions.postTeam && <form onSubmit={postMessage} className="flex flex-col gap-2 sm:flex-row"><textarea required rows="2" className={inputClass + " min-h-[56px] flex-1 resize-y"} placeholder="Write a message or shared note…" value={messageText} onChange={(e) => setMessageText(e.target.value)}/><button className={primary} disabled={saving || !roomId}><Send className="h-4 w-4"/>Send</button></form>}
+          {permissions.postTeam && <form onSubmit={postMessage} className="flex flex-col gap-2 sm:flex-row"><div className="flex flex-col gap-2 sm:w-44"><select className={inputClass} value={messageKind} onChange={(e) => setMessageKind(e.target.value)}><option value="message">Message</option><option value="note">Shared note</option><option value="announcement">Announcement</option></select></div><textarea required rows="2" className={inputClass + " min-h-[56px] flex-1 resize-y"} placeholder="Write a message or shared note…" value={messageText} onChange={(e) => setMessageText(e.target.value)}/><button className={primary} disabled={saving || !roomId}><Send className="h-4 w-4"/>Send</button></form>}
         </div>
       )}
 
