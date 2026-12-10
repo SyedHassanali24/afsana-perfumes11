@@ -93,6 +93,7 @@ export const employeeOpsApi = {
   createFranchiseSupply: (body) => api('/agent-operations/franchise-supplies', { method: 'POST', body }),
   addFranchisePayment: (id, body) => api(`/agent-operations/franchise-supplies/${id}/payments`, { method: 'POST', body }),
   rooms: () => api('/agent-operations/team/rooms'),
+  teamDirectory: () => api('/agent-operations/team/directory'),
   createRoom: (body) => api('/agent-operations/team/rooms', { method: 'POST', body }),
   messages: (id, query) => api(`/agent-operations/team/rooms/${id}/messages`, { query }),
   postMessage: (id, body) => api(`/agent-operations/team/rooms/${id}/messages`, { method: 'POST', body }),
