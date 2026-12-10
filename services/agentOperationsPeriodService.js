@@ -42,6 +42,7 @@ async function listClosedPeriods(ctx) {
     .limit(36)
     .lean();
   return {
+    canCloseAll: canAll(ctx, 'approve'),
     periods: rows.map((row) => ({
       id: row._id,
       period: row.period,
