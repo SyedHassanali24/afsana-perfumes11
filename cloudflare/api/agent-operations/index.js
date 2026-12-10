@@ -25,7 +25,9 @@ const routes = [
     handler: async ({ ctx, body }) => res(201, await T.createTransfer(ctx, body)) },
   { method: 'GET', path: '/transfers', permission: ['stockTransfers', 'view'], query: S.query,
     handler: ({ ctx, query }) => T.listTransfers(ctx, query) },
-  { method: 'PATCH', path: '/transfers/:id/decision', permission: ['stockTransfers', 'view'], body: S.transferDecisionBody,
+  { method: 'PATCH', path: '/transfers/:id/decision', permission: ['stockTransfers', 'approve'], body: S.transferDecisionBody,
+    handler: ({ ctx, params, body }) => T.decideTransfer(ctx, params.id, body) },
+  { method: 'PATCH', path: '/transfers/:id/receive', permission: ['stockTransfers', 'receive'], body: S.transferDecisionBody,
     handler: ({ ctx, params, body }) => T.decideTransfer(ctx, params.id, body) },
 
   { method: 'GET', path: '/franchises', permission: ['franchises', 'view'], query: S.query,
