@@ -1,5 +1,6 @@
 const {
-  EmployeeAttendance, EmployeeLeaveRequest, Staff,
+  EmployeeAttendance, EmployeeLeaveRequest, EmployeeLeaveBalance,
+  EmployeeHoliday, EmployeeShift, EmployeeShiftAssignment, Staff,
 } = require('../database/models');
 const { E } = require('../middleware/errors');
 const { withTx } = require('./tx');
@@ -275,7 +276,268 @@ async function cancelLeaveRequest(ctx, leaveId) {
   });
 }
 
+async function leaveUsageForYear(staffId, year, leaveType, session) {
+  const range = R.periodRange(String(year) + '-01');
+  const rows = await EmployeeLeaveRequest.find({
+    staffId, leaveType, status: 'Approved',
+    fromDate: { $gte: range.from, $lt: new Date(Date.UTC(Number(year) + 1, 0, 1) - 5 * 3600000) },
+  }).session(session || null).lean();
+  return rows.reduce((sum, row) => sum + Number(row.days || 0), 0);
+}
+
+async function listLeaveBalances(ctx, query = {}) {
+  const staffId = scopedStaff(ctx, 'leaveBalances', 'view', query.staffId);
+  const year = Number(query.year);
+  if (!Number.isInteger(year) || year < 2000 || year > 2200) throw E.badRequest('Select a valid leave-balance year.');
+  const filter = { year, ...(staffId ? { staffId } : {}) };
+  const [balances, requests, employees] = await Promise.all([
+    EmployeeLeaveBalance.find(filter).lean(),
+    EmployeeLeaveRequest.find({
+      ...(staffId ? { staffId } : {}),
+      status: 'Approved',
+      leaveType: { $in: ['Annual', 'Sick', 'Casual'] },
+      fromDate: { $gte: R.periodRange(String(year) + '-01').from, $lt: new Date(Date.UTC(year + 1, 0, 1) - 5 * 3600000) },
+    }).lean(),
+    staffId
+      ? Staff.find({ _id: staffId, isDeleted: false }).select('name jobTitle status').lean()
+      : Staff.find({ isDeleted: false, status: 'Active' }).select('name jobTitle status').sort({ name: 1 }).limit(1000).lean(),
+  ]);
+  const balanceByKey = new Map(balances.map((row) => [id(row.staffId) + '|' + row.leaveType, row]));
+  const usedByKey = new Map();
+  for (const request of requests) {
+    const key = id(request.staffId) + '|' + request.leaveType;
+    usedByKey.set(key, (usedByKey.get(key) || 0) + Number(request.days || 0));
+  }
+  const leaveTypes = ['Annual', 'Sick', 'Casual'];
+  const rows = employees.flatMap((employee) => leaveTypes.map((leaveType) => {
+    const key = id(employee._id) + '|' + leaveType;
+    const balance = balanceByKey.get(key);
+    const usedDays = usedByKey.get(key) || 0;
+    const entitlementDays = Number(balance?.entitlementDays || 0);
+    const adjustmentDays = Number(balance?.adjustmentDays || 0);
+    const totalDays = entitlementDays + adjustmentDays;
+    return {
+      staffId: employee._id, staffName: employee.name, jobTitle: employee.jobTitle || '',
+      year, leaveType, configured: !!balance,
+      entitlementDays, adjustmentDays, totalDays, usedDays,
+      remainingDays: totalDays - usedDays,
+      note: balance?.note || '',
+    };
+  }));
+  return {
+    year, balances: rows, employees: employees.map((row) => ({ id: row._id, name: row.name, jobTitle: row.jobTitle || '' })),
+    canManage: canAll(ctx, 'leaveBalances', 'edit'),
+  };
+}
+
+async function saveLeaveBalance(ctx, body) {
+  requireAll(ctx, 'leaveBalances', 'edit', 'Leave balance changes require all-employee edit access.');
+  const staff = await Staff.findOne({ _id: body.staffId, isDeleted: false, status: 'Active' }).select('name').lean();
+  if (!staff) throw E.badRequest('Select an active employee.');
+  const year = Number(body.year);
+  if (!Number.isInteger(year) || year < 2000 || year > 2200) throw E.badRequest('Select a valid leave-balance year.');
+  return withTx(async (session) => {
+    await Staff.updateOne({ _id: body.staffId }, { $inc: { leaveApprovalVersion: 1 } }, { session });
+    const usedDays = await leaveUsageForYear(body.staffId, year, body.leaveType, session);
+    const totalDays = Number(body.entitlementDays) + Number(body.adjustmentDays || 0);
+    if (!Number.isFinite(totalDays) || totalDays < usedDays) {
+      throw E.conflict('The configured balance cannot be lower than leave already approved for this employee and year.');
+    }
+    let balance = await EmployeeLeaveBalance.findOne({
+      staffId: body.staffId, year, leaveType: body.leaveType,
+    }).session(session);
+    const before = balance ? {
+      entitlementDays: balance.entitlementDays, adjustmentDays: balance.adjustmentDays, note: balance.note || '',
+    } : null;
+    if (!balance) {
+      const [created] = await EmployeeLeaveBalance.create([{
+        staffId: body.staffId, year, leaveType: body.leaveType,
+        entitlementDays: body.entitlementDays, adjustmentDays: body.adjustmentDays || 0,
+        note: body.note || '', createdBy: ctx.user._id, updatedBy: ctx.user._id,
+      }], { session });
+      balance = created;
+    } else {
+      balance.entitlementDays = body.entitlementDays;
+      balance.adjustmentDays = body.adjustmentDays || 0;
+      balance.note = body.note || '';
+      balance.updatedBy = ctx.user._id;
+      await balance.save({ session });
+    }
+    await audit(ctx, {
+      action: 'employee_leave.balance_updated', module: 'leaveBalances',
+      recordId: balance._id, oldValue: before,
+      newValue: { staffId: body.staffId, year, leaveType: body.leaveType, entitlementDays: balance.entitlementDays, adjustmentDays: balance.adjustmentDays, usedDays },
+    }, session);
+    return {
+      balance: {
+        id: balance._id, staffId: body.staffId, staffName: staff.name, year, leaveType: body.leaveType,
+        entitlementDays: balance.entitlementDays, adjustmentDays: balance.adjustmentDays,
+        usedDays, remainingDays: balance.entitlementDays + balance.adjustmentDays - usedDays,
+      },
+    };
+  }).catch((error) => {
+    if (error && error.code === 11000) throw E.conflict('A leave balance already exists for this employee, year and leave type. Refresh and update it.');
+    throw error;
+  });
+}
+
+async function listHolidays(ctx, query = {}) {
+  if (!ctx.perms.can('workCalendar', 'view')) throw E.forbidden();
+  const year = Number(query.year);
+  if (!Number.isInteger(year) || year < 2000 || year > 2200) throw E.badRequest('Select a valid calendar year.');
+  const from = R.periodRange(String(year) + '-01').from;
+  const to = new Date(Date.UTC(year + 1, 0, 1) - 5 * 3600000);
+  const filter = { date: { $gte: from, $lt: to } };
+  if (query.includeInactive !== 'true') filter.isActive = true;
+  const rows = await EmployeeHoliday.find(filter).sort({ date: 1, name: 1 }).limit(500).lean();
+  return {
+    year,
+    holidays: rows.map((row) => ({
+      id: row._id, date: R.pktDateKey(row.date), name: row.name,
+      kind: row.kind, isActive: row.isActive, note: row.note || '',
+    })),
+    canCreate: canAll(ctx, 'workCalendar', 'create'),
+    canEdit: canAll(ctx, 'workCalendar', 'edit'),
+  };
+}
+
+async function createHoliday(ctx, body) {
+  requireAll(ctx, 'workCalendar', 'create', 'Holiday management requires all-employee calendar access.');
+  const date = dayForQuery(body.date);
+  return withTx(async (session) => {
+    const [holiday] = await EmployeeHoliday.create([{
+      date, name: body.name, kind: body.kind || 'Public',
+      isActive: body.isActive !== false, note: body.note || '',
+      createdBy: ctx.user._id, updatedBy: ctx.user._id,
+    }], { session });
+    await audit(ctx, {
+      action: 'employee_holiday.created', module: 'workCalendar',
+      recordId: holiday._id,
+      newValue: { date: body.date, name: holiday.name, kind: holiday.kind, isActive: holiday.isActive },
+    }, session);
+    return { holiday: { id: holiday._id, date: body.date, name: holiday.name, kind: holiday.kind, isActive: holiday.isActive, note: holiday.note } };
+  }).catch((error) => {
+    if (error && error.code === 11000) throw E.conflict('A holiday is already registered on this date. Edit the existing calendar entry instead.');
+    throw error;
+  });
+}
+
+async function updateHoliday(ctx, holidayId, body) {
+  requireAll(ctx, 'workCalendar', 'edit', 'Holiday updates require all-employee calendar edit access.');
+  return withTx(async (session) => {
+    const holiday = await EmployeeHoliday.findById(holidayId).session(session);
+    if (!holiday) throw E.notFound('Holiday not found.');
+    const before = { date: R.pktDateKey(holiday.date), name: holiday.name, kind: holiday.kind, isActive: holiday.isActive, note: holiday.note || '' };
+    if (body.date !== undefined) holiday.date = dayForQuery(body.date);
+    if (body.name !== undefined) holiday.name = body.name;
+    if (body.kind !== undefined) holiday.kind = body.kind;
+    if (body.isActive !== undefined) holiday.isActive = body.isActive;
+    if (body.note !== undefined) holiday.note = body.note;
+    holiday.updatedBy = ctx.user._id;
+    await holiday.save({ session });
+    const after = { date: R.pktDateKey(holiday.date), name: holiday.name, kind: holiday.kind, isActive: holiday.isActive, note: holiday.note || '' };
+    await audit(ctx, { action: 'employee_holiday.updated', module: 'workCalendar', recordId: holiday._id, oldValue: before, newValue: after }, session);
+    return { holiday: { id: holiday._id, ...after } };
+  }).catch((error) => {
+    if (error && error.code === 11000) throw E.conflict('Another holiday already uses that date.');
+    throw error;
+  });
+}
+
+async function listShiftSchedules(ctx, query = {}) {
+  const staffId = scopedStaff(ctx, 'shiftSchedules', 'view', query.staffId);
+  const range = rangeForQuery(query.period);
+  const filter = {
+    effectiveFrom: { $lt: range.to },
+    $or: [{ effectiveTo: null }, { effectiveTo: { $gte: range.from } }],
+    ...(staffId ? { staffId } : {}),
+  };
+  const [assignments, shifts, employees] = await Promise.all([
+    EmployeeShiftAssignment.find(filter).populate('staffId', 'name jobTitle').populate('shiftId', 'name daysOfWeek startTime endTime breakMinutes graceMinutes timezone isActive').sort({ effectiveFrom: -1 }).limit(1000).lean(),
+    canAll(ctx, 'shiftSchedules', 'view') ? EmployeeShift.find({}).sort({ name: 1 }).limit(200).lean() : [],
+    canAll(ctx, 'shiftSchedules', 'view') ? Staff.find({ isDeleted: false, status: 'Active' }).select('name jobTitle').sort({ name: 1 }).limit(1000).lean() : [],
+  ]);
+  return {
+    period: query.period || currentPeriod(),
+    assignments: assignments.map((row) => ({
+      id: row._id, staffId: row.staffId?._id || row.staffId,
+      staffName: row.staffId?.name || '', jobTitle: row.staffId?.jobTitle || '',
+      shiftId: row.shiftId?._id || row.shiftId, shiftName: row.shiftId?.name || '',
+      daysOfWeek: row.shiftId?.daysOfWeek || [],
+      startTime: row.shiftId?.startTime || '', endTime: row.shiftId?.endTime || '',
+      breakMinutes: row.shiftId?.breakMinutes || 0, graceMinutes: row.shiftId?.graceMinutes || 0,
+      effectiveFrom: R.pktDateKey(row.effectiveFrom),
+      effectiveTo: row.effectiveTo ? R.pktDateKey(row.effectiveTo) : null,
+      note: row.note || '',
+    })),
+    shifts: shifts.map((row) => ({
+      id: row._id, name: row.name, daysOfWeek: row.daysOfWeek,
+      startTime: row.startTime, endTime: row.endTime,
+      breakMinutes: row.breakMinutes, graceMinutes: row.graceMinutes,
+      timezone: row.timezone, isActive: row.isActive,
+    })),
+    employees: employees.map((row) => ({ id: row._id, name: row.name, jobTitle: row.jobTitle || '' })),
+    canManage: canAll(ctx, 'shiftSchedules', 'create') || canAll(ctx, 'shiftSchedules', 'edit'),
+  };
+}
+
+async function createShift(ctx, body) {
+  requireAll(ctx, 'shiftSchedules', 'create', 'Shift setup requires all-employee create access.');
+  if (body.startTime === body.endTime) throw E.badRequest('Shift start and end times must differ.');
+  return withTx(async (session) => {
+    const [shift] = await EmployeeShift.create([{
+      name: body.name, daysOfWeek: [...new Set(body.daysOfWeek)].sort((a, b) => a - b),
+      startTime: body.startTime, endTime: body.endTime,
+      breakMinutes: body.breakMinutes || 0, graceMinutes: body.graceMinutes || 0,
+      timezone: 'Asia/Karachi', isActive: body.isActive !== false,
+      createdBy: ctx.user._id, updatedBy: ctx.user._id,
+    }], { session });
+    await audit(ctx, {
+      action: 'employee_shift.created', module: 'shiftSchedules',
+      recordId: shift._id, newValue: { name: shift.name, daysOfWeek: shift.daysOfWeek, startTime: shift.startTime, endTime: shift.endTime, breakMinutes: shift.breakMinutes, graceMinutes: shift.graceMinutes },
+    }, session);
+    return { shift: { id: shift._id, name: shift.name, daysOfWeek: shift.daysOfWeek, startTime: shift.startTime, endTime: shift.endTime, breakMinutes: shift.breakMinutes, graceMinutes: shift.graceMinutes, timezone: shift.timezone, isActive: shift.isActive } };
+  }).catch((error) => {
+    if (error && error.code === 11000) throw E.conflict('A shift template with this name already exists.');
+    throw error;
+  });
+}
+
+async function assignShift(ctx, body) {
+  requireAll(ctx, 'shiftSchedules', 'edit', 'Shift assignments require all-employee edit access.');
+  const fromDate = dayForQuery(body.effectiveFrom);
+  const toDate = body.effectiveTo ? dayForQuery(body.effectiveTo) : new Date('9999-12-31T18:59:59.999Z');
+  if (toDate < fromDate) throw E.badRequest('Shift end date must not be before its start date.');
+  const staff = await Staff.findOne({ _id: body.staffId, isDeleted: false, status: 'Active' }).select('_id').lean();
+  if (!staff) throw E.badRequest('Select an active employee.');
+  const shift = await EmployeeShift.findOne({ _id: body.shiftId, isActive: true }).select('_id name').lean();
+  if (!shift) throw E.badRequest('Select an active shift template.');
+  return withTx(async (session) => {
+    await Staff.updateOne({ _id: body.staffId }, { $inc: { leaveApprovalVersion: 1 } }, { session });
+    const prior = await EmployeeShiftAssignment.find({
+      staffId: body.staffId,
+      effectiveFrom: { $lte: toDate },
+      $or: [{ effectiveTo: null }, { effectiveTo: { $gte: fromDate } }],
+    }).session(session).lean();
+    if (prior.length) throw E.conflict('This employee already has a shift assignment that overlaps the selected dates. End the previous assignment first.');
+    const [assignment] = await EmployeeShiftAssignment.create([{
+      staffId: body.staffId, shiftId: body.shiftId,
+      effectiveFrom: fromDate,
+      effectiveTo: body.effectiveTo ? toDate : null,
+      note: body.note || '', createdBy: ctx.user._id,
+    }], { session });
+    await audit(ctx, {
+      action: 'employee_shift.assigned', module: 'shiftSchedules',
+      recordId: assignment._id,
+      newValue: { staffId: body.staffId, shiftId: body.shiftId, shiftName: shift.name, effectiveFrom: body.effectiveFrom, effectiveTo: body.effectiveTo || null },
+    }, session);
+    return { assignment: { id: assignment._id, staffId: body.staffId, shiftId: body.shiftId, shiftName: shift.name, effectiveFrom: body.effectiveFrom, effectiveTo: body.effectiveTo || null } };
+  });
+}
+
 module.exports = {
   listAttendance, checkIn, checkOut, recordAttendance,
   listLeaveRequests, createLeaveRequest, reviewLeaveRequest, cancelLeaveRequest,
+  listLeaveBalances, saveLeaveBalance, listHolidays, createHoliday, updateHoliday,
+  listShiftSchedules, createShift, assignShift,
 };
