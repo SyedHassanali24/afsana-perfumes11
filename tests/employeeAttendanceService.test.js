@@ -37,7 +37,11 @@ stub('database/models/index.js', {
     },
   },
   EmployeeLeaveRequest: {
-    findOne: (filter) => ({ session: () => ({ lean: async () => state.leaves.find((row) => matchesLeave(row, filter)) || null }) }),
+    findOne: (filter) => ({
+      session: (activeSession) => filter._id
+        ? Promise.resolve(state.leaves.find((row) => id(row._id) === id(filter._id) && id(row.staffId) === id(filter.staffId)) || null)
+        : ({ lean: async () => state.leaves.find((row) => matchesLeave(row, filter)) || null }),
+    }),
     findById: (leaveId) => ({ session: async () => state.leaves.find((row) => id(row._id) === id(leaveId)) || null }),
     create: async (rows, options) => {
       assert.equal(options.session, session);
