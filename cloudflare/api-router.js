@@ -1,5 +1,6 @@
 const handlerLoaders = {
   account: () => import("./api/account/index.js"),
+  "agent-operations": () => import("./api/agent-operations/index.js"),
   ai: () => import("./api/ai/index.js"),
   analytics: () => import("./api/analytics/index.js"),
   audit: () => import("./api/audit/index.js"),
