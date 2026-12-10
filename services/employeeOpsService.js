@@ -14,7 +14,7 @@ const id = (v) => String(v || '');
 const objectId = (v) => new mongoose.Types.ObjectId(String(v));
 const asNumber = (v) => Math.max(0, Number(v) || 0);
 const pct = (profit, revenue) => revenue > 0 ? Math.round((profit / revenue) * 10000) / 100 : 0;
-const weightedAverageCost = (oldQty, oldCost, newQty, newCost) => { const total = Number(oldQty || 0) + Number(newQty || 0); return total ? Math.round(((Number(oldQty || 0) * Number(oldCost || 0) + Number(newQty || 0) * Number(newCost || 0)) / total) * 100) / 100 : 0; };
+const { weightedAverageCost } = require('./employeeOpsMath');
 const currentAgent = (ctx) => ctx.staff && ctx.staff._id;
 const hasAll = (ctx, module, action) => (ctx.perms.can(module, action) || []).some((s) => s.kind === 'all');
 const scopedAgent = (ctx, requested, module, action) => {
@@ -264,8 +264,7 @@ async function listTransferRecipients(ctx) {
     if (id(staff._id) === id(currentAgent(ctx))) return false;
     return resolve({ role: staff.roleId, staff }).can('agentInventory', 'view');
   }).map((staff) => ({
-    id: staff._id, name: staff.name, username: staff.userId?.username || '',
-    email: staff.userId?.email || '', role: staff.roleId?.name || '',
+    id: staff._id, name: staff.name, username: staff.userId?.username || '', role: staff.roleId?.name || '',
   }));
   return { employees: recipients };
 }
@@ -533,7 +532,7 @@ async function pinTeamMessage(ctx, messageId, body) {
 }
 
 module.exports = {
-  listProductCatalog, listStock, requestStock, listStockRequests, reviewStockRequest, weightedAverageCost,
+  listProductCatalog, listStock, requestStock, listStockRequests, reviewStockRequest,
   createSale, listSales, monthlyReport, listTransfers, listTransferRecipients, createTransfer, decideTransfer,
   createFranchise, listFranchises, createFranchiseSupply, listFranchiseSupplies, addFranchisePayment,
   listTeamRooms, createTeamRoom, listTeamMessages, postTeamMessage, pinTeamMessage,
