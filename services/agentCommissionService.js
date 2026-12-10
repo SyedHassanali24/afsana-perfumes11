@@ -47,7 +47,7 @@ async function createForSaleCommission(sale, ctx, session) {
 }
 
 async function listRules(ctx) {
-  const allAccess = ['view', 'create', 'edit', 'approve'].some((action) => canAll(ctx, action));
+  const allAccess = canAll(ctx, 'view');
   const ownStaffId = ctx.staff && ctx.staff._id;
   const filter = allAccess ? {} : { $or: [{ staffId: ownStaffId || null }, { staffId: null }] };
   const rules = await AgentCommissionRule.find(filter).populate('staffId', 'name username').sort({ staffId: 1, updatedAt: -1 }).limit(500).lean();
