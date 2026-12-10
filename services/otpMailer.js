@@ -4,6 +4,18 @@ const { getEmailJsConfig, sendEmailJsOtp, sendEmailJsTemplate } = require('./ema
 
 const validEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
 
+// Provider errors can include recipient addresses, bearer credentials, or opaque IDs.
+// Keep only a short, redacted diagnostic for Cloudflare logs; never expose it to shoppers.
+function safeProviderErrorMessage(error) {
+  return String(error && error.message || error || 'Unknown email provider error')
+    .replace(/Bearer\s+[^\s]+/gi, 'Bearer [redacted]')
+    .replace(/\bom_[A-Za-z0-9._-]+\b/g, '[redacted-openmail-key]')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]')
+    .replace(/\b[0-9a-f]{32,}\b/gi, '[redacted-token]')
+    .replace(/[\r\n\t]+/g, ' ')
+    .slice(0, 240);
+}
+
 function otpContent({ purpose, otp }) {
   const minutes = purpose === 'admin login verification' ? 5 : 10;
   const text = 'Your AFSANA ' + purpose + ' code is ' + otp + '. It expires in ' + minutes + ' minutes. If you did not request this code, ignore this email.';
@@ -173,30 +185,39 @@ async function sendOpenMail({ to, subject, html, text = '', idempotencyKey, env,
   const apiKey = String(env.OPENMAIL_API_KEY || '').trim();
   const inboxId = String(env.OPENMAIL_INBOX_ID || '').trim();
   if (!apiKey || !inboxId) throw new Error('OpenMail is not configured: add OPENMAIL_API_KEY and OPENMAIL_INBOX_ID to the Worker.');
-  const response = await fetchImpl('https://api.openmail.sh/v1/inboxes/' + encodeURIComponent(inboxId) + '/send', {
-    method: 'POST',
-    headers: {
-      Authorization: 'Bearer ' + apiKey,
-      'Content-Type': 'application/json',
-      ...(idempotencyKey ? { 'Idempotency-Key': String(idempotencyKey).slice(0, 200) } : {}),
-    },
-    body: JSON.stringify({
-      to: String(to || '').trim().toLowerCase(),
-      subject: String(subject || 'AFSANA notification'),
-      body: String(html || text || ''),
-    }),
-  });
+  let response;
+  try {
+    response = await fetchImpl('https://api.openmail.sh/v1/inboxes/' + encodeURIComponent(inboxId) + '/send', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + apiKey,
+        'Content-Type': 'application/json',
+        ...(idempotencyKey ? { 'Idempotency-Key': String(idempotencyKey).slice(0, 200) } : {}),
+      },
+      body: JSON.stringify({
+        to: String(to || '').trim().toLowerCase(),
+        subject: String(subject || 'AFSANA notification'),
+        body: String(html || text || ''),
+      }),
+    });
+  } catch (error) {
+    const safeError = safeProviderErrorMessage(error);
+    console.error('[otp-mailer] OpenMail request failed before an HTTP response:', safeError);
+    throw new Error('OpenMail request failed before an HTTP response: ' + safeError);
+  }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const detail = String(data?.message || data?.error || ('HTTP ' + response.status)).replace(/[\r\n\t]+/g, ' ').slice(0, 220);
+    const detail = safeProviderErrorMessage(data?.message || data?.error || ('HTTP ' + response.status));
+    console.error('[otp-mailer] OpenMail rejected transactional send:', response.status, detail);
     throw new Error('OpenMail could not send the transactional email (HTTP ' + response.status + '): ' + detail);
   }
   const reportedStatus = String(data.status || '').toLowerCase();
   if (reportedStatus === 'failed') {
+    console.error('[otp-mailer] OpenMail reported a failed transactional send.');
     throw new Error('OpenMail reported that the transactional email failed.');
   }
   const status = ['pending', 'sent', 'delivered'].includes(reportedStatus) ? reportedStatus : 'unknown';
   return { sent: true, provider: 'openmail', messageId: data.messageId || null, threadId: data.threadId || null, status };
 }
 
-module.exports = { sendOtpWithFallback, otpContent, sendGmailOtp, sendGmailTemplate, sendTransactionalEmail, sendResendOtp, sendOpenMail };
+module.exports = { sendOtpWithFallback, otpContent, sendGmailOtp, sendGmailTemplate, sendTransactionalEmail, sendResendOtp, sendOpenMail, safeProviderErrorMessage };
