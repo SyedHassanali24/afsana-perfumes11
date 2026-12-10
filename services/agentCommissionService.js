@@ -162,7 +162,6 @@ async function settle(ctx, body, requestKey) {
   if (!canAll(ctx, 'approve')) throw E.forbidden('Payouts require all-employee settlement permission.');
   const staffId = resolveStaff(ctx, body.staffId, 'approve');
   if (!staffId) throw E.badRequest('Select an employee before settling commissions.');
-  const settlementNumber = await nextNumber('agent-commission-settlement', 'ACP', 6);
   return withIdempotency({ scope: 'agent-commission:settle', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { staffId, body } }, async (session) => {
     const filter = { staffId, period: body.period, status: 'Pending' };
     if (body.entryIds?.length) filter._id = { $in: body.entryIds.map(objectId) };
@@ -172,6 +171,7 @@ async function settle(ctx, body, requestKey) {
       throw E.conflict('Some selected commissions are already settled or do not belong to this employee and period. Refresh the ledger.');
     }
     const amount = entries.reduce((sum, row) => sum + row.amount, 0);
+    const settlementNumber = await nextNumber('agent-commission-settlement', 'ACP', 6);
     const [settlement] = await AgentCommissionSettlement.create([{
       settlementNumber, staffId, period: body.period,
       entryIds: entries.map((row) => row._id), entryCount: entries.length, amount,
