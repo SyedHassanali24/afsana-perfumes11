@@ -10,8 +10,9 @@ function effectiveSalaryRange(period) {
 }
 
 function payrollRunRange(period, now = new Date()) {
-  const range = effectiveSalaryRange(period);
-  if (period > periodForDate(now)) {
+  const normalized = String(period || '');
+  const range = effectiveSalaryRange(normalized);
+  if (normalized > periodForDate(now)) {
     throw new RangeError('Payroll cannot be generated for a future month.');
   }
   return range;
