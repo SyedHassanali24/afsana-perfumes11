@@ -86,6 +86,7 @@ export const employeeOpsApi = {
   transfers: (query) => api('/agent-operations/transfers', { query }),
   createTransfer: (body) => api('/agent-operations/transfers', { method: 'POST', body }),
   decideTransfer: (id, body) => api(`/agent-operations/transfers/${id}/decision`, { method: 'PATCH', body }),
+  receiveTransfer: (id, body) => api(`/agent-operations/transfers/${id}/receive`, { method: 'PATCH', body }),
   franchises: (query) => api('/agent-operations/franchises', { query }),
   createFranchise: (body) => api('/agent-operations/franchises', { method: 'POST', body }),
   franchiseSupplies: (query) => api('/agent-operations/franchise-supplies', { query }),
