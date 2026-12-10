@@ -36,7 +36,7 @@ function periodForDate(value) {
 }
 
 function periodRange(period) {
-  if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(String(period || ''))) throw new TypeError('A valid commission period is required.');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(period || ''))) throw new TypeError('A valid commission period is required.');
   const [year, month] = period.split('-').map(Number);
   const pkOffsetMs = 5 * 60 * 60 * 1000;
   return {
