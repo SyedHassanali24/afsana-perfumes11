@@ -55,7 +55,7 @@ const ACTION_LABELS = {
   export: "Export", import: "Import", approve: "Approve", reject: "Reject",
   publish: "Publish", archive: "Archive", managePrice: "Manage price",
   manageStock: "Manage stock", manageImages: "Manage images", manageSeo: "Manage SEO",
-  refund: "Refund", changeStatus: "Change status",
+  refund: "Refund", changeStatus: "Change status", receive: "Receive transfer",
 };
 const ACTIONS_BY_MODULE = {
   websiteAnalytics: ["view", "export"],
@@ -64,7 +64,7 @@ const ACTIONS_BY_MODULE = {
   customerAnalytics: ["view", "export"],
   agentInventory: ["view", "create", "edit", "approve", "manageStock"],
   agentSales: ["view", "create", "edit", "export"],
-  stockTransfers: ["view", "create", "approve", "reject"],
+  stockTransfers: ["view", "create", "receive", "approve", "reject"],
   franchises: ["view", "create", "edit", "delete"],
   franchiseSupplies: ["view", "create", "edit", "approve"],
   teamRoom: ["view", "create", "edit", "delete"],
