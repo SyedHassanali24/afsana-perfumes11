@@ -16,7 +16,11 @@ const doc = (row) => ({
 });
 const query = (get) => ({
   session() { return this; },
-  async lean() { const value = get(); return value ? { ...value } : null; },
+  async lean() {
+    const value = get();
+    if (Array.isArray(value)) return value.map((row) => ({ ...row }));
+    return value ? { ...value } : null;
+  },
   then(resolve, reject) { return Promise.resolve(get()).then(resolve, reject); },
 });
 const managerCtx = {
@@ -74,7 +78,6 @@ test('paid leave approval requires a configured yearly entitlement and enforces 
     fromDate: new Date('2026-12-12T19:00:00.000Z'),
     toDate: new Date('2026-12-13T19:00:00.000Z'),
     days: 2, status: 'Pending', reviewNote: '',
-    async save() { return this; },
   });
   state.approved = [{
     _id: 'leave-prior', staffId: 'staff-1', leaveType: 'Annual', status: 'Approved',
