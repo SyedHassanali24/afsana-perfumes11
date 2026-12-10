@@ -44,6 +44,18 @@ mode = "smart"
 [cache]
 enabled = true
 
+# Preview resources are isolated from production. Each Preview receives its own DO namespace.
+[previews]
+vars = { AFSANA_ENVIRONMENT = "preview", SITE_URL = "https://feat-employee-business-operations-afsana-perfumes11.eastwala12.workers.dev", ALLOWED_ORIGINS = "https://feat-employee-business-operations-afsana-perfumes11.eastwala12.workers.dev", RATE_LIMIT_FAIL_OPEN = "false", EMAILJS_SERVICE_ID = "", EMAILJS_TEMPLATE_ID = "", TURNSTILE_SITE_KEY = "" }
+
+[[previews.kv_namespaces]]
+binding = "AFSANA_MEDIA_FREE"
+id = "4d5253c60a5544b5bffac57b777b8722"
+
+[[previews.durable_objects.bindings]]
+name = "MONGODB_CONNECTION"
+class_name = "MongoDBConnectionV2"
+
 [previews.placement]
 mode = "smart"
 
