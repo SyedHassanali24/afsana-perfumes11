@@ -15,8 +15,11 @@ const state = {
 
 const same = (a, b) => String(a || '') === String(b || '');
 const matches = (staff, filter) => {
-  if (filter._id && !same(staff._id, filter._id)) return false;
-  if (filter._id?.$in && !filter._id.$in.some((value) => same(staff._id, value))) return false;
+  if (filter._id?.$in) {
+    if (!filter._id.$in.some((value) => same(staff._id, value))) return false;
+  } else if (filter._id && !same(staff._id, filter._id)) {
+    return false;
+  }
   if (filter.isDeleted !== undefined && staff.isDeleted !== filter.isDeleted) return false;
   if (filter.status && staff.status !== filter.status) return false;
   return true;
