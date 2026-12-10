@@ -94,6 +94,7 @@ test('leave requests cannot overlap existing pending or approved leave', async (
   const result = await Service.createLeaveRequest(selfCtx, body);
   assert.equal(result.leaveRequest.status, 'Pending');
   assert.equal(result.leaveRequest.days, 2);
+  assert.equal(state.leaveVersion, 1, 'leave creation obtains the employee-level concurrency lock');
   await assert.rejects(() => Service.createLeaveRequest(selfCtx, body), /overlaps an existing/i);
   assert.equal(state.audits.at(-1).event.action, 'employee_leave.requested');
 });
@@ -104,7 +105,7 @@ test('only all-employee reviewers can approve leave; approval is audited and res
   const reviewed = await Service.reviewLeaveRequest(managerCtx, request._id, { status: 'Approved', reviewNote: 'Approved by manager' });
   assert.equal(reviewed.leaveRequest.status, 'Approved');
   assert.equal(reviewed.leaveRequest.reviewNote, 'Approved by manager');
-  assert.equal(state.leaveVersion, 1);
+  assert.equal(state.leaveVersion, 2, 'leave review obtains the same employee-level concurrency lock');
   await assert.rejects(() => Service.createLeaveRequest(selfCtx, {
     leaveType: 'Casual', fromDate: '2026-12-15', toDate: '2026-12-16', reason: 'Family commitment',
   }), /overlaps an existing/i);
