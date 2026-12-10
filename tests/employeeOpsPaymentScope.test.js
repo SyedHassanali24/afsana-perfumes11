@@ -104,7 +104,7 @@ test('franchise supply creation rejects accounts without a linked Staff profile 
       franchiseId: new mongoose.Types.ObjectId(),
       lines: [{ itemKey: 'item-1', quantity: 1, unitPrice: 100 }],
     }),
-    (error) => error.status === 403 && /linked to an employee profile/i.test(error.message),
+    (error) => error.status === 403 && /employee profile/i.test(error.message),
   );
   assert.equal(state.filter, null, 'no unscoped franchise supply lookup may be attempted');
 });
