@@ -26,6 +26,7 @@ const VirtualAccountantPage = lazy(() => import('../admin/accountant/VirtualAcco
 const BackupPage = lazy(() => import('../admin/backup/BackupPage'));
 const SettingsPage = lazy(() => import('../admin/settings/SettingsPage'));
 const StaffPage = lazy(() => import('../admin/staff/StaffPage'));
+const AgentOperationsPage = lazy(() => import('../admin/agent-operations/AgentOperationsPage'));
 const MyAccountPage = lazy(() => import('../admin/account/MyAccountPage'));
 import RequireCustomer from './customer/RequireCustomer';
 const CustomerLoginPage = lazy(() => import('./customer/CustomerLoginPage'));
@@ -332,6 +333,7 @@ export default function App() {
           <Route path="/admin/settings" element={page('settings.view', <SettingsPage />)} />
           <Route path="/admin/backup" element={page('backup.export', <BackupPage />)} />
           <Route path="/admin/staff" element={page(undefined, <StaffPage />)} />
+          <Route path="/admin/agent-operations" element={page(undefined, <AgentOperationsPage />)} />
           <Route path="/admin/account" element={page(undefined, <MyAccountPage />)} />
           <Route path="/admin/*" element={<Navigate to="/admin" replace />} />
           </Route>
