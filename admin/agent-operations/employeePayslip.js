@@ -11,7 +11,7 @@ const dateText = (value) => value
   : '—';
 
 export function renderEmployeePayslip(employee, period, runStatus, payments = []) {
-  if (!employee || !employee.staffId || !employee.staffName || !/^\\d{4}-(0[1-9]|1[0-2])$/.test(String(period || ''))) {
+  if (!employee || !employee.staffId || !employee.staffName || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(period || ''))) {
     throw new Error('A valid employee and payroll period are required to print a salary slip.');
   }
   const safePayments = Array.isArray(payments) ? payments : [];
