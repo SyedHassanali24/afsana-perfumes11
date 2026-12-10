@@ -592,7 +592,7 @@ async function listFranchiseSupplies(ctx, query) {
 async function addFranchisePayment(ctx, supplyId, body) {
   return withTx(async (session) => {
     const filter = { _id: supplyId };
-    if (!hasAll(ctx, 'franchiseSupplies', 'approve')) filter.agentStaffId = currentAgent(ctx);
+    if (!hasAll(ctx, 'franchiseSupplies', 'edit')) filter.agentStaffId = currentAgent(ctx);
     const supply = await FranchiseSupply.findOne(filter).session(session);
     if (!supply) throw E.notFound('Franchise supply record not found.');
     if (body.amount > supply.balanceDue) throw E.badRequest('Payment cannot exceed the outstanding balance.');
