@@ -19,3 +19,11 @@ test('database index preflight covers the project unique indexes and employee op
   for (const label of required) assert.ok(source.includes(label), 'missing unique-index preflight: ' + label);
   assert.ok(source.includes('oauthProviderDuplicatePipeline()'), 'OAuth array unique index is checked separately');
 });
+
+test('customer sparse compound index preflight includes rows with either indexed field', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../database/indexes/preflight.js'), 'utf8');
+  const line = source.split('\n').find((entry) => entry.includes("'customers.phone/storeId'"));
+  assert.ok(line, 'customer unique sparse compound index is checked');
+  assert.match(line, /\$or:\s*\[\{ phone: \{ \$exists: true \} \}, \{ storeId: \{ \$exists: true \} \}\]/);
+  assert.doesNotMatch(line, /\$type: 'string'|\$ne: ''/);
+});
