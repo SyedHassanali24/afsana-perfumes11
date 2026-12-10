@@ -11,7 +11,7 @@ test('high-value Employee Operations mutations automatically use a stable idempo
     "clean === '/agent-operations/franchise-supplies'",
     "franchise-supplies\\/[^/]+\\/payments",
     "clean === '/agent-commissions/settlements'",
-    "employee-payroll\\/runs",
+    "/^\\\\/employee-payroll\\\\/runs\\\\/[^/]+\\\\/payments$/.test(clean)",
   ]) assert.ok(source.includes(route), 'missing idempotency route matcher: ' + route);
   assert.match(source, /sessionStorage\.setItem\(storageKey, JSON\.stringify\(\{ signature, key \}\)\)/);
   assert.match(source, /retryable: retryable \?\? \(Boolean\(effectiveIdempotencyKey\) \|\| method === 'GET'\)/);
