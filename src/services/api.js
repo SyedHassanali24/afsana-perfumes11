@@ -174,9 +174,9 @@ function newIdempotencyKey() {
 }
 
 async function pendingIdempotencyKey(path, body) {
-  const storageKey = PENDING_IDEMPOTENCY_PREFIX + path;
   const signature = await fingerprintRequest(path, body);
-  const memoryKey = storageKey + ':' + signature;
+  const storageKey = PENDING_IDEMPOTENCY_PREFIX + path + ':' + signature;
+  const memoryKey = storageKey;
   const inFlight = pendingIdempotencyKeys.get(memoryKey);
   if (inFlight) return inFlight;
 
