@@ -29,7 +29,7 @@ const CHECKS = [
   ['pages.slug', models.Page, { slug: 1 }, { slug: { $exists: true, $type: 'string', $ne: '' } }],
   ['emailTemplates.event', models.EmailTemplate, { event: 1 }, { event: { $exists: true, $type: 'string', $ne: '' } }],
   ['purchaseRewards.orderId/storeId', models.PurchaseReward, { orderId: 1, storeId: 1 }, { orderId: { $exists: true, $ne: null } }],
-  ['customers.phone/storeId', models.Customer, { phone: 1, storeId: 1 }, { phone: { $exists: true, $type: 'string', $ne: '' } }],
+  ['customers.phone/storeId', models.Customer, { phone: 1, storeId: 1 }, { $or: [{ phone: { $exists: true } }, { storeId: { $exists: true } }] }],
   ['products.slug', models.Product, { slug: 1 }, { slug: { $exists: true, $type: 'string', $ne: '' } }],
   ['products.sku', models.Product, { sku: 1 }, { sku: { $exists: true, $type: 'string', $ne: '' } }],
   ['variants.sku', models.ProductVariant, { sku: 1 }, { sku: { $exists: true, $type: 'string', $ne: '' } }],
