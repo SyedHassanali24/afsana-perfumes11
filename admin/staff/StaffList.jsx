@@ -52,7 +52,7 @@ export default function StaffList() {
       {notice && <p role="status" className="text-sm rounded-sm px-3 py-2 bg-success-soft text-success">{notice}</p>}
       <Card padded={false}>
         <div className="flex flex-wrap gap-3 p-5 border-b border-border">
-          <div className="flex-1 min-w-[200px]"><Input placeholder="Search name or email…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></div>
+          <div className="flex-1 min-w-[200px]"><Input placeholder="Search name, username or email…" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></div>
           <div className="w-40"><Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">All statuses</option><option>Active</option><option>Suspended</option><option>Disabled</option></Select></div>
         </div>
         <div className="p-5">
