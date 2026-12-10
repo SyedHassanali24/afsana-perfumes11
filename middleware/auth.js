@@ -55,7 +55,7 @@ async function sendOwnerOtp(otp, purpose) {
 
 async function requestPasswordReset(email) {
   const normalized = String(email || '').trim().toLowerCase();
-  const user = await User.findOne({ email: normalized, kind: 'staff', status: 'Active' });
+  const user = await User.findOne({ kind: 'staff', status: 'Active', $or: [{ email: normalized }, { username: normalized }] });
   if (!user) return { sent: true };
   const staff = await Staff.findOne({ userId: user._id, isDeleted: false, status: 'Active' });
   if (!staff) return { sent: true };
