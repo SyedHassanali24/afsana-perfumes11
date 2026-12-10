@@ -36,5 +36,7 @@ const routes = [
     handler: async ({ ctx, body }) => res(201, await A.createShift(ctx, body)) },
   { method: 'POST', path: '/shifts/assign', permission: ['shiftSchedules', 'edit'], body: S.shiftAssignmentBody, reauth: true,
     handler: async ({ ctx, body }) => res(201, await A.assignShift(ctx, body)) },
+  { method: 'PATCH', path: '/shifts/assignments/:id', permission: ['shiftSchedules', 'edit'], body: S.shiftAssignmentUpdateBody, reauth: true,
+    handler: ({ ctx, params, body }) => A.updateShiftAssignment(ctx, params.id, body) },
 ];
 exports.handler = createHandler('employee-attendance', routes);
