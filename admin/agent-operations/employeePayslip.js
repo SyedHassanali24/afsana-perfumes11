@@ -29,6 +29,7 @@ export function renderEmployeePayslip(employee, period, runStatus, payments = []
       <td class="num">${escapeHtml(money(payment.amount))}</td>
     </tr>`).join('');
   const statusText = isDraft ? 'DRAFT — NOT APPROVED' : String(employee.paymentStatus || runStatus || 'Pending').toUpperCase();
+  const otherDeductions = Number(employee.otherDeductions ?? Math.max(0, Number(employee.deductions || 0) - Number(employee.unpaidLeaveDeduction || 0)));
   const salaryRows = [
     ['Fixed monthly salary', employee.monthlySalary],
     ['Monthly allowance', employee.monthlyAllowance],
@@ -90,7 +91,9 @@ export function renderEmployeePayslip(employee, period, runStatus, payments = []
 <section class="lines">
   ${salaryRows}
   <div class="line"><span>Gross earnings</span><strong>${escapeHtml(money(employee.gross))}</strong></div>
-  <div class="line"><span>Deductions</span><strong>− ${escapeHtml(money(employee.deductions))}</strong></div>
+  <div class="line"><span>Approved unpaid leave (${Number(employee.unpaidLeaveDays || 0)} days)</span><strong>− ${escapeHtml(money(employee.unpaidLeaveDeduction))}</strong></div>
+  <div class="line"><span>Other deductions</span><strong>− ${escapeHtml(money(otherDeductions))}</strong></div>
+  <div class="line"><span>Total deductions</span><strong>− ${escapeHtml(money(employee.deductions))}</strong></div>
 </section>
 <section class="summary">
   <div class="line net"><span>Net salary payable</span><strong>${escapeHtml(money(net))}</strong></div>
@@ -102,6 +105,7 @@ export function renderEmployeePayslip(employee, period, runStatus, payments = []
   <thead><tr><th>Payment no.</th><th>Date</th><th>Method</th><th>Reference</th><th class="num">Amount</th></tr></thead>
   <tbody>${paymentRows || '<tr><td colspan="5" class="muted">No payments recorded for this employee in this period.</td></tr>'}</tbody>
 </table>
+${employee.unpaidLeaveDays ? `<div class="note">Unpaid leave deduction is calculated as fixed monthly salary ÷ calendar days in the month × ${Number(employee.unpaidLeaveDays)} approved day(s). Allowances are not reduced.</div>` : ''}
 ${employee.adjustmentNote ? `<div class="note"><strong>Adjustment note:</strong> ${escapeHtml(employee.adjustmentNote)}</div>` : ''}
 <div class="signature"><div>Employee acknowledgement</div><div>Authorised signature</div></div>
 <footer>Computer-generated salary statement from AFSANA Employee Operations.<br><strong>AFSANA · THE ART OF SCENT</strong></footer>
