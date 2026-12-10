@@ -602,8 +602,11 @@ async function listFranchiseSupplies(ctx, query) {
 
 async function addFranchisePayment(ctx, supplyId, body) {
   return withTx(async (session) => {
+    // Resolve edit scope through the shared helper so assigned grants fail closed
+    // when the account is not linked to a Staff profile.
+    const scopedStaffId = scopedAgent(ctx, null, 'franchiseSupplies', 'edit');
     const filter = { _id: supplyId };
-    if (!hasAll(ctx, 'franchiseSupplies', 'edit')) filter.agentStaffId = currentAgent(ctx);
+    if (scopedStaffId) filter.agentStaffId = scopedStaffId;
     const supply = await FranchiseSupply.findOne(filter).session(session);
     if (!supply) throw E.notFound('Franchise supply record not found.');
     if (body.amount > supply.balanceDue) throw E.badRequest('Payment cannot exceed the outstanding balance.');
