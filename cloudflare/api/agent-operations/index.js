@@ -46,7 +46,7 @@ const routes = [
     handler: ({ ctx, params, body }) => T.addFranchisePayment(ctx, params.id, body) },
 
   { method: 'GET', path: '/team/rooms', permission: ['teamRoom', 'view'], handler: ({ ctx }) => T.listTeamRooms(ctx) },
-  { method: 'GET', path: '/team/directory', permission: ['teamRoom', 'create'], handler: () => T.listTeamDirectory() },
+  { method: 'GET', path: '/team/directory', permission: ['teamRoom', 'create'], handler: ({ ctx }) => T.listTeamDirectory(ctx) },
   { method: 'POST', path: '/team/rooms', permission: ['teamRoom', 'create'], body: S.teamRoomBody,
     handler: async ({ ctx, body }) => res(201, await T.createTeamRoom(ctx, body)) },
   { method: 'GET', path: '/team/rooms/:id/messages', permission: ['teamRoom', 'view'], query: S.query,
