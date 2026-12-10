@@ -15,7 +15,7 @@ test("employee salary slip includes salary breakdown, balance, payments and AFSA
   for (const value of [
     "AFSANA", "THE ART OF SCENT", "Employee Salary Slip", "October 2026",
     "Sales Associate", "Fixed monthly salary", "Monthly allowance",
-    "Additional earnings", "Deductions", "Net salary payable", "Paid to date",
+    "Additional earnings", "Total deductions", "Net salary payable", "Paid to date",
     "Remaining balance", "EPP000001", "CASH-001", "Overtime approved",
     "Print / Save as PDF",
   ]) assert.ok(html.includes(value), `expected payslip to include ${value}`);
