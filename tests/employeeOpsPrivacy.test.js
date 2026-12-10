@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { canViewProfit, canViewCosts, visibleStockLines } = require('../services/employeeOpsPrivacy');
+const { canViewProfit, canViewCosts, visibleStockLines, visibleAgentPerformance } = require('../services/employeeOpsPrivacy');
 
 const all = new Set(['profit.view']);
 
@@ -29,4 +29,19 @@ test('financial stock line values are stripped when the user lacks the relevant 
   assert.equal(visible.unitCost, 900);
   assert.equal(visible.lineCost, 900);
   assert.equal(visible.lineProfit, 1300);
+});
+
+test('monthly agent performance does not leak cost breakdown without cost visibility', () => {
+  const row = {
+    staffName: 'Agent One', revenue: 5000, cost: 2500, profit: 2500, margin: 50,
+    directCost: 1500, directProfit: 1500, franchiseCost: 1000, franchiseProfit: 1000,
+  };
+  const perms = { can: (module) => module === 'profit' ? [{ kind: 'all', values: [] }] : null, deniedFields: new Set(['product.costPrice']) };
+  const [safe] = visibleAgentPerformance([row], perms);
+  assert.equal(safe.profit, 2500);
+  assert.equal(safe.directProfit, 1500);
+  assert.equal(safe.franchiseProfit, 1000);
+  assert.equal(safe.cost, undefined);
+  assert.equal(safe.directCost, undefined);
+  assert.equal(safe.franchiseCost, undefined);
 });
