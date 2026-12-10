@@ -7,7 +7,7 @@ const MODULES = [
   'homepage','navigation','banners','pages','faq','announcements','seo',
   'finance','expenses','profit',
   'staff','roles','permissions','accessScope','temporaryAccess','sessions','auditLogs','security',
-  'agentInventory','agentSales','stockTransfers','franchises','franchiseSupplies','teamRoom','agentCommissions','businessPeriods','employeePayroll',
+  'agentInventory','agentSales','stockTransfers','franchises','franchiseSupplies','teamRoom','agentCommissions','businessPeriods','employeePayroll','employeeAttendance','leaveRequests',
   'notifications','email','whatsapp','tracking','backup','settings','referrals','commissions',
 ];
 const ACTIONS = [
@@ -22,7 +22,7 @@ const HIGH_RISK = [
   'customers.export','orders.export','staff.edit','roles.edit','permissions.edit','payments.edit','security.edit','settings.edit',
   'staff.create','staff.delete','roles.create','roles.delete','temporaryAccess.create','sessions.delete','backup.export','referrals.create','referrals.edit','commissions.edit',
   'agentInventory.approve','agentInventory.manageStock','agentSales.edit','stockTransfers.approve','stockTransfers.reject',
-  'agentCommissions.create','agentCommissions.edit','agentCommissions.approve','businessPeriods.approve','employeePayroll.create','employeePayroll.edit','employeePayroll.approve',
+  'agentCommissions.create','agentCommissions.edit','agentCommissions.approve','businessPeriods.approve','employeePayroll.create','employeePayroll.edit','employeePayroll.approve','employeeAttendance.edit','leaveRequests.approve',
   'franchises.delete','franchiseSupplies.approve','websiteAnalytics.export','salesAnalytics.export','productAnalytics.export','customerAnalytics.export',
 ];
 const RESTRICTABLE_FIELDS = [
