@@ -114,6 +114,17 @@ export const employeePayrollApi = {
   recordPayment: (period, body) => api(`/employee-payroll/runs/${period}/payments`, { method: 'POST', body }),
 };
 
+export const employeeAttendanceApi = {
+  attendance: (query) => api('/employee-attendance/attendance', { query }),
+  checkIn: () => api('/employee-attendance/attendance/check-in', { method: 'POST', body: {} }),
+  checkOut: () => api('/employee-attendance/attendance/check-out', { method: 'POST', body: {} }),
+  recordAttendance: (body) => api('/employee-attendance/attendance/records', { method: 'POST', body }),
+  leaves: (query) => api('/employee-attendance/leave', { query }),
+  requestLeave: (body) => api('/employee-attendance/leave', { method: 'POST', body }),
+  reviewLeave: (id, body) => api(`/employee-attendance/leave/${id}/review`, { method: 'PATCH', body }),
+  cancelLeave: (id) => api(`/employee-attendance/leave/${id}/cancel`, { method: 'POST', body: {} }),
+};
+
 export const agentCommissionsApi = {
   rules: () => api('/agent-commissions/rules'),
   createRule: (body) => api('/agent-commissions/rules', { method: 'POST', body }),
