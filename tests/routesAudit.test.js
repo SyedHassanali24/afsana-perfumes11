@@ -116,3 +116,17 @@ test('public checkout requires server-side Turnstile verification', () => {
   assert.ok(checkout, 'public checkout route must exist');
   assert.equal(checkout.turnstileAction, 'checkout');
 });
+
+test('agent stock reconciliation requires manageStock permission and reauthentication', () => {
+  const route = (groups['agent-operations']?.routes || []).find((item) => item.method === 'POST' && item.path === '/stock/reconcile');
+  assert.ok(route);
+  assert.deepEqual(route.permission, ['agentInventory', 'manageStock']);
+  assert.equal(route.reauth, true);
+  assert.ok(route.body);
+});
+
+test('incoming stock receipt uses its own receive permission', () => {
+  const route = (groups['agent-operations']?.routes || []).find((item) => item.method === 'PATCH' && item.path === '/transfers/:id/receive');
+  assert.ok(route);
+  assert.deepEqual(route.permission, ['stockTransfers', 'receive']);
+});
