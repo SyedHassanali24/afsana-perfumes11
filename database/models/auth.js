@@ -9,6 +9,7 @@ const model = (n, s) => m(mongoose, n, s);
 const userSchema = new Schema({
   kind: { type: String, enum: ['staff', 'customer'], required: true, index: true },
   email: { type: String, lowercase: true, trim: true },
+  username: { type: String, lowercase: true, trim: true },
   phone: { type: String, trim: true },
   passwordHash: { type: String, required: true, select: false },
   emailVerifiedAt: Date,
@@ -46,6 +47,7 @@ const userSchema = new Schema({
   loginOtpAttempts: { type: Number, default: 0 },
 }, { timestamps: true });
 userSchema.index({ email: 1 }, { unique: true, sparse: true });
+userSchema.index({ username: 1 }, { unique: true, sparse: true });
 userSchema.index({ phone: 1 }, { unique: true, sparse: true });
 userSchema.index({ 'oauthProviders.provider': 1, 'oauthProviders.providerUserId': 1 }, { unique: true, sparse: true });
 storeScoped(userSchema);
