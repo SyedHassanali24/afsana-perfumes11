@@ -35,8 +35,18 @@ function periodForDate(value) {
   return year + '-' + month;
 }
 
+function periodRange(period) {
+  if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(String(period || ''))) throw new TypeError('A valid commission period is required.');
+  const [year, month] = period.split('-').map(Number);
+  const pkOffsetMs = 5 * 60 * 60 * 1000;
+  return {
+    from: new Date(Date.UTC(year, month - 1, 1) - pkOffsetMs),
+    to: new Date(Date.UTC(year, month, 1) - pkOffsetMs),
+  };
+}
+
 function chooseRule(staffRule, defaultRule) {
   return staffRule && staffRule.isActive ? staffRule : defaultRule && defaultRule.isActive ? defaultRule : null;
 }
 
-module.exports = { calculateCommission, periodForDate, chooseRule, roundPKR };
+module.exports = { calculateCommission, periodForDate, periodRange, chooseRule, roundPKR };
