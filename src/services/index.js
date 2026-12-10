@@ -104,6 +104,16 @@ export const employeeOpsApi = {
   closePeriod: (period, body) => api(`/agent-operations/periods/${period}/close`, { method: 'POST', body }),
 };
 
+export const employeePayrollApi = {
+  overview: () => api('/employee-payroll/overview'),
+  payments: (period) => api('/employee-payroll/payments', { query: period ? { period } : {} }),
+  createSalaryRule: (body) => api('/employee-payroll/rules', { method: 'POST', body }),
+  generateRun: (period, body) => api(`/employee-payroll/runs/${period}/generate`, { method: 'POST', body }),
+  updateAdjustment: (period, staffId, body) => api(`/employee-payroll/runs/${period}/items/${staffId}`, { method: 'PATCH', body }),
+  approveRun: (period, body) => api(`/employee-payroll/runs/${period}/approve`, { method: 'POST', body }),
+  recordPayment: (period, body) => api(`/employee-payroll/runs/${period}/payments`, { method: 'POST', body }),
+};
+
 export const agentCommissionsApi = {
   rules: () => api('/agent-commissions/rules'),
   createRule: (body) => api('/agent-commissions/rules', { method: 'POST', body }),
