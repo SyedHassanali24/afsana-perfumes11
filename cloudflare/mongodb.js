@@ -1,19 +1,22 @@
 import mongoose from "mongoose";
 
 export function getMongoDatabaseConfig(env = {}) {
-  const dbName = String(env.MONGODB_DB_NAME || "afsana_live").trim();
   const isPreview = String(env.AFSANA_ENVIRONMENT || "").toLowerCase() === "preview";
+  const dbName = isPreview
+    ? String(env.MONGODB_PREVIEW_DB_NAME || "").trim()
+    : String(env.MONGODB_DB_NAME || "afsana_live").trim();
+  const uri = isPreview ? env.MONGODB_PREVIEW_URI : env.MONGODB_URI;
 
   if (isPreview) {
     if (!/^afsana_preview(?:_[a-z0-9-]+)?$/i.test(dbName)) {
-      throw new Error("Preview database blocked: configure a dedicated MONGODB_DB_NAME beginning with afsana_preview_.");
+      throw new Error("Preview database blocked: configure MONGODB_PREVIEW_DB_NAME beginning with afsana_preview_.");
     }
-    if (!String(env.MONGODB_URI || "").trim()) {
-      throw new Error("Preview database unavailable: configure a dedicated staging MONGODB_URI.");
+    if (!String(uri || "").trim()) {
+      throw new Error("Preview database unavailable: configure a dedicated MONGODB_PREVIEW_URI secret.");
     }
   }
 
-  return { uri: env.MONGODB_URI, dbName, isPreview };
+  return { uri, dbName, isPreview };
 }
 
 export async function connectMongo(env) {
