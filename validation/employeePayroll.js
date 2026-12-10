@@ -5,7 +5,7 @@ const period = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Use a month such as 
 const salaryRuleBody = z.object({
   staffId: objectId,
   effectiveMonth: period,
-  monthlySalary: z.number().min(0).max(100000000),
+  monthlySalary: z.number().min(1).max(100000000),
   monthlyAllowance: z.number().min(0).max(100000000).default(0),
   note: z.string().trim().max(500).optional(),
 });
