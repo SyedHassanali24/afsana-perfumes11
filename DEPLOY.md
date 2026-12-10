@@ -36,3 +36,8 @@ Afsana is hosted by the Cloudflare Worker and its Static Assets binding. MongoDB
 - To configure the Preview database secret for the employee-operations branch, use Wrangler's Preview secret command from the repository root:
   `npx wrangler preview secret put MONGODB_PREVIEW_URI --name feat/employee-business-operations --config cloudflare/wrangler.toml`
 - Do not copy production database credentials into a Preview. Until a separate staging URI is configured, the Preview's static frontend can load, but database-backed API/login tests will fail closed and are not considered complete.
+- For local staging-only database checks, use a private, uncommitted environment file or shell session with `MONGODB_URI` set to the dedicated staging cluster URI and `MONGODB_DB_NAME=afsana_preview_employee_ops`. Never point these scripts at the production URI.
+- Run `npm run db:indexes:preflight` first and review every reported conflict. Stop and resolve conflicts before proceeding.
+- Only after a clean preflight, run `npm run db:indexes` against that same staging database. This uses createIndexes and does not drop existing indexes.
+- Run `npm run db:upgrade-employee-roles` first as a dry run. Review the proposed module grants; apply with `npm run db:upgrade-employee-roles -- --apply` only after the dry-run output is approved.
+- Finally, complete browser acceptance with Owner, Admin, Manager, username-only Staff, Receiving Agent and Franchise Agent accounts. No staging migration or browser acceptance is implied by a successful CI build.
