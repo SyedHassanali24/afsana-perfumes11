@@ -130,7 +130,7 @@ async function generateRun(ctx, period, body) {
         effectiveFrom: { $lte: range.from },
         $or: [{ effectiveTo: null }, { effectiveTo: { $gte: range.from } }],
       }).sort({ staffId: 1, effectiveFrom: -1 }).session(session).lean(),
-      Staff.find({ isDeleted: false }).select('name jobTitle').session(session).lean(),
+      Staff.find({ isDeleted: false, status: 'Active' }).select('name jobTitle').session(session).lean(),
     ]);
     const employeeById = new Map(employees.map((employee) => [id(employee._id), employee]));
     const selected = new Map();
