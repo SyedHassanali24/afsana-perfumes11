@@ -42,7 +42,7 @@ function Stat({ icon: Icon, label, value, detail }) {
 }
 
 export default function EmployeeAttendancePanel() {
-  const { can } = useAuth();
+  const { can, user } = useAuth();
   const canViewAttendance = can("employeeAttendance.view");
   const canSelfAttendance = can("employeeAttendance.create");
   const canEditAttendance = can("employeeAttendance.edit");
@@ -79,7 +79,10 @@ export default function EmployeeAttendancePanel() {
     const source = attendance.employees?.length ? attendance.employees : (leaveData.employees || []);
     return source;
   }, [attendance.employees, leaveData.employees]);
-  const ownToday = useMemo(() => (attendance.attendance || []).find((row) => row.date === nowKey()), [attendance.attendance]);
+  const ownToday = useMemo(() => (attendance.attendance || []).find((row) =>
+    row.date === nowKey() && String(row.staffId) === String(user?.staffId)
+  ), [attendance.attendance, user?.staffId]);
+  const viewingCurrentMonth = period === monthNow();
   const pendingLeaves = (leaveData.leaveRequests || []).filter((row) => row.status === "Pending").length;
   const managerAttendance = canEditAttendance && attendance.canManage;
   const managerLeave = canApproveLeaves && leaveData.canReview;
@@ -197,11 +200,12 @@ export default function EmployeeAttendancePanel() {
         <section className={card + " space-y-4"}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><h3 className="text-lg font-semibold text-ink">Today's attendance</h3><p className="mt-1 text-sm text-ink-muted">{nowKey()} · {ownToday ? "Your attendance status: " + ownToday.status : "No check-in recorded yet."}</p></div>
-            {canSelfAttendance && <div className="flex flex-wrap gap-2">
+            {canSelfAttendance && viewingCurrentMonth && <div className="flex flex-wrap gap-2">
               {!ownToday?.checkInAt && <button type="button" className={primary} onClick={checkIn} disabled={saving}><UserCheck className="h-4 w-4"/>Check in</button>}
               {ownToday?.checkInAt && !ownToday?.checkOutAt && <button type="button" className={primary} onClick={checkOut} disabled={saving}><Clock3 className="h-4 w-4"/>Check out</button>}
               {ownToday?.checkOutAt && <Pill value="Completed"/>}
             </div>}
+            {canSelfAttendance && !viewingCurrentMonth && <p className="text-xs text-ink-muted">Select the current month to record today's check-in or check-out.</p>}
           </div>
           {ownToday && <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-xl bg-bg p-3"><p className="text-xs text-ink-muted">Check-in</p><p className="mt-1 font-semibold text-ink">{ownToday.checkInAt ? new Date(ownToday.checkInAt).toLocaleTimeString("en-PK", { timeZone: "Asia/Karachi", hour: "2-digit", minute: "2-digit" }) : "—"}</p></div>
@@ -249,7 +253,7 @@ export default function EmployeeAttendancePanel() {
 
       {canViewLeaves && <section className={card + " space-y-3"}>
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-semibold text-ink">Leave requests</h3><p className="mt-1 text-sm text-ink-muted">{pendingLeaves} pending request(s) in the selected month.</p></div>{managerLeave && <div className="w-full max-w-sm"><label className="block"><span className="mb-1.5 block text-sm font-medium text-ink">Approval note (required for rejection)</span><input className={input} maxLength={500} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} placeholder="Reason / approval note"/></label></div>}</div>
-        {leaveData.leaveRequests?.length ? <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-sm"><thead><tr className="border-b border-border text-left text-xs text-ink-muted"><th className="py-3 pr-3">Employee</th><th className="pr-3">Type</th><th className="pr-3">Dates</th><th className="pr-3 text-right">Days</th><th className="pr-3">Reason / review note</th><th className="pr-3">Status</th><th className="text-right">Action</th></tr></thead><tbody>{leaveData.leaveRequests.map((row) => <tr key={row.id} className="border-b border-border/70"><td className="py-3 pr-3 font-medium text-ink">{row.staffName || "You"}</td><td className="pr-3">{row.leaveType}</td><td className="pr-3 whitespace-nowrap">{moneylessDate(row.fromDate)} – {moneylessDate(row.toDate)}</td><td className="pr-3 text-right tabular-nums">{row.days}</td><td className="pr-3"><p>{row.reason}</p>{row.reviewNote && <p className="mt-1 text-xs text-ink-muted">Review: {row.reviewNote}</p>}</td><td className="pr-3"><Pill value={row.status}/></td><td className="text-right"><div className="flex justify-end gap-2">{managerLeave && row.status === "Pending" && <><button type="button" className={primary + " px-3 py-2"} disabled={saving} onClick={() => reviewLeave(row, "Approved")}>Approve</button><button type="button" className={secondary + " px-3 py-2"} disabled={saving} onClick={() => reviewLeave(row, "Rejected")}>Reject</button></>}{canRequestLeave && row.status === "Pending" && !row.staffName && <button type="button" className={secondary + " px-3 py-2"} disabled={saving} onClick={() => cancelLeave(row)}>Cancel</button>}</div></td></tr>)}</tbody></table></div> : <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-ink-muted">No leave requests overlap this month.</div>}
+        {leaveData.leaveRequests?.length ? <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-sm"><thead><tr className="border-b border-border text-left text-xs text-ink-muted"><th className="py-3 pr-3">Employee</th><th className="pr-3">Type</th><th className="pr-3">Dates</th><th className="pr-3 text-right">Days</th><th className="pr-3">Reason / review note</th><th className="pr-3">Status</th><th className="text-right">Action</th></tr></thead><tbody>{leaveData.leaveRequests.map((row) => <tr key={row.id} className="border-b border-border/70"><td className="py-3 pr-3 font-medium text-ink">{row.staffName || "You"}</td><td className="pr-3">{row.leaveType}</td><td className="pr-3 whitespace-nowrap">{moneylessDate(row.fromDate)} – {moneylessDate(row.toDate)}</td><td className="pr-3 text-right tabular-nums">{row.days}</td><td className="pr-3"><p>{row.reason}</p>{row.reviewNote && <p className="mt-1 text-xs text-ink-muted">Review: {row.reviewNote}</p>}</td><td className="pr-3"><Pill value={row.status}/></td><td className="text-right"><div className="flex justify-end gap-2">{managerLeave && row.status === "Pending" && <><button type="button" className={primary + " px-3 py-2"} disabled={saving} onClick={() => reviewLeave(row, "Approved")}>Approve</button><button type="button" className={secondary + " px-3 py-2"} disabled={saving} onClick={() => reviewLeave(row, "Rejected")}>Reject</button></>}{canRequestLeave && row.status === "Pending" && String(row.staffId) === String(user?.staffId) && <button type="button" className={secondary + " px-3 py-2"} disabled={saving} onClick={() => cancelLeave(row)}>Cancel</button>}</div></td></tr>)}</tbody></table></div> : <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-ink-muted">No leave requests overlap this month.</div>}
       </section>}
 
       {!canViewAttendance && !canViewLeaves && !canRequestLeave && <div className={card}><p className="font-semibold text-ink">No attendance or leave access assigned.</p></div>}
