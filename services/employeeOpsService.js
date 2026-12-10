@@ -14,6 +14,7 @@ const id = (v) => String(v || '');
 const objectId = (v) => new mongoose.Types.ObjectId(String(v));
 const asNumber = (v) => Math.max(0, Number(v) || 0);
 const pct = (profit, revenue) => revenue > 0 ? Math.round((profit / revenue) * 10000) / 100 : 0;
+const weightedAverageCost = (oldQty, oldCost, newQty, newCost) => { const total = Number(oldQty || 0) + Number(newQty || 0); return total ? Math.round(((Number(oldQty || 0) * Number(oldCost || 0) + Number(newQty || 0) * Number(newCost || 0)) / total) * 100) / 100 : 0; };
 const currentAgent = (ctx) => ctx.staff && ctx.staff._id;
 const hasAll = (ctx, module, action) => (ctx.perms.can(module, action) || []).some((s) => s.kind === 'all');
 const scopedAgent = (ctx, requested, module, action) => {
@@ -151,9 +152,10 @@ async function reviewStockRequest(ctx, requestId, body) {
       const existing = await AgentStock.findOne({ staffId: request.staffId, itemKey: line.itemKey }).session(session);
       const before = existing?.quantity || 0;
       const after = before + line.quantity;
+      const blendedCost = weightedAverageCost(before, existing?.unitCost, line.quantity, unitCost);
       await AgentStock.updateOne(
         { staffId: request.staffId, itemKey: line.itemKey },
-        { $set: { kind: line.kind, variantId: line.variantId, productId: line.productId, name: line.name, sku: line.sku, image: line.image, unitCost, lastMovementAt: new Date() }, $inc: { quantity: line.quantity }, $setOnInsert: { staffId: request.staffId, itemKey: line.itemKey } },
+        { $set: { kind: line.kind, variantId: line.variantId, productId: line.productId, name: line.name, sku: line.sku, image: line.image, unitCost: blendedCost, lastMovementAt: new Date() }, $inc: { quantity: line.quantity }, $setOnInsert: { staffId: request.staffId, itemKey: line.itemKey } },
         { upsert: true, session },
       );
       await AgentStockMovement.create([{
@@ -331,9 +333,10 @@ async function decideTransfer(ctx, transferId, body) {
         if (!sourceAfter) throw E.conflict('Sender stock changed during acceptance.');
         const target = await AgentStock.findOne({ staffId: transfer.toStaffId, itemKey: line.itemKey }).session(session);
         const beforeTarget = target?.quantity || 0;
+        const targetCost = weightedAverageCost(beforeTarget, target?.unitCost, line.quantity, line.unitCost);
         await AgentStock.updateOne(
           { staffId: transfer.toStaffId, itemKey: line.itemKey },
-          { $set: { kind: line.kind, variantId: line.variantId, productId: line.productId, name: line.name, sku: line.sku, image: line.image, unitCost: line.unitCost, lastMovementAt: new Date() }, $inc: { quantity: line.quantity }, $setOnInsert: { staffId: transfer.toStaffId, itemKey: line.itemKey } },
+          { $set: { kind: line.kind, variantId: line.variantId, productId: line.productId, name: line.name, sku: line.sku, image: line.image, unitCost: targetCost, lastMovementAt: new Date() }, $inc: { quantity: line.quantity }, $setOnInsert: { staffId: transfer.toStaffId, itemKey: line.itemKey } },
           { upsert: true, session },
         );
         await AgentStockMovement.create([
@@ -530,7 +533,7 @@ async function pinTeamMessage(ctx, messageId, body) {
 }
 
 module.exports = {
-  listProductCatalog, listStock, requestStock, listStockRequests, reviewStockRequest,
+  listProductCatalog, listStock, requestStock, listStockRequests, reviewStockRequest, weightedAverageCost,
   createSale, listSales, monthlyReport, listTransfers, listTransferRecipients, createTransfer, decideTransfer,
   createFranchise, listFranchises, createFranchiseSupply, listFranchiseSupplies, addFranchisePayment,
   listTeamRooms, createTeamRoom, listTeamMessages, postTeamMessage, pinTeamMessage,
