@@ -9,6 +9,7 @@ const { paging, pageMeta, escapeRegex } = require('../middleware/pagination');
 const { withTx } = require('./tx');
 const { audit } = require('./audit');
 const { normalizePhone } = require('./phone');
+const { canViewProfit, canViewCosts, visibleStockLines } = require('./employeeOpsPrivacy');
 
 const id = (v) => String(v || '');
 const objectId = (v) => new mongoose.Types.ObjectId(String(v));
@@ -69,12 +70,12 @@ async function prepareRequestLines(lines, session) {
   return out;
 }
 
-function stockShape(s) {
+function stockShape(s, exposeCost) {
   return {
     id: s._id, staffId: s.staffId?._id || s.staffId, staffName: s.staffId?.name || '', itemKey: s.itemKey, kind: s.kind, variantId: s.variantId, productId: s.productId,
     name: s.name, sku: s.sku || '', image: s.image || '', quantity: s.quantity || 0,
     reserved: s.reserved || 0, available: Math.max(0, (s.quantity || 0) - (s.reserved || 0)),
-    unitCost: s.unitCost || 0, lowStockThreshold: s.lowStockThreshold || 0, updatedAt: s.updatedAt,
+    ...(exposeCost ? { unitCost: s.unitCost || 0 } : {}), lowStockThreshold: s.lowStockThreshold || 0, updatedAt: s.updatedAt,
   };
 }
 
@@ -101,7 +102,8 @@ async function listStock(ctx, query) {
     else if (s.kind === 'box') out.boxes += s.quantity || 0;
     return out;
   }, { units: 0, available: 0, perfumes: 0, bags: 0, boxes: 0 });
-  return { stock: rows.map(stockShape), summary, staffId: staffId || null, canReconcileAll: hasAll(ctx, 'agentInventory', 'manageStock') };
+  const canSeeCosts = canViewCosts(ctx.perms);
+  return { stock: rows.map((row) => stockShape(row, canSeeCosts)), summary, staffId: staffId || null, canReconcileAll: hasAll(ctx, 'agentInventory', 'manageStock'), canSeeCosts, canSeeProfit: canViewProfit(ctx.perms) };
 }
 
 
@@ -121,7 +123,7 @@ async function listStockMovements(ctx, query) {
     movements: rows.map((m) => ({
       id: m._id, staffId: m.staffId?._id || m.staffId, staffName: m.staffId?.name || '',
       itemKey: m.itemKey, itemName: m.name, kind: m.kind, delta: m.delta,
-      before: m.before, after: m.after, unitCost: m.unitCost, type: m.type,
+      before: m.before, after: m.after, ...(canViewCosts(ctx.perms) ? { unitCost: m.unitCost } : {}), type: m.type,
       refKind: m.refKind, refId: m.refId, note: m.note || '', createdAt: m.createdAt,
     })),
     pagination: pageMeta(total, page, limit),
@@ -274,7 +276,7 @@ async function createSale(ctx, body) {
       note: body.note || '', soldAt: body.soldAt || new Date(), createdBy: ctx.user._id,
     }], { session });
     await audit(ctx, { action: 'agent_sale.created', module: 'agentSales', recordId: sale._id, newValue: { saleNumber, revenue, cost, profit } }, session);
-    return { sale: { id: sale._id, saleNumber, lines, revenue, cost, profit, margin: sale.margin, paymentStatus, amountReceived, soldAt: sale.soldAt } };
+    return { sale: { id: sale._id, saleNumber, lines: visibleStockLines(lines, ctx.perms), revenue, ...(exposeCosts ? { cost } : {}), ...(exposeProfit ? { profit, margin: sale.margin } : {}), paymentStatus, amountReceived, soldAt: sale.soldAt } };
   });
 }
 
@@ -292,11 +294,23 @@ async function listSales(ctx, query) {
     AgentSale.find(filter).populate('staffId', 'name').sort({ soldAt: -1 }).skip(skip).limit(limit).lean(),
     AgentSale.countDocuments(filter),
   ]);
-  return { sales: rows.map((s) => ({ ...s, id: s._id, staffName: s.staffId?.name || '', staffId: s.staffId?._id || s.staffId })), pagination: pageMeta(total, page, limit) };
+  const exposeProfit = canViewProfit(ctx.perms);
+  const exposeCosts = canViewCosts(ctx.perms);
+  return {
+    sales: rows.map((row) => {
+      const { cost, profit, margin, lines, ...safe } = row;
+      return {
+        ...safe, id: row._id, staffName: row.staffId?.name || '', staffId: row.staffId?._id || row.staffId,
+        lines: visibleStockLines(lines, ctx.perms),
+        ...(exposeCosts ? { cost } : {}), ...(exposeProfit ? { profit, margin } : {}),
+      };
+    }),
+    canSeeProfit: exposeProfit, canSeeCosts: exposeCosts, pagination: pageMeta(total, page, limit),
+  };
 }
 
 async function monthlyReport(ctx, query) {
-  const now = new Date();
+  const exposeProfit = canViewProfit(ctx.perms);\n  const exposeCosts = canViewCosts(ctx.perms);\n  const now = new Date();
   const from = query.from || new Date(now.getFullYear(), now.getMonth(), 1);
   const to = query.to || new Date(now.getFullYear(), now.getMonth() + 1, 1);
   const staffId = scopedAgent(ctx, query.staffId, 'agentSales', 'view');
@@ -340,10 +354,16 @@ async function monthlyReport(ctx, query) {
     const agentProfit = row.directProfit + row.franchiseProfit;
     return { ...row, staffName: namesById.get(id(row.staffId)) || 'Employee', revenue: agentRevenue, cost: agentCost, profit: agentProfit, margin: pct(agentProfit, agentRevenue) };
   }).sort((x, y) => y.profit - x.profit);
+  const safePerformance = exposeProfit ? agentPerformance.map((row) => {
+    const { cost: rowCost, profit: rowProfit, margin, ...safe } = row;
+    return { ...safe, ...(exposeCosts ? { cost: rowCost } : {}), profit: rowProfit, margin };
+  }) : undefined;
   return {
-    range: { from, to }, direct: { sales: a.sales || 0, units: a.units || 0, customers: a.customers?.length || 0, revenue: a.revenue || 0, cost: a.cost || 0, profit: a.profit || 0 },
-    franchise: { supplies: b.supplies || 0, units: b.units || 0, revenue: b.revenue || 0, cost: b.cost || 0, profit: b.profit || 0, paid: b.paid || 0, outstanding: b.outstanding || 0 },
-    total: { revenue, cost, profit, margin: pct(profit, revenue) }, agentPerformance,
+    range: { from, to }, canSeeProfit: exposeProfit, canSeeCosts: exposeCosts,
+    direct: { sales: a.sales || 0, units: a.units || 0, customers: a.customers?.length || 0, revenue: a.revenue || 0, ...(exposeCosts ? { cost: a.cost || 0 } : {}), ...(exposeProfit ? { profit: a.profit || 0 } : {}) },
+    franchise: { supplies: b.supplies || 0, units: b.units || 0, revenue: b.revenue || 0, ...(exposeCosts ? { cost: b.cost || 0 } : {}), ...(exposeProfit ? { profit: b.profit || 0 } : {}), paid: b.paid || 0, outstanding: b.outstanding || 0 },
+    total: { revenue, ...(exposeCosts ? { cost } : {}), ...(exposeProfit ? { profit, margin: pct(profit, revenue) } : {}) },
+    ...(exposeProfit ? { agentPerformance: safePerformance } : {}),
   };
 }
 
@@ -480,7 +500,7 @@ async function listFranchises(ctx, query) {
 
 async function createFranchiseSupply(ctx, body) {
   const agentStaffId = currentAgent(ctx);
-  const supplyNumber = await nextNumber('franchise-supply', 'AFS', 6);
+  const supplyNumber = await nextNumber('franchise-supply', 'AFS', 6);\n  const exposeProfit = canViewProfit(ctx.perms);\n  const exposeCosts = canViewCosts(ctx.perms);
   return withTx(async (session) => {
     const franchise = await Franchise.findOne({ _id: body.franchiseId, agentStaffId, isDeleted: false, status: 'Active' }).session(session);
     if (!franchise) throw E.notFound('Franchise not found in your network.');
@@ -524,7 +544,7 @@ async function createFranchiseSupply(ctx, body) {
       payments: paidAmount > 0 ? [{ amount: paidAmount, method: 'Cash', receivedBy: ctx.user._id }] : [],
     }], { session });
     await audit(ctx, { action: 'franchise.supply_created', module: 'franchiseSupplies', recordId: supply._id, newValue: { supplyNumber, franchiseId: franchise._id, revenue, cost, profit, balanceDue } }, session);
-    return { supply: { id: supply._id, supplyNumber, revenue, cost, profit, margin: supply.margin, paidAmount, balanceDue, paymentStatus: supply.paymentStatus, lines } };
+    return { supply: { id: supply._id, supplyNumber, revenue, ...(exposeCosts ? { cost } : {}), ...(exposeProfit ? { profit, margin: supply.margin } : {}), paidAmount, balanceDue, paymentStatus: supply.paymentStatus, lines: visibleStockLines(lines, ctx.perms) } };
   });
 }
 
@@ -539,7 +559,20 @@ async function listFranchiseSupplies(ctx, query) {
     FranchiseSupply.find(filter).populate('franchiseId', 'name franchiseNumber').populate('agentStaffId', 'name').sort({ suppliedAt: -1 }).skip(skip).limit(limit).lean(),
     FranchiseSupply.countDocuments(filter),
   ]);
-  return { supplies: rows.map((s) => ({ ...s, id: s._id, franchiseName: s.franchiseId?.name || '', franchiseNumber: s.franchiseId?.franchiseNumber || '', agentName: s.agentStaffId?.name || '', franchiseId: s.franchiseId?._id || s.franchiseId, agentStaffId: s.agentStaffId?._id || s.agentStaffId })), pagination: pageMeta(total, page, limit) };
+  const exposeProfit = canViewProfit(ctx.perms);
+  const exposeCosts = canViewCosts(ctx.perms);
+  return {
+    supplies: rows.map((row) => {
+      const { cost, profit, margin, lines, ...safe } = row;
+      return {
+        ...safe, id: row._id, franchiseName: row.franchiseId?.name || '', franchiseNumber: row.franchiseId?.franchiseNumber || '',
+        agentName: row.agentStaffId?.name || '', franchiseId: row.franchiseId?._id || row.franchiseId,
+        agentStaffId: row.agentStaffId?._id || row.agentStaffId, lines: visibleStockLines(lines, ctx.perms),
+        ...(exposeCosts ? { cost } : {}), ...(exposeProfit ? { profit, margin } : {}),
+      };
+    }),
+    canSeeProfit: exposeProfit, canSeeCosts: exposeCosts, pagination: pageMeta(total, page, limit),
+  };
 }
 
 async function addFranchisePayment(ctx, supplyId, body) {
