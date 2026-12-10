@@ -29,4 +29,16 @@ function visibleStockLines(lines, perms) {
   });
 }
 
-module.exports = { granted, denied, canViewProfit, canViewCosts, visibleStockLines };
+function visibleAgentPerformance(rows, perms) {
+  if (!canViewProfit(perms)) return [];
+  const exposeCosts = canViewCosts(perms);
+  return (rows || []).map((row) => {
+    const { cost, directCost, franchiseCost, ...safe } = row;
+    return {
+      ...safe,
+      ...(exposeCosts ? { cost, directCost, franchiseCost } : {}),
+    };
+  });
+}
+
+module.exports = { granted, denied, canViewProfit, canViewCosts, visibleStockLines, visibleAgentPerformance };
