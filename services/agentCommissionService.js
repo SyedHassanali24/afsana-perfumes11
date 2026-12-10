@@ -56,6 +56,7 @@ async function listRules(ctx) {
     ? await Staff.find({ isDeleted: false, status: 'Active' }).select('name username').sort({ name: 1 }).limit(500).lean()
     : [];
   return {
+    canManageAll: staffAccess,
     rules: rules.map((r) => ({
       id: r._id, name: r.name, staffId: r.staffId?._id || null,
       staffName: r.staffId?.name || 'All employees (default)',
@@ -74,7 +75,9 @@ async function createRule(ctx, body) {
     if (!staff) throw E.badRequest('Select an active employee.');
   }
   return withTx(async (session) => {
-    await AgentCommissionRule.updateMany({ staffId, isActive: true }, { $set: { isActive: false, updatedBy: ctx.user._id } }, { session });
+    if (body.isActive !== false) {
+      await AgentCommissionRule.updateMany({ staffId, isActive: true }, { $set: { isActive: false, updatedBy: ctx.user._id } }, { session });
+    }
     const [rule] = await AgentCommissionRule.create([{
       name: body.name, staffId, basis: body.basis, ratePercent: body.ratePercent,
       fixedPerSale: body.fixedPerSale, minSaleAmount: body.minSaleAmount,
