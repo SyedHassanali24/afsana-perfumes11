@@ -4,7 +4,8 @@ const {
 const { E } = require('../middleware/errors');
 const { withTx } = require('./tx');
 const { audit } = require('./audit');
-const { periodRange, periodForDate } = require('./agentCommissionRules');
+const { periodForDate } = require('./agentCommissionRules');
+const { effectiveSalaryRange, payrollRunRange } = require('./employeePayrollPeriods');
 const { roundMoney, calculatePayrollLine } = require('./employeePayrollRules');
 const { overlapDays, daysInMonth, calculateUnpaidLeaveDeduction } = require('./employeeAttendanceRules');
 
@@ -14,13 +15,6 @@ const periodPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 function requireAll(ctx, action) {
   if (!canAll(ctx, action)) throw E.forbidden('Fixed salary payroll requires all-employee access for this action.');
-}
-
-function rangeForMonth(period) {
-  if (!periodPattern.test(String(period || ''))) throw E.badRequest('Select a valid payroll month in YYYY-MM format.');
-  const current = periodForDate(new Date());
-  if (period > current) throw E.badRequest('Payroll cannot be generated for a future month.');
-  return periodRange(period);
 }
 
 function lineTotals(line) {
@@ -89,7 +83,9 @@ async function createSalaryRule(ctx, body) {
   requireAll(ctx, 'create');
   const staff = await Staff.findOne({ _id: body.staffId, isDeleted: false, status: 'Active' }).select('name').lean();
   if (!staff) throw E.badRequest('Select an active employee.');
-  const range = rangeForMonth(body.effectiveMonth);
+  let range;
+  try { range = effectiveSalaryRange(body.effectiveMonth); }
+  catch (error) { throw E.badRequest(error.message); }
   return withTx(async (session) => {
     const future = await EmployeeSalaryRule.findOne({
       staffId: body.staffId, effectiveFrom: { $gte: range.from },
@@ -123,7 +119,9 @@ async function createSalaryRule(ctx, body) {
 
 async function generateRun(ctx, period, body) {
   requireAll(ctx, 'create');
-  const range = rangeForMonth(period);
+  let range;
+  try { range = payrollRunRange(period); }
+  catch (error) { throw E.badRequest(error.message); }
   return withTx(async (session) => {
     const existing = await EmployeePayrollRun.findOne({ period }).session(session);
     if (existing) throw E.conflict(`Payroll for ${period} already exists. Open the saved run instead of generating a duplicate.`);
