@@ -49,7 +49,7 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
   // Re-read sizes after adding/deleting one, keeping any price edits not yet saved.
   const refreshVariants = useCallback(async () => {
     const r = await productsApi.adminGet(productId);
-    setVariants((old) => variantsToForm(r.variants).map((nv) => { const o = old.find((x) => x.id === nv.id); return o ? { ...nv, price: o.price, salePrice: o.salePrice } : nv; }));
+    setVariants((old) => variantsToForm(r.variants).map((nv) => { const o = old.find((x) => x.id === nv.id); return o ? { ...nv, price: o.price, salePrice: o.salePrice, barcode: o.barcode } : nv; }));
   }, [productId]);
 
   // Picture upload: shrink in the browser, upload, add the returned address as a new picture row.
