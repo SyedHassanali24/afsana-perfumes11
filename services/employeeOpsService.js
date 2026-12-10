@@ -9,7 +9,7 @@ const { paging, pageMeta, escapeRegex } = require('../middleware/pagination');
 const { withTx } = require('./tx');
 const { audit } = require('./audit');
 const { normalizePhone } = require('./phone');
-const { canViewProfit, canViewCosts, visibleStockLines, visibleAgentPerformance } = require('./employeeOpsPrivacy');
+const { granted, canViewProfit, canViewCosts, visibleStockLines, visibleAgentPerformance } = require('./employeeOpsPrivacy');
 
 const id = (v) => String(v || '');
 const objectId = (v) => new mongoose.Types.ObjectId(String(v));
@@ -314,6 +314,7 @@ async function listSales(ctx, query) {
 async function monthlyReport(ctx, query) {
   const exposeProfit = canViewProfit(ctx.perms);
   const exposeCosts = canViewCosts(ctx.perms);
+  const includeFranchise = granted(ctx.perms, 'franchiseSupplies', 'view');
   const now = new Date();
   const from = query.from || new Date(now.getFullYear(), now.getMonth(), 1);
   const to = query.to || new Date(now.getFullYear(), now.getMonth() + 1, 1);
@@ -321,16 +322,17 @@ async function monthlyReport(ctx, query) {
   const match = { soldAt: { $gte: from, $lt: to } };
   const franchiseMatch = { suppliedAt: { $gte: from, $lt: to } };
   if (staffId) { match.staffId = staffId; franchiseMatch.agentStaffId = staffId; }
-  const [direct, wholesale, directByAgent, wholesaleByAgent] = await Promise.all([
+  const [direct, directByAgent, wholesale, wholesaleByAgent] = await Promise.all([
     AgentSale.aggregate([{ $match: match }, { $group: { _id: null, sales: { $sum: 1 }, units: { $sum: { $sum: '$lines.quantity' } }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, customers: { $addToSet: '$customer.phone' } } }]),
-    FranchiseSupply.aggregate([{ $match: franchiseMatch }, { $group: { _id: null, supplies: { $sum: 1 }, units: { $sum: { $sum: '$lines.quantity' } }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, outstanding: { $sum: '$balanceDue' }, paid: { $sum: '$paidAmount' } } }]),
+    includeFranchise ? FranchiseSupply.aggregate([{ $match: franchiseMatch }, { $group: { _id: null, supplies: { $sum: 1 }, units: { $sum: { $sum: '$lines.quantity' } }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, outstanding: { $sum: '$balanceDue' }, paid: { $sum: '$paidAmount' } } }]) : Promise.resolve([]),
     AgentSale.aggregate([{ $match: match }, { $group: { _id: '$staffId', sales: { $sum: 1 }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, customers: { $addToSet: '$customer.phone' } } }]),
-    FranchiseSupply.aggregate([{ $match: franchiseMatch }, { $group: { _id: '$agentStaffId', supplies: { $sum: 1 }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, outstanding: { $sum: '$balanceDue' }, paid: { $sum: '$paidAmount' } } }]),
+    includeFranchise ? FranchiseSupply.aggregate([{ $match: franchiseMatch }, { $group: { _id: '$agentStaffId', supplies: { $sum: 1 }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, outstanding: { $sum: '$balanceDue' }, paid: { $sum: '$paidAmount' } } }]) : Promise.resolve([]),
   ]);
   const a = direct[0] || {}, b = wholesale[0] || {};
-  const revenue = (a.revenue || 0) + (b.revenue || 0);
-  const cost = (a.cost || 0) + (b.cost || 0);
-  const profit = (a.profit || 0) + (b.profit || 0);
+  const franchise = includeFranchise ? b : {};
+  const revenue = (a.revenue || 0) + (franchise.revenue || 0);
+  const cost = (a.cost || 0) + (franchise.cost || 0);
+  const profit = (a.profit || 0) + (franchise.profit || 0);
   const performanceMap = new Map();
   for (const row of directByAgent) performanceMap.set(id(row._id), {
     staffId: row._id, directSales: row.sales || 0, directRevenue: row.revenue || 0,
@@ -362,7 +364,7 @@ async function monthlyReport(ctx, query) {
   return {
     range: { from, to }, canSeeProfit: exposeProfit, canSeeCosts: exposeCosts,
     direct: { sales: a.sales || 0, units: a.units || 0, customers: a.customers?.length || 0, revenue: a.revenue || 0, ...(exposeCosts ? { cost: a.cost || 0 } : {}), ...(exposeProfit ? { profit: a.profit || 0 } : {}) },
-    franchise: { supplies: b.supplies || 0, units: b.units || 0, revenue: b.revenue || 0, ...(exposeCosts ? { cost: b.cost || 0 } : {}), ...(exposeProfit ? { profit: b.profit || 0 } : {}), paid: b.paid || 0, outstanding: b.outstanding || 0 },
+    franchise: { supplies: franchise.supplies || 0, units: franchise.units || 0, revenue: franchise.revenue || 0, ...(exposeCosts ? { cost: franchise.cost || 0 } : {}), ...(exposeProfit ? { profit: franchise.profit || 0 } : {}), paid: includeFranchise ? (franchise.paid || 0) : 0, outstanding: includeFranchise ? (franchise.outstanding || 0) : 0 },
     total: { revenue, ...(exposeCosts ? { cost } : {}), ...(exposeProfit ? { profit, margin: pct(profit, revenue) } : {}) },
     ...(exposeProfit ? { agentPerformance: safePerformance } : {}),
   };
