@@ -59,6 +59,7 @@ const CHECKS = [
   ['agentCommissionSettlements.settlementNumber', models.AgentCommissionSettlement, { settlementNumber: 1 }, { settlementNumber: { $exists: true, $type: 'string', $ne: '' } }],
   ['agentStocks.store/staff/itemKey', models.AgentStock, { storeId: 1, staffId: 1, itemKey: 1 }, { staffId: { $exists: true, $ne: null }, itemKey: { $exists: true, $type: 'string', $ne: '' } }],
   ['agentSales.saleNumber', models.AgentSale, { saleNumber: 1 }, { saleNumber: { $exists: true, $type: 'string', $ne: '' } }],
+  ['idempotencyRecords.store/scope/key', models.IdempotencyRecord, { storeId: 1, scope: 1, key: 1 }, { scope: { $exists: true, $type: 'string', $ne: '' }, key: { $exists: true, $type: 'string', $ne: '' } }],
   ['agentStockTransfers.transferNumber', models.AgentStockTransfer, { transferNumber: 1 }, { transferNumber: { $exists: true, $type: 'string', $ne: '' } }],
   ['franchises.franchiseNumber', models.Franchise, { franchiseNumber: 1 }, { franchiseNumber: { $exists: true, $type: 'string', $ne: '' } }],
   ['franchiseStocks.store/franchise/itemKey', models.FranchiseStock, { storeId: 1, franchiseId: 1, itemKey: 1 }, { franchiseId: { $exists: true, $ne: null }, itemKey: { $exists: true, $type: 'string', $ne: '' } }],
