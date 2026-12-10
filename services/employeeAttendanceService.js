@@ -559,9 +559,43 @@ async function assignShift(ctx, body) {
   });
 }
 
+async function updateShiftAssignment(ctx, assignmentId, body) {
+  requireAll(ctx, 'shiftSchedules', 'edit', 'Shift assignment updates require all-employee edit access.');
+  const effectiveTo = dayForQuery(body.effectiveTo);
+  return withTx(async (session) => {
+    const assignment = await EmployeeShiftAssignment.findById(assignmentId).session(session);
+    if (!assignment) throw E.notFound('Shift assignment not found.');
+    if (effectiveTo < assignment.effectiveFrom) throw E.badRequest('Shift end date must not be before its start date.');
+    const overlap = await EmployeeShiftAssignment.findOne({
+      _id: { $ne: assignment._id }, staffId: assignment.staffId,
+      effectiveFrom: { $lte: effectiveTo },
+      $or: [{ effectiveTo: null }, { effectiveTo: { $gte: assignment.effectiveFrom } }],
+    }).session(session).lean();
+    if (overlap) throw E.conflict('This change would overlap another shift assignment for the employee.');
+    const before = {
+      effectiveFrom: R.pktDateKey(assignment.effectiveFrom),
+      effectiveTo: assignment.effectiveTo ? R.pktDateKey(assignment.effectiveTo) : null,
+      note: assignment.note || '',
+    };
+    assignment.effectiveTo = effectiveTo;
+    if (body.note !== undefined) assignment.note = body.note;
+    await assignment.save({ session });
+    const after = {
+      effectiveFrom: R.pktDateKey(assignment.effectiveFrom),
+      effectiveTo: R.pktDateKey(assignment.effectiveTo),
+      note: assignment.note || '',
+    };
+    await audit(ctx, {
+      action: 'employee_shift.assignment_updated', module: 'shiftSchedules',
+      recordId: assignment._id, oldValue: before, newValue: after,
+    }, session);
+    return { assignment: { id: assignment._id, ...after } };
+  });
+}
+
 module.exports = {
   listAttendance, checkIn, checkOut, recordAttendance,
   listLeaveRequests, createLeaveRequest, reviewLeaveRequest, cancelLeaveRequest,
   listLeaveBalances, saveLeaveBalance, listHolidays, createHoliday, updateHoliday,
-  listShiftSchedules, createShift, assignShift,
+  listShiftSchedules, createShift, assignShift, updateShiftAssignment,
 };
