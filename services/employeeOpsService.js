@@ -105,6 +105,29 @@ async function listStock(ctx, query) {
 }
 
 
+
+async function listStockMovements(ctx, query) {
+  const staffId = scopedAgent(ctx, query.staffId, 'agentInventory', 'view');
+  const filter = { ...dateFilter(query.from, query.to, 'createdAt') };
+  if (staffId) filter.staffId = staffId;
+  if (query.itemKey) filter.itemKey = query.itemKey;
+  if (query.status) filter.type = query.status;
+  const { page, limit, skip } = paging(query);
+  const [rows, total] = await Promise.all([
+    AgentStockMovement.find(filter).populate('staffId', 'name').sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+    AgentStockMovement.countDocuments(filter),
+  ]);
+  return {
+    movements: rows.map((m) => ({
+      id: m._id, staffId: m.staffId?._id || m.staffId, staffName: m.staffId?.name || '',
+      itemKey: m.itemKey, itemName: m.name, kind: m.kind, delta: m.delta,
+      before: m.before, after: m.after, unitCost: m.unitCost, type: m.type,
+      refKind: m.refKind, refId: m.refId, note: m.note || '', createdAt: m.createdAt,
+    })),
+    pagination: pageMeta(total, page, limit),
+  };
+}
+
 async function reconcileStock(ctx, body) {
   const canReconcileAll = hasAll(ctx, 'agentInventory', 'manageStock');
   if (!canReconcileAll && body.staffId && id(body.staffId) !== id(currentAgent(ctx))) {
@@ -329,7 +352,8 @@ async function listTransferRecipients(ctx) {
   const { resolve } = require('../middleware/permissions');
   const recipients = active.filter((staff) => {
     if (id(staff._id) === id(currentAgent(ctx))) return false;
-    return resolve({ role: staff.roleId, staff }).can('agentInventory', 'view');
+    const permissions = resolve({ role: staff.roleId, staff });
+    return permissions.can('agentInventory', 'view') && permissions.can('stockTransfers', 'receive');
   }).map((staff) => ({
     id: staff._id, name: staff.name, username: staff.userId?.username || '', role: staff.roleId?.name || '',
   }));
@@ -357,7 +381,7 @@ async function createTransfer(ctx, body) {
   if (!toStaff) throw E.notFound('Receiving employee is not active.');
   const receiverRole = await Role.findById(toStaff.roleId);
   const receiverPerms = require('../middleware/permissions').resolve({ role: receiverRole, staff: toStaff });
-  if (!receiverPerms.can('agentInventory', 'view')) throw E.forbidden('The receiving employee does not have Agent Inventory access.');
+  if (!receiverPerms.can('agentInventory', 'view') || !receiverPerms.can('stockTransfers', 'receive')) throw E.forbidden('The receiving employee must have Agent Inventory view and Stock Transfer receive access.');
   const linesIn = mergeLines(body.lines);
   const transferNumber = await nextNumber('agent-transfer', 'AFT', 6);
   return withTx(async (session) => {
@@ -607,7 +631,7 @@ async function pinTeamMessage(ctx, messageId, body) {
 }
 
 module.exports = {
-  listProductCatalog, listStock, reconcileStock, requestStock, listStockRequests, reviewStockRequest,
+  listProductCatalog, listStock, listStockMovements, reconcileStock, requestStock, listStockRequests, reviewStockRequest,
   createSale, listSales, monthlyReport, listTransfers, listTransferRecipients, createTransfer, decideTransfer,
   createFranchise, listFranchises, createFranchiseSupply, listFranchiseSupplies, addFranchisePayment,
   listTeamRooms, listTeamDirectory, createTeamRoom, listTeamMessages, postTeamMessage, pinTeamMessage,
