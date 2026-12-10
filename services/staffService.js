@@ -79,8 +79,8 @@ async function loadAssignableRole(ctx, roleId) {
 
 async function createStaff(ctx, body) {
   const role = await loadAssignableRole(ctx, body.roleId);
-  const email = body.email.toLowerCase();
-  if (await User.exists({ email })) throw E.conflict('A user with this email already exists.');
+  const email = String(body.email || '').trim().toLowerCase();
+  if (email && await User.exists({ email })) throw E.conflict('A user with this email already exists.');
   const baseUsername = String(body.username || body.name).toLowerCase().replace(/[^a-z0-9._-]+/g, '.').replace(/^[._-]+|[._-]+$/g, '').slice(0, 30);
   let username = baseUsername.length >= 3 ? baseUsername : `afsana.${Date.now().toString(36)}`;
   for (let suffix = 2; await User.exists({ username }); suffix += 1) {
@@ -90,10 +90,10 @@ async function createStaff(ctx, body) {
   const generated = body.password ? null : R.generatePassword();
   const passwordHash = await hash(body.password || generated);
   const staffId = await withTx(async (session) => {
-    const [user] = await User.create([{ kind: 'staff', email, username, passwordHash, mustChangePassword: true, passwordChangedAt: new Date() }], { session });
+    const [user] = await User.create([{ kind: 'staff', ...(email ? { email } : {}), username, passwordHash, mustChangePassword: true, passwordChangedAt: new Date() }], { session });
     const [staff] = await Staff.create([{ userId: user._id, name: body.name, roleId: role._id, workingHours: body.workingHours, deniedFields: body.deniedFields || [], createdBy: ctx.user._id }], { session });
     await PermissionHistory.create([{ staffId: staff._id, roleId: role._id, changedBy: ctx.user._id, change: 'role_assigned', after: { role: role.key } }], { session });
-    await audit(ctx, { action: 'staff.created', module: 'staff', recordId: staff._id, newValue: { email, username, name: body.name, role: role.key } }, session);
+    await audit(ctx, { action: 'staff.created', module: 'staff', recordId: staff._id, newValue: { email: email || null, username, name: body.name, role: role.key } }, session);
     return staff._id;
   });
   const staffRecord = await Staff.findById(staffId).lean();
