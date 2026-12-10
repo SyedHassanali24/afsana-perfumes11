@@ -82,7 +82,7 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
             {error && <p role="alert" className="text-sm text-danger bg-danger-soft rounded-sm px-3 py-2">{error}</p>}
             {meta.reason && <p className="text-sm text-ink-muted bg-bg rounded-sm px-3 py-2">{meta.reason}</p>}
             <Field label="Full name" error={errors.name}><Input value={v.name} error={!!errors.name} onChange={set("name")} /></Field>
-            <Field label="Username" error={errors.username} hint="This is the employee login ID"><Input value={v.username} disabled={false} error={!!errors.username} onChange={(e) => setV((x) => ({ ...x, username: e.target.value.toLowerCase().replace(/\\s+/g, "") }))} /></Field>
+            <Field label="Username" error={errors.username} hint="This is the employee login ID"><Input value={v.username} disabled={false} error={!!errors.username} onChange={(e) => setV((x) => ({ ...x, username: e.target.value.toLowerCase().replace(/\s+/g, "") }))} /></Field>
             <Field label="Email" error={errors.email} hint={isEdit ? "Email can't be changed" : "Used to sign in"}><Input type="email" value={v.email} disabled={isEdit} error={!!errors.email} onChange={set("email")} /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Role" error={errors.roleId}>
