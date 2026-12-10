@@ -104,6 +104,39 @@ async function listStock(ctx, query) {
   return { stock: rows.map(stockShape), summary, staffId: staffId || null };
 }
 
+
+async function reconcileStock(ctx, body) {
+  const scopedId = scopedAgent(ctx, body.staffId, 'agentInventory', 'manageStock');
+  const staffId = scopedId || (body.staffId ? objectId(body.staffId) : currentAgent(ctx));
+  if (!staffId) throw E.badRequest('Select an employee whose stock is being reconciled.');
+  return withTx(async (session) => {
+    const stock = await AgentStock.findOne({ staffId, itemKey: body.itemKey }).session(session);
+    if (!stock) throw E.notFound('The selected employee does not have this stock item.');
+    if (body.countedQuantity < (stock.reserved || 0)) {
+      throw E.conflict('The counted quantity cannot be lower than units reserved for pending transfers.');
+    }
+    const before = stock.quantity || 0;
+    const delta = body.countedQuantity - before;
+    if (delta === 0) return { adjustment: { staffId, itemKey: stock.itemKey, before, after: before, delta: 0, unchanged: true } };
+    const updated = await AgentStock.findOneAndUpdate(
+      { _id: stock._id, quantity: before, reserved: { $lte: body.countedQuantity } },
+      { $set: { quantity: body.countedQuantity, lastMovementAt: new Date() } },
+      { new: true, session },
+    );
+    if (!updated) throw E.conflict('Stock changed while reconciling. Refresh and try again.');
+    await AgentStockMovement.create([{
+      staffId, itemKey: stock.itemKey, kind: stock.kind, name: stock.name, variantId: stock.variantId,
+      delta, before, after: updated.quantity, unitCost: stock.unitCost, type: 'adjustment',
+      refKind: 'Manual', note: body.note, by: ctx.user._id,
+    }], { session });
+    await audit(ctx, {
+      action: 'agent_stock.reconciled', module: 'agentInventory', recordId: stock._id,
+      oldValue: { quantity: before }, newValue: { staffId, itemKey: stock.itemKey, quantity: updated.quantity, delta, note: body.note },
+    }, session);
+    return { adjustment: { staffId, itemKey: stock.itemKey, before, after: updated.quantity, delta, note: body.note } };
+  });
+}
+
 async function requestStock(ctx, body) {
   const staffId = currentAgent(ctx);
   if (!staffId) throw E.forbidden();
@@ -571,7 +604,7 @@ async function pinTeamMessage(ctx, messageId, body) {
 }
 
 module.exports = {
-  listProductCatalog, listStock, requestStock, listStockRequests, reviewStockRequest,
+  listProductCatalog, listStock, reconcileStock, requestStock, listStockRequests, reviewStockRequest,
   createSale, listSales, monthlyReport, listTransfers, listTransferRecipients, createTransfer, decideTransfer,
   createFranchise, listFranchises, createFranchiseSupply, listFranchiseSupplies, addFranchisePayment,
   listTeamRooms, listTeamDirectory, createTeamRoom, listTeamMessages, postTeamMessage, pinTeamMessage,
