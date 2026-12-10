@@ -1,7 +1,6 @@
 import {
-  Activity, ArrowLeftRight, BadgeDollarSign, BarChart3, Boxes, Building2, ChartNoAxesCombined,
-  ClipboardList, FileChartColumn, Gift, Globe2, KeyRound, LayoutDashboard, Megaphone,
-  Package, PackageCheck, PackageOpen, Palette, ReceiptText, Settings2, ShieldCheck,
+  Activity, ArrowLeftRight, BarChart3, Boxes, Building2, ClipboardList, FileText, Gift, Globe2,
+  KeyRound, LayoutDashboard, Megaphone, Package, Palette, Receipt, Settings, ShieldCheck,
   ShoppingBag, Store, Truck, Users, UsersRound, Wallet,
 } from "lucide-react";
 import { useAuth } from "../../src/auth/AuthContext";
@@ -11,35 +10,35 @@ const MODULE_META = {
   dashboard: [LayoutDashboard, "Dashboard and daily overview", "violet"],
   analytics: [BarChart3, "Core business analytics", "violet"],
   websiteAnalytics: [Globe2, "Website visits, sessions and traffic sources", "blue"],
-  salesAnalytics: [ChartNoAxesCombined, "Orders, revenue and sales performance", "amber"],
-  productAnalytics: [PackageSearchIcon, "Product views and best-selling products", "rose"],
+  salesAnalytics: [BarChart3, "Orders, revenue and sales performance", "amber"],
+  productAnalytics: [Package, "Product views and best-selling products", "rose"],
   customerAnalytics: [UsersRound, "Customer activity and returning customers", "blue"],
-  reports: [FileChartColumn, "Exports and business reports", "slate"],
+  reports: [FileText, "Exports and business reports", "slate"],
   products: [Package, "Product catalogue and product details", "violet"],
   categories: [Boxes, "Categories and catalogue structure", "violet"],
   collections: [Gift, "Collections and merchandising", "rose"],
   brands: [Palette, "Brand catalogue", "violet"],
-  inventory: [WarehouseIcon, "Main website stock", "amber"],
+  inventory: [Boxes, "Main website stock", "amber"],
   suppliers: [Truck, "Supplier records", "blue"],
   purchaseOrders: [ReceiptText, "Purchase orders and receiving", "amber"],
   orders: [ShoppingBag, "Customer orders", "violet"],
   shipping: [Truck, "Dispatch and delivery", "blue"],
   payments: [Wallet, "Payment records", "green"],
-  returns: [PackageOpen, "Returns handling", "amber"],
-  refunds: [BadgeDollarSign, "Customer refunds", "amber"],
+  returns: [Package, "Returns handling", "amber"],
+  refunds: [Wallet, "Customer refunds", "amber"],
   customers: [Users, "Customer profiles", "blue"],
   coupons: [Gift, "Discounts and coupons", "rose"],
   campaigns: [Megaphone, "Marketing campaigns", "rose"],
   finance: [Wallet, "Accounts and financial overview", "green"],
   expenses: [ReceiptText, "Business expenses", "amber"],
-  profit: [BadgeDollarSign, "Cost and profit information", "green"],
+  profit: [Wallet, "Cost and profit information", "green"],
   staff: [UsersRound, "Employee accounts and profiles", "blue"],
   roles: [ShieldCheck, "Roles and access templates", "violet"],
   permissions: [KeyRound, "Permission catalogue", "violet"],
   temporaryAccess: [KeyRound, "Temporary access rules", "violet"],
   sessions: [ShieldCheck, "Signed-in devices and sessions", "blue"],
   auditLogs: [ClipboardList, "Activity history and audit trail", "slate"],
-  agentInventory: [PackageCheck, "Assigned perfumes, bags and boxes", "amber"],
+  agentInventory: [Package, "Assigned perfumes, bags and boxes", "amber"],
   agentSales: [ShoppingBag, "Direct customer sales and agent profit", "green"],
   stockTransfers: [ArrowLeftRight, "Transfers between agents", "blue"],
   franchises: [Building2, "Your franchise and retailer network", "violet"],
@@ -48,12 +47,9 @@ const MODULE_META = {
   homepage: [LayoutDashboard, "Homepage content", "violet"],
   banners: [Palette, "Campaign banners", "rose"],
   pages: [ClipboardList, "Website pages and content", "violet"],
-  settings: [Settings2, "Store and system settings", "slate"],
+  settings: [Settings, "Store and system settings", "slate"],
   backup: [ShieldCheck, "Data backup and restore", "slate"],
 };
-const PackageSearchIcon = Package;
-const WarehouseIcon = Boxes;
-
 const ACTION_LABELS = {
   view: "View", create: "Add", edit: "Edit", delete: "Delete", restore: "Restore",
   export: "Export", import: "Import", approve: "Approve", reject: "Reject",
@@ -103,9 +99,11 @@ export default function PermissionMatrix({ catalog, grants, onChange, readOnly }
   };
   const setScope = (m, kind) => write(m, [...actionsOf(m)], { kind, values: [] });
   const highRisk = new Set(catalog?.highRisk || []);
-  const allowedActions = (m) => ACTIONS_BY_MODULE[m] || catalog.actions.filter((a) =>
-    ["view","create","edit","delete","restore","export","import","approve","reject","publish","archive","managePrice","manageStock","manageImages","manageSeo","refund","changeStatus"].includes(a)
-  );
+  const allowedActions = (m) => {
+    const existing = [...actionsOf(m)];
+    const base = ACTIONS_BY_MODULE[m] || ["view", "create", "edit", "delete", "export"];
+    return [...new Set([...base, ...existing])].filter((a) => (catalog?.actions || []).includes(a));
+  };
   const isChecked = (m, a) => actionsOf(m).has(a);
   const hasAny = (m) => actionsOf(m).size > 0;
 
