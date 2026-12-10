@@ -25,7 +25,11 @@ async function summary(q, scopes, denied, now = new Date()) {
   return { range: { key: range.key, from: D.pktDateKey(range.from), to: D.pktDateKey(new Date(range.to.getTime() - 1)) }, ...R.summarize({ orders, refunds, items, expenses, hideProfit: hide }) };
 }
 
-const shape = (e) => ({ _id: e._id, category: e.category, amount: e.amount, date: D.pktDateKey(new Date(e.date)), description: e.description || '' });
+const shape = (e) => ({
+  _id: e._id, category: e.category, amount: e.amount,
+  date: D.pktDateKey(new Date(e.date)), description: e.description || '',
+  sourceType: e.sourceType || 'manual',
+});
 function expenseFilter(q) {
   const f = {};
   if (q.category) f.category = q.category;
@@ -64,6 +68,9 @@ async function findExpense(id) {
 async function updateExpense(ctx, id, body, scopes) {
   needAll(scopes);
   const before = await findExpense(id);
+  if (before.sourceType === 'employee_payroll') {
+    throw E.conflict('Payroll-generated salary expenses are managed through payroll payments.');
+  }
   const set = {};
   for (const k of ['category', 'amount', 'description']) if (body[k] !== undefined) set[k] = body[k];
   if (body.date !== undefined) set.date = R.dayStart(body.date);
@@ -74,6 +81,9 @@ async function updateExpense(ctx, id, body, scopes) {
 async function deleteExpense(ctx, id, scopes) {
   needAll(scopes);
   const before = await findExpense(id);
+  if (before.sourceType === 'employee_payroll') {
+    throw E.conflict('Payroll-generated salary expenses are managed through payroll payments.');
+  }
   await Expense.deleteOne({ _id: id });
   await audit(ctx, { action: 'expense.deleted', module: 'expenses', recordId: id, oldValue: shape(before) });
   return {};
