@@ -130,3 +130,10 @@ test('incoming stock receipt uses its own receive permission', () => {
   assert.ok(route);
   assert.deepEqual(route.permission, ['stockTransfers', 'receive']);
 });
+
+test('stock movement history is protected by agent inventory view access', () => {
+  const route = (groups['agent-operations']?.routes || []).find((item) => item.method === 'GET' && item.path === '/stock/movements');
+  assert.ok(route);
+  assert.deepEqual(route.permission, ['agentInventory', 'view']);
+  assert.ok(route.query);
+});
