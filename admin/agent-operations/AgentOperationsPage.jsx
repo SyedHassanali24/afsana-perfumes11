@@ -138,7 +138,8 @@ export default function AgentOperationsPage() {
     if (!selectedStockItem) return setError("Choose an item from your available stock.");
     submit(employeeOpsApi.createSale, {
       customer: { name: sale.customerName, phone: sale.customerPhone, email: sale.customerEmail || undefined },
-      lines: [{ itemKey: sale.itemKey, quantity: Number(sale.quantity), unitPrice: Number(sale.unitPrice) }],\n      ...(sale.amountReceived === "" ? {} : { amountReceived: Number(sale.amountReceived) }),
+      lines: [{ itemKey: sale.itemKey, quantity: Number(sale.quantity), unitPrice: Number(sale.unitPrice) }],
+      ...(sale.amountReceived === "" ? {} : { amountReceived: Number(sale.amountReceived) }),
     }, "Sale saved. Stock and profit have been updated.");
     setSale({ itemKey: "", quantity: 1, unitPrice: "", customerName: "", customerPhone: "", customerEmail: "" });
   };
