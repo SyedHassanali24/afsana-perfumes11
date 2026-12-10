@@ -45,7 +45,7 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
     const er = {};
     if (v.name.trim().length < 2) er.name = "Name is required.";
     if (!/^[a-z0-9._-]{3,30}$/i.test(v.username.trim())) er.username = "Use 3–30 letters, numbers, dots, underscores or hyphens.";
-    if (!isEdit && !/^\S+@\S+\.\S+$/.test(v.email)) er.email = "Enter a valid email.";
+    if (!isEdit && v.email.trim() && !/^\S+@\S+\.\S+$/.test(v.email)) er.email = "Enter a valid email.";
     if (!isEdit && !v.roleId) er.roleId = "Choose a role.";
     if (!isEdit && v.password && (v.password.length < 10 || !/[A-Za-z]/.test(v.password) || !/\d/.test(v.password))) er.password = "At least 10 characters with letters and numbers, or leave blank.";
     if (v.wh.enabled && (!v.wh.days.length || !v.wh.start || !v.wh.end)) er.wh = "Choose days and hours.";
@@ -61,7 +61,7 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
         if (!accessLocked) Object.assign(body, { roleId: v.roleId, status: v.status, deniedFields: v.deniedFields, workingHours: v.wh.enabled ? v.wh : { enabled: false } });
         result = await staffApi.update(staffId, body);
       } else {
-        result = await staffApi.create({ name: v.name.trim(), username: v.username.trim().toLowerCase(), email: v.email.trim(), roleId: v.roleId, ...(v.password ? { password: v.password } : {}), deniedFields: v.deniedFields, ...(v.wh.enabled ? { workingHours: v.wh } : {}), confirmPassword: pw });
+        result = await staffApi.create({ name: v.name.trim(), username: v.username.trim().toLowerCase(), email: v.email.trim() || undefined, roleId: v.roleId, ...(v.password ? { password: v.password } : {}), deniedFields: v.deniedFields, ...(v.wh.enabled ? { workingHours: v.wh } : {}), confirmPassword: pw });
       }
       onSaved(result);
     } catch (err) {
@@ -83,7 +83,7 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
             {meta.reason && <p className="text-sm text-ink-muted bg-bg rounded-sm px-3 py-2">{meta.reason}</p>}
             <Field label="Full name" error={errors.name}><Input value={v.name} error={!!errors.name} onChange={set("name")} /></Field>
             <Field label="Username" error={errors.username} hint="This is the employee login ID"><Input value={v.username} disabled={false} error={!!errors.username} onChange={(e) => setV((x) => ({ ...x, username: e.target.value.toLowerCase().replace(/\s+/g, "") }))} /></Field>
-            <Field label="Email" error={errors.email} hint={isEdit ? "Email can't be changed" : "Used to sign in"}><Input type="email" value={v.email} disabled={isEdit} error={!!errors.email} onChange={set("email")} /></Field>
+            <Field label="Email" error={errors.email} hint={isEdit ? "Email cannot be changed" : "Optional. Username is used to sign in."}><Input type="email" value={v.email} disabled={isEdit} error={!!errors.email} onChange={set("email")} /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Role" error={errors.roleId}>
                 <Select value={v.roleId} disabled={accessLocked} error={!!errors.roleId} onChange={set("roleId")}>
@@ -96,7 +96,7 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
             </div>
             {!isEdit && (
               <Field label="Password" error={errors.password} hint="Leave blank to generate a one-time password. They must change it at first sign-in.">
-                <Input type="text" autoComplete="off" value={v.password} error={!!errors.password} onChange={set("password")} />
+                <Input type="password" autoComplete="new-password" value={v.password} error={!!errors.password} onChange={set("password")} />
               </Field>
             )}
             <div className="border-t border-border pt-4 space-y-3">
