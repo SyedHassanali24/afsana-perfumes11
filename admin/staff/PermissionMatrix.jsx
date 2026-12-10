@@ -1,12 +1,90 @@
-import { Check } from "../components/FormFields";
+import {
+  Activity, ArrowLeftRight, BadgeDollarSign, BarChart3, Boxes, Building2, ChartNoAxesCombined,
+  ClipboardList, FileChartColumn, Gift, Globe2, KeyRound, LayoutDashboard, Megaphone,
+  Package, PackageCheck, PackageOpen, Palette, ReceiptText, Settings2, ShieldCheck,
+  ShoppingBag, Store, Truck, Users, UsersRound, Wallet,
+} from "lucide-react";
 import { useAuth } from "../../src/auth/AuthContext";
 import { human } from "../../src/auth/fieldLabels";
 
-const SIMPLE_SCOPES = [["all", "All records"], ["createdByMe", "Only created by them"], ["assigned", "Only assigned to them"]];
+const MODULE_META = {
+  dashboard: [LayoutDashboard, "Dashboard and daily overview", "violet"],
+  analytics: [BarChart3, "Core business analytics", "violet"],
+  websiteAnalytics: [Globe2, "Website visits, sessions and traffic sources", "blue"],
+  salesAnalytics: [ChartNoAxesCombined, "Orders, revenue and sales performance", "amber"],
+  productAnalytics: [PackageSearchIcon, "Product views and best-selling products", "rose"],
+  customerAnalytics: [UsersRound, "Customer activity and returning customers", "blue"],
+  reports: [FileChartColumn, "Exports and business reports", "slate"],
+  products: [Package, "Product catalogue and product details", "violet"],
+  categories: [Boxes, "Categories and catalogue structure", "violet"],
+  collections: [Gift, "Collections and merchandising", "rose"],
+  brands: [Palette, "Brand catalogue", "violet"],
+  inventory: [WarehouseIcon, "Main website stock", "amber"],
+  suppliers: [Truck, "Supplier records", "blue"],
+  purchaseOrders: [ReceiptText, "Purchase orders and receiving", "amber"],
+  orders: [ShoppingBag, "Customer orders", "violet"],
+  shipping: [Truck, "Dispatch and delivery", "blue"],
+  payments: [Wallet, "Payment records", "green"],
+  returns: [PackageOpen, "Returns handling", "amber"],
+  refunds: [BadgeDollarSign, "Customer refunds", "amber"],
+  customers: [Users, "Customer profiles", "blue"],
+  coupons: [Gift, "Discounts and coupons", "rose"],
+  campaigns: [Megaphone, "Marketing campaigns", "rose"],
+  finance: [Wallet, "Accounts and financial overview", "green"],
+  expenses: [ReceiptText, "Business expenses", "amber"],
+  profit: [BadgeDollarSign, "Cost and profit information", "green"],
+  staff: [UsersRound, "Employee accounts and profiles", "blue"],
+  roles: [ShieldCheck, "Roles and access templates", "violet"],
+  permissions: [KeyRound, "Permission catalogue", "violet"],
+  temporaryAccess: [KeyRound, "Temporary access rules", "violet"],
+  sessions: [ShieldCheck, "Signed-in devices and sessions", "blue"],
+  auditLogs: [ClipboardList, "Activity history and audit trail", "slate"],
+  agentInventory: [PackageCheck, "Assigned perfumes, bags and boxes", "amber"],
+  agentSales: [ShoppingBag, "Direct customer sales and agent profit", "green"],
+  stockTransfers: [ArrowLeftRight, "Transfers between agents", "blue"],
+  franchises: [Building2, "Your franchise and retailer network", "violet"],
+  franchiseSupplies: [Store, "Franchise supply, ledger and balances", "amber"],
+  teamRoom: [Users, "Internal team room and shared notes", "blue"],
+  homepage: [LayoutDashboard, "Homepage content", "violet"],
+  banners: [Palette, "Campaign banners", "rose"],
+  pages: [ClipboardList, "Website pages and content", "violet"],
+  settings: [Settings2, "Store and system settings", "slate"],
+  backup: [ShieldCheck, "Data backup and restore", "slate"],
+};
+const PackageSearchIcon = Package;
+const WarehouseIcon = Boxes;
+
+const ACTION_LABELS = {
+  view: "View", create: "Add", edit: "Edit", delete: "Delete", restore: "Restore",
+  export: "Export", import: "Import", approve: "Approve", reject: "Reject",
+  publish: "Publish", archive: "Archive", managePrice: "Manage price",
+  manageStock: "Manage stock", manageImages: "Manage images", manageSeo: "Manage SEO",
+  refund: "Refund", changeStatus: "Change status",
+};
+const ACTIONS_BY_MODULE = {
+  websiteAnalytics: ["view", "export"],
+  salesAnalytics: ["view", "export"],
+  productAnalytics: ["view", "export"],
+  customerAnalytics: ["view", "export"],
+  agentInventory: ["view", "create", "edit", "approve", "manageStock"],
+  agentSales: ["view", "create", "edit", "export"],
+  stockTransfers: ["view", "create", "approve", "reject"],
+  franchises: ["view", "create", "edit", "delete"],
+  franchiseSupplies: ["view", "create", "edit", "approve"],
+  teamRoom: ["view", "create", "edit", "delete"],
+};
+const TONES = {
+  violet: "bg-[#f0ecff] text-[#7157c9]",
+  blue: "bg-[#eaf2ff] text-[#3d6fb5]",
+  amber: "bg-[#fff4e2] text-[#aa741e]",
+  rose: "bg-[#fff0f4] text-[#bd5e82]",
+  green: "bg-[#eaf6ef] text-[#287b55]",
+  slate: "bg-[#eef0f4] text-[#586174]",
+};
 
 /**
- * grants: [{ module, actions[], scope:{kind,values} }]   onChange(nextGrants)
- * Checkboxes for access the current user doesn't hold are disabled (server enforces this too).
+ * Visual permission cards with one accessible on/off switch per action.
+ * Server authorization remains authoritative; the client only controls the editor UX.
  */
 export default function PermissionMatrix({ catalog, grants, onChange, readOnly }) {
   const { can } = useAuth();
@@ -18,61 +96,103 @@ export default function PermissionMatrix({ catalog, grants, onChange, readOnly }
     const rest = grants.filter((g) => g.module !== m);
     onChange(actions.length ? [...rest, { module: m, actions, scope }] : rest);
   };
-  const toggle = (m, a, on) => { const s = actionsOf(m); on ? s.add(a) : s.delete(a); write(m, [...s], scopeOf(m)); };
+  const toggle = (m, a, on) => {
+    const next = actionsOf(m);
+    if (on) next.add(a); else next.delete(a);
+    write(m, [...next], scopeOf(m));
+  };
   const setScope = (m, kind) => write(m, [...actionsOf(m)], { kind, values: [] });
-  const risky = new Set(catalog.highRisk);
-
-  return (
-    <div className="overflow-x-auto border border-border rounded-sm">
-      <table className="min-w-full text-xs">
-        <thead>
-          <tr className="border-b border-border bg-bg">
-            <th className="sticky left-0 bg-bg text-left font-medium text-ink-muted py-2 px-3 min-w-[9rem]">Module</th>
-            {catalog.actions.map((a) => <th key={a} className="font-medium text-ink-muted py-2 px-2 whitespace-nowrap">{human(a)}</th>)}
-            <th className="font-medium text-ink-muted py-2 px-3 text-left">Applies to</th>
-          </tr>
-        </thead>
-        <tbody>
-          {catalog.groups.map((grp) => (
-            <Group key={grp.label} label={grp.label} cols={catalog.actions.length + 2}>
-              {grp.modules.map((m) => {
-                const has = actionsOf(m);
-                const scope = scopeOf(m);
-                return (
-                  <tr key={m} className="border-b border-border/60 last:border-0">
-                    <td className="sticky left-0 bg-surface py-1.5 px-3 text-ink whitespace-nowrap">{human(m)}</td>
-                    {catalog.actions.map((a) => (
-                      <td key={a} className="text-center px-2">
-                        <Check label="" checked={has.has(a)} disabled={readOnly || !can(`${m}.${a}`)}
-                          title={`${m}.${a}${risky.has(`${m}.${a}`) ? " (high risk: asks for a password)" : ""}${!can(`${m}.${a}`) ? " (you don't have this access)" : ""}`}
-                          onChange={(on) => toggle(m, a, on)} className={risky.has(`${m}.${a}`) ? "outline outline-1 outline-[var(--warning)] rounded-sm" : ""} />
-                      </td>
-                    ))}
-                    <td className="px-3">
-                      {has.size > 0 && (
-                        <select value={scope.kind} disabled={readOnly} onChange={(e) => setScope(m, e.target.value)}
-                          className="bg-bg border border-border rounded-sm px-1.5 py-1 text-xs text-ink">
-                          {SIMPLE_SCOPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                          {!SIMPLE_SCOPES.some(([k]) => k === scope.kind) && <option value={scope.kind}>{human(scope.kind)}{scope.values.length ? `: ${scope.values.length}` : ""}</option>}
-                        </select>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </Group>
-          ))}
-        </tbody>
-      </table>
-    </div>
+  const highRisk = new Set(catalog?.highRisk || []);
+  const allowedActions = (m) => ACTIONS_BY_MODULE[m] || catalog.actions.filter((a) =>
+    ["view","create","edit","delete","restore","export","import","approve","reject","publish","archive","managePrice","manageStock","manageImages","manageSeo","refund","changeStatus"].includes(a)
   );
-}
+  const isChecked = (m, a) => actionsOf(m).has(a);
+  const hasAny = (m) => actionsOf(m).size > 0;
 
-function Group({ label, cols, children }) {
   return (
-    <>
-      <tr><td colSpan={cols} className="bg-bg text-ink-muted font-medium py-1.5 px-3 border-b border-border">{label}</td></tr>
-      {children}
-    </>
+    <div className="space-y-7">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-bg/70 px-4 py-3">
+        <div>
+          <p className="text-sm font-semibold text-ink">Access controls</p>
+          <p className="mt-1 text-xs text-ink-muted">Har feature ka access alag se on ya off karein. Changes save karne par server par bhi enforce honge.</p>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-ink-muted">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#7c66d6]" /> ON
+          <span className="ml-2 h-2.5 w-2.5 rounded-full bg-[#a9a5b2]" /> OFF
+        </div>
+      </div>
+      {(catalog?.groups || []).map((group) => (
+        <section key={group.label} className="space-y-3">
+          <div className="flex items-end justify-between gap-3 border-b border-border pb-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-ink-muted">{group.label}</p>
+              <p className="mt-1 text-sm text-ink-muted">Choose the exact features this role can use.</p>
+            </div>
+            <span className="text-xs tabular-nums text-ink-muted">{group.modules.length} areas</span>
+          </div>
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            {group.modules.map((m) => {
+              const [Icon, description, tone] = MODULE_META[m] || [Package, "Module access and actions", "slate"];
+              const actions = allowedActions(m);
+              const scope = scopeOf(m);
+              return (
+                <article key={m} className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-5 shadow-sm">
+                  <div className="flex items-start gap-3">
+                    <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${TONES[tone] || TONES.slate}`}>
+                      <Icon className="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-base font-semibold text-ink">{human(m)}</h4>
+                      <p className="mt-1 text-sm leading-5 text-ink-muted">{description}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-ink-muted">
+                      {hasAny(m) ? `${actions.filter((a) => isChecked(m,a)).length} ON` : "No access"}
+                    </span>
+                  </div>
+                  <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {actions.map((a) => {
+                      const checked = isChecked(m, a);
+                      const canGrant = can(`${m}.${a}`);
+                      const locked = readOnly || !canGrant;
+                      const risky = highRisk.has(`${m}.${a}`);
+                      return (
+                        <div key={a} className={`flex min-h-[58px] items-center justify-between gap-2 rounded-xl border px-3 py-2 ${checked ? "border-[#8a76d8]/50 bg-[#f7f4ff]" : "border-border bg-bg/60"} `}>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-ink">{ACTION_LABELS[a] || human(a)}</p>
+                            {risky && <p className="mt-0.5 text-[10px] text-amber-700">Password confirmation</p>}
+                          </div>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={checked}
+                            aria-label={`${human(m)}: ${ACTION_LABELS[a] || human(a)}`}
+                            title={locked ? "You cannot grant a permission you do not have." : undefined}
+                            disabled={locked}
+                            onClick={() => toggle(m, a, !checked)}
+                            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8a76d8] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 ${checked ? "bg-[#7157c9]" : "bg-[#aaa5b2]"}`}
+                          >
+                            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-6" : "translate-x-1"}`} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {hasAny(m) && (
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                      <label className="text-xs font-medium text-ink-muted" htmlFor={`scope-${m}`}>Records this access applies to</label>
+                      <select id={`scope-${m}`} value={scope.kind} disabled={readOnly}
+                        onChange={(e) => setScope(m, e.target.value)}
+                        className="max-w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink disabled:opacity-50">
+                        {[["all","All permitted records"],["createdByMe","Created by this person"],["assigned","Assigned to this person"],["cities","Selected cities"],["categories","Selected categories"],["products","Selected products"],["stores","Selected stores"]].map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+                      </select>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 }
