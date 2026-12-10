@@ -322,7 +322,7 @@ async function monthlyReport(ctx, query) {
   const match = { soldAt: { $gte: from, $lt: to } };
   const franchiseMatch = { suppliedAt: { $gte: from, $lt: to } };
   if (staffId) { match.staffId = staffId; franchiseMatch.agentStaffId = staffId; }
-  const [direct, directByAgent, wholesale, wholesaleByAgent] = await Promise.all([
+  const [direct, wholesale, directByAgent, wholesaleByAgent] = await Promise.all([
     AgentSale.aggregate([{ $match: match }, { $group: { _id: null, sales: { $sum: 1 }, units: { $sum: { $sum: '$lines.quantity' } }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, customers: { $addToSet: '$customer.phone' } } }]),
     includeFranchise ? FranchiseSupply.aggregate([{ $match: franchiseMatch }, { $group: { _id: null, supplies: { $sum: 1 }, units: { $sum: { $sum: '$lines.quantity' } }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, outstanding: { $sum: '$balanceDue' }, paid: { $sum: '$paidAmount' } } }]) : Promise.resolve([]),
     AgentSale.aggregate([{ $match: match }, { $group: { _id: '$staffId', sales: { $sum: 1 }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, customers: { $addToSet: '$customer.phone' } } }]),
