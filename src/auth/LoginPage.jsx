@@ -43,8 +43,8 @@ function ResetPasswordDialog({ reset, setReset, error, setError, busy, onForgot,
 
         {reset.step === 1 && (
           <label className="mt-6 block text-xs font-semibold text-[#514765]">
-            Staff email address
-            <input className={inputClass} type="email" autoComplete="email" required autoFocus value={reset.email} onChange={e => setReset(v => ({ ...v, email: e.target.value }))} placeholder="you@afsana.com" />
+            Username or email
+            <input className={inputClass} type="text" autoComplete="username" required autoFocus value={reset.email} onChange={e => setReset(v => ({ ...v, email: e.target.value }))} placeholder="Enter username or email" />
           </label>
         )}
         {reset.step === 2 && (
@@ -139,7 +139,7 @@ export default function LoginPage() {
     try {
       const result = await login(form.email.trim(), form.password, turnstileToken);
       if (result?.requiresTwoFactor) {
-        setTwoFactor({ email: form.email.trim(), challengeId: result.challengeId, otp: '' });
+        setTwoFactor({ email: result.email || form.email.trim(), challengeId: result.challengeId, otp: '' });
         return;
       }
       navigate(from, { replace: true });
