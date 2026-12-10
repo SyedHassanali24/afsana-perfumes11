@@ -38,6 +38,7 @@ for (const d of dirs) {
 const STAFF_NO_PERMISSION = new Set([
   'notifications GET /admin', 'notifications POST /admin/read-all', 'notifications POST /admin/:id/read',
   'permissions GET /catalog',   // static labels only
+  'analytics GET /insights',   // handler enforces one of the four analytics-specific view permissions
   'media POST /admin',          // checks "can upload for any content module" inside the handler
   'media POST /profile',        // signed-in staff may upload their own avatar only
 ]);
