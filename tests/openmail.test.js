@@ -118,3 +118,18 @@ test('OpenMail configuration is required before any network call', async () => {
   );
   assert.equal(calls, 0);
 });
+
+
+test('OpenMail provider diagnostics redact credentials, email addresses, and long opaque IDs', () => {
+  const { safeProviderErrorMessage } = require('../services/otpMailer');
+  const safe = safeProviderErrorMessage(new Error(
+    'HTTP 403 Bearer secret-token om_live_123456 customer@example.com id=0123456789abcdef0123456789abcdef\\nblocked',
+  ));
+  assert.match(safe, /HTTP 403/);
+  assert.match(safe, /Bearer \\[redacted\\]/);
+  assert.match(safe, /\\[redacted-openmail-key\\]/);
+  assert.match(safe, /\\[redacted-email\\]/);
+  assert.match(safe, /\\[redacted-token\\]/);
+  assert.doesNotMatch(safe, /secret-token|om_live_123456|customer@example.com|0123456789abcdef/);
+  assert.doesNotMatch(safe, /\\n/);
+});
