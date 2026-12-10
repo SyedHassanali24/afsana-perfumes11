@@ -13,7 +13,7 @@ const idempotencyRecordSchema = new Schema({
   expiresAt: { type: Date, required: true },
 }, { timestamps: true });
 
-idempotencyRecordSchema.index({ storeId: 1, scope: 1, key: 1 }, { unique: true });
+idempotencyRecordSchema.index({ storeId: 1, actorId: 1, scope: 1, key: 1 }, { unique: true });
 idempotencyRecordSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 storeScoped(idempotencyRecordSchema);
 
