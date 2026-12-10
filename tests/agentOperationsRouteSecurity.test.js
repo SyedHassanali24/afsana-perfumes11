@@ -18,3 +18,15 @@ test('Team Room directory passes the signed-in request context for scope enforce
   assert.match(route, /permission: \['teamRoom', 'create'\]/);
   assert.match(route, /handler: \(\{ ctx \}\) => T\.listTeamDirectory\(ctx\)/);
 });
+
+test('stock, payment, commission and payroll write routes forward idempotency keys', () => {
+  const sources = [
+    ['agent-operations/index.js', ['T.createSale(ctx, body, req.headers', 'T.createTransfer(ctx, body, req.headers', 'T.createFranchiseSupply(ctx, body, req.headers', 'T.addFranchisePayment(ctx, params.id, body, req.headers']],
+    ['agent-commissions/index.js', ['C.settle(ctx, body, req.headers']],
+    ['employee-payroll/index.js', ['P.recordPayment(ctx, params.period, body, req.headers']],
+  ];
+  for (const [file, patterns] of sources) {
+    const source = fs.readFileSync(path.join(__dirname, '../cloudflare/api', file), 'utf8');
+    for (const pattern of patterns) assert.ok(source.includes(pattern), file + ' must forward ' + pattern);
+  }
+});
