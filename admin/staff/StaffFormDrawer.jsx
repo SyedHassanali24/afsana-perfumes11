@@ -29,7 +29,8 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
       if (!live) return;
       const self = String(s.userId) === String(user?.id);
       setMeta(s.role?.isUnrestricted ? { locked: true, reason: "The Owner account can't be changed here." } : self ? { locked: true, reason: "You can't change your own role or access. Ask another admin." } : { locked: false, reason: "" });
-      setV({ ...EMPTY, name: s.name, username: s.username || "", email: s.email, roleId: s.role?.id || "", status: s.status, deniedFields: s.deniedFields || [], wh: { ...EMPTY.wh, ...(s.workingHours || {}), days: s.workingHours?.days?.length ? s.workingHours.days : EMPTY.wh.days } });
+      const suggestedUsername = String(s.username || s.name || s.email?.split("@")[0] || "afsana.user").toLowerCase().replace(/[^a-z0-9._-]+/g, ".").replace(/^[._-]+|[._-]+$/g, "").slice(0, 30);
+      setV({ ...EMPTY, name: s.name, username: suggestedUsername.length >= 3 ? suggestedUsername : `afsana.${suggestedUsername}`, email: s.email, roleId: s.role?.id || "", status: s.status, deniedFields: s.deniedFields || [], wh: { ...EMPTY.wh, ...(s.workingHours || {}), days: s.workingHours?.days?.length ? s.workingHours.days : EMPTY.wh.days } });
     }).catch((e) => live && setError(e.message)).finally(() => live && setLoading(false));
     return () => { live = false; };
   }, [open, staffId, roles, user]);
