@@ -39,7 +39,7 @@ test("Preview requires an explicit staging MongoDB URI", () => {
       AFSANA_ENVIRONMENT: "preview",
       MONGODB_PREVIEW_DB_NAME: "afsana_preview_employee_ops",
     }),
-    /dedicated staging MONGODB_URI/i,
+    /\/dedicated MONGODB_PREVIEW_URI\/i/,
   );
 });
 
@@ -47,4 +47,17 @@ test("Production keeps the configured live database default", () => {
   const config = getMongoDatabaseConfig({ MONGODB_URI: "mongodb+srv://live.example.invalid" });
   assert.equal(config.dbName, "afsana_live");
   assert.equal(config.isPreview, false);
+});
+
+test("Preview refuses a staging secret that is identical to the production URI", () => {
+  const uri = "mongodb+srv://shared.example.invalid";
+  assert.throws(
+    () => getMongoDatabaseConfig({
+      AFSANA_ENVIRONMENT: "preview",
+      MONGODB_PREVIEW_DB_NAME: "afsana_preview_employee_ops",
+      MONGODB_PREVIEW_URI: uri,
+      MONGODB_URI: uri,
+    }),
+    /must be separate from the production MONGODB_URI/i,
+  );
 });
