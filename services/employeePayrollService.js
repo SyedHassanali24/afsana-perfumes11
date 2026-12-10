@@ -1,5 +1,5 @@
 const {
-  EmployeeSalaryRule, EmployeePayrollRun, EmployeePayrollPayment, Staff, nextNumber,
+  EmployeeSalaryRule, EmployeePayrollRun, EmployeePayrollPayment, Staff, Expense, nextNumber,
 } = require('../database/models');
 const { E } = require('../middleware/errors');
 const { withTx } = require('./tx');
@@ -234,6 +234,13 @@ async function recordPayment(ctx, period, body) {
       amount: roundMoney(body.amount), method: body.method,
       reference: body.reference || '', note: body.note || '',
       paidBy: ctx.user._id, paidAt: new Date(),
+    }], { session });
+    // Post each actual disbursement as a salary expense in the same transaction.
+    // Partial payments therefore appear in Finance only when they are recorded.
+    await Expense.create([{
+      category: 'Salaries', amount: payment.amount, date: payment.paidAt,
+      description: `Payroll ${period} · ${item.staffName} · ${paymentNumber}`,
+      createdBy: ctx.user._id, sourceType: 'employee_payroll', sourceId: payment._id,
     }], { session });
     item.paidAmount = roundMoney(item.paidAmount + payment.amount);
     item.paymentStatus = item.paidAmount >= item.netPay ? 'Paid' : item.paidAmount > 0 ? 'Partially Paid' : 'Pending';
