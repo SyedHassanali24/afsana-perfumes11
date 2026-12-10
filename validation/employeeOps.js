@@ -16,6 +16,13 @@ const stockRequestBody = z.object({
   lines: z.array(agentLine).min(1).max(30),
   requestNote: z.string().trim().max(500).optional(),
 });
+const stockReconcileBody = z.object({
+  staffId: objectId.optional(),
+  itemKey,
+  countedQuantity: z.number().int().min(0).max(1000000),
+  note: z.string().trim().min(3).max(500),
+  confirmPassword: z.string().min(1).max(128),
+});
 const stockReviewBody = z.object({
   decision: z.enum(['approve', 'reject']),
   note: z.string().trim().max(500).optional(),
@@ -84,6 +91,6 @@ const query = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 module.exports = {
-  stockRequestBody, stockReviewBody, saleBody, transferBody, transferDecisionBody,
+  stockRequestBody, stockReviewBody, stockReconcileBody, saleBody, transferBody, transferDecisionBody,
   franchiseBody, franchiseSupplyBody, paymentBody, teamRoomBody, teamMessageBody, pinBody, query,
 };
