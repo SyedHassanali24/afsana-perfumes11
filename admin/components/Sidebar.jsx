@@ -35,7 +35,7 @@ const NAV_GROUPS = [
     { label: "Finance", icon: Landmark, href: "/admin/finance", permission: "finance.view" },
     { label: "Virtual Accountant", icon: Calculator, href: "/admin/accountant", permission: "finance.view" },
     { label: "Staff & roles", icon: ShieldCheck, href: "/admin/staff", permission: "staff.view" },
-    { label: "Agent operations", icon: UsersRound, href: "/admin/agent-operations", permissions: ["agentInventory.view", "agentSales.view", "stockTransfers.view", "franchises.view", "franchiseSupplies.view", "teamRoom.view", "agentCommissions.view", "businessPeriods.view"] },
+    { label: "Agent operations", icon: UsersRound, href: "/admin/agent-operations", permissions: ["agentInventory.view", "agentSales.view", "stockTransfers.view", "franchises.view", "franchiseSupplies.view", "teamRoom.view", "agentCommissions.view", "businessPeriods.view", "employeePayroll.view"] },
     { label: "Backup", icon: DatabaseBackup, href: "/admin/backup", permission: "backup.export" },
     { label: "Settings", icon: Settings, href: "/admin/settings", permission: "settings.view" },
   ]},
