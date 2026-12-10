@@ -136,7 +136,7 @@ export default function AgentOperationsPage() {
     commissions: can("agentCommissions.view"),
     periods: can("businessPeriods.view"),
     fixedPayroll: can("employeePayroll.view"),
-    people: can("employeeAttendance.view") || can("leaveRequests.view") || can("leaveRequests.create"),
+    people: can("employeeAttendance.view") || can("leaveRequests.view") || can("leaveRequests.create") || can("leaveBalances.view") || can("workCalendar.view") || can("shiftSchedules.view"),
   }), [can]);
   const tabs = [
     { key: "inventory", label: "Inventory", icon: Boxes, show: permissions.stock },
