@@ -3,7 +3,7 @@ import { useAuth } from "../../src/auth/AuthContext";
 import {
   LayoutDashboard, BarChart3, Package, Warehouse, Tags, ShoppingBag, Truck, RotateCcw,
   Users, Star, Megaphone, LayoutTemplate, Landmark, ShieldCheck, Settings, DatabaseBackup, Gift,
-  ChevronsLeft, ChevronsRight, Menu, X, Target, Calculator, Mail, MessageCircle,
+  ChevronsLeft, ChevronsRight, Menu, X, Target, Calculator, Mail, MessageCircle, UsersRound,
 } from "lucide-react";
 
 const NAV_GROUPS = [
@@ -35,6 +35,7 @@ const NAV_GROUPS = [
     { label: "Finance", icon: Landmark, href: "/admin/finance", permission: "finance.view" },
     { label: "Virtual Accountant", icon: Calculator, href: "/admin/accountant", permission: "finance.view" },
     { label: "Staff & roles", icon: ShieldCheck, href: "/admin/staff", permission: "staff.view" },
+    { label: "Agent operations", icon: UsersRound, href: "/admin/agent-operations", permissions: ["agentInventory.view", "agentSales.view", "stockTransfers.view", "franchises.view", "franchiseSupplies.view", "teamRoom.view"] },
     { label: "Backup", icon: DatabaseBackup, href: "/admin/backup", permission: "backup.export" },
     { label: "Settings", icon: Settings, href: "/admin/settings", permission: "settings.view" },
   ]},
@@ -45,7 +46,7 @@ export default function Sidebar({ activeHref = "/admin", onNavigate }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { can } = useAuth();
   const go = (href) => { onNavigate?.(href); setMobileOpen(false); };
-  const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => can(i.permission)) })).filter((g) => g.items.length);
+  const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.permissions ? i.permissions.some((permission) => can(permission)) : can(i.permission)) })).filter((g) => g.items.length);
 
   const navContent = (compact = false) => (
     <nav className="flex-1 overflow-y-auto py-4">
