@@ -43,8 +43,8 @@ function ResetPasswordDialog({ reset, setReset, error, setError, busy, onForgot,
 
         {reset.step === 1 && (
           <label className="mt-6 block text-xs font-semibold text-[#514765]">
-            Username or email
-            <input className={inputClass} type="text" autoComplete="username" required autoFocus value={reset.email} onChange={e => setReset(v => ({ ...v, email: e.target.value }))} placeholder="Enter username or email" />
+            Account email
+            <input className={inputClass} type="email" autoComplete="email" required autoFocus value={reset.email} onChange={e => setReset(v => ({ ...v, email: e.target.value }))} placeholder="you@afsana.com" />
           </label>
         )}
         {reset.step === 2 && (
