@@ -33,7 +33,7 @@ test('shift templates require valid Pakistan-local times, days and non-identical
 });
 
 test('holiday and shift assignment inputs reject invalid dates and reversed periods', () => {
-  assert.equal(S.holidayBody.safeParse({ date: '2026-02-31', name: 'Holiday' }).success, true, 'calendar date is validated by the service before persistence');
+  assert.equal(S.holidayBody.safeParse({ date: '2026-2-31', name: 'Holiday' }).success, false, 'holiday date must use YYYY-MM format');
   const invalidAssignment = S.shiftAssignmentBody.safeParse({
     staffId: '0123456789abcdef01234567',
     shiftId: '0123456789abcdef01234568',
