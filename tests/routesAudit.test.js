@@ -137,3 +137,25 @@ test('stock movement history is protected by agent inventory view access', () =>
   assert.deepEqual(route.permission, ['agentInventory', 'view']);
   assert.ok(route.query);
 });
+
+test('HR balance, holiday and shift write routes require the correct permissions and password reauthentication', () => {
+  const routes = groups['employee-attendance']?.routes || [];
+  const by = (method, path) => routes.find((route) => route.method === method && route.path === path);
+  const cases = [
+    ['PUT', '/leave/balances', ['leaveBalances', 'edit']],
+    ['POST', '/holidays', ['workCalendar', 'create']],
+    ['PATCH', '/holidays/:id', ['workCalendar', 'edit']],
+    ['POST', '/shifts', ['shiftSchedules', 'create']],
+    ['POST', '/shifts/assign', ['shiftSchedules', 'edit']],
+  ];
+  for (const [method, path, permission] of cases) {
+    const route = by(method, path);
+    assert.ok(route, `missing HR route: ${method} ${path}`);
+    assert.deepEqual(route.permission, permission);
+    assert.equal(route.reauth, true);
+    assert.ok(route.body);
+  }
+  assert.ok(by('GET', '/leave/balances')?.query);
+  assert.ok(by('GET', '/holidays')?.query);
+  assert.ok(by('GET', '/shifts')?.query);
+});
