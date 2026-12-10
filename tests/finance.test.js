@@ -113,6 +113,11 @@ test('finance service: expenses list / filter / total, create, update, delete wi
   const u = await Fin.updateExpense(ctx, c.expense._id, { amount: 800, date: '2026-10-19' }, ALL);
   assert.deepEqual([u.expense.amount, u.expense.date], [800, '2026-10-19']); assert.equal(AUDIT.at(-1).oldValue.amount, 750);
   await Fin.deleteExpense(ctx, c.expense._id, ALL); assert.equal(EXPS.length, 2); assert.equal(AUDIT.at(-1).action, 'expense.deleted');
+  const payrollId = 'p1'.padEnd(24, '0');
+  EXPS.push({ _id: payrollId, category: 'Salaries', amount: 10000, date: '2026-10-12T00:00:00Z', description: 'Payroll 2026-10 · Staff · EPP000001', sourceType: 'employee_payroll', sourceId: 'pay1' });
+  await assert.rejects(() => Fin.updateExpense(ctx, payrollId, { amount: 1 }, ALL), /managed through payroll payments/i);
+  await assert.rejects(() => Fin.deleteExpense(ctx, payrollId, ALL), /managed through payroll payments/i);
+  assert.equal(EXPS.some((e) => e._id === payrollId), true, 'payroll source entry remains intact');
   await assert.rejects(() => Fin.deleteExpense(ctx, 'zzz', ALL), /not found/i);
   await assert.rejects(() => Fin.createExpense(ctx, { category: 'Rent', amount: 1, date: '2026-10-18' }, [{ kind: 'cities', values: ['x'] }]), /full access/);
 });
