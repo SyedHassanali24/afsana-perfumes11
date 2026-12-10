@@ -631,12 +631,21 @@ async function ensureDefaultTeamRoom(ctx) {
 
 async function listTeamRooms(ctx) {
   await ensureDefaultTeamRoom(ctx);
-  const rooms = await TeamRoom.find({ $or: [{ isDefault: true }, { members: currentAgent(ctx) }] }).sort({ isDefault: -1, name: 1 }).lean();
+  // A missing staff profile must never be queried as members:null: MongoDB can match
+  // rooms with a missing/null members field. Such accounts may see only the shared room.
+  const membershipFilter = currentAgent(ctx)
+    ? { $or: [{ isDefault: true }, { members: currentAgent(ctx) }] }
+    : { isDefault: true };
+  const rooms = await TeamRoom.find(membershipFilter).sort({ isDefault: -1, name: 1 }).lean();
   return { rooms: rooms.map((r) => ({ id: r._id, name: r.name, description: r.description, isDefault: r.isDefault, members: (r.members || []).length })) };
 }
 
-async function listTeamDirectory() {
-  const active = await Staff.find({ isDeleted: false, status: 'Active' }).populate('roleId').sort({ name: 1 }).limit(500).lean();
+async function listTeamDirectory(ctx) {
+  // Directory results are selected by the caller's create scope, not by each
+  // employee's own role. Assigned-scope users can only discover themselves.
+  const staffId = scopedAgent(ctx, null, 'teamRoom', 'create');
+  const filter = { isDeleted: false, status: 'Active', ...(staffId ? { _id: staffId } : {}) };
+  const active = await Staff.find(filter).populate('roleId').sort({ name: 1 }).limit(500).lean();
   const { resolve } = require('../middleware/permissions');
   const employees = active.filter((staff) => resolve({ role: staff.roleId, staff }).can('teamRoom', 'view'))
     .map((staff) => ({ id: staff._id, name: staff.name, role: staff.roleId?.name || '' }));
@@ -644,16 +653,33 @@ async function listTeamDirectory() {
 }
 
 async function createTeamRoom(ctx, body) {
-  const memberIds = [...new Set([id(currentAgent(ctx)), ...(body.members || []).map(id)].filter(Boolean))].map(objectId);
-  const existing = await Staff.find({ _id: { $in: memberIds }, isDeleted: false, status: 'Active' }).select('_id').lean();
-  if (existing.length !== memberIds.length) throw E.badRequest('One or more selected team members are not active.');
+  const createScope = scopedAgent(ctx, null, 'teamRoom', 'create');
+  const canAddAnyEmployee = hasAll(ctx, 'teamRoom', 'create');
+  const requestedIds = (body.members || []).map(id).filter(Boolean);
+  if (!canAddAnyEmployee && requestedIds.some((memberId) => memberId !== id(createScope))) {
+    throw E.forbidden('You can add only employees within your assigned Team Room scope.');
+  }
+  const memberIds = [...new Set((canAddAnyEmployee
+    ? [...requestedIds, id(currentAgent(ctx))]
+    : [id(createScope)]).filter(Boolean))].map(objectId);
+  if (!memberIds.length) throw E.badRequest('Select at least one active team member.');
+  const active = await Staff.find({ _id: { $in: memberIds }, isDeleted: false, status: 'Active' })
+    .populate('roleId').select('_id roleId overrides deniedFields').lean();
+  if (active.length !== memberIds.length) throw E.badRequest('One or more selected team members are not active.');
+  const { resolve } = require('../middleware/permissions');
+  if (active.some((staff) => !resolve({ role: staff.roleId, staff }).can('teamRoom', 'view'))) {
+    throw E.badRequest('Only employees with Team Room access can be added.');
+  }
   const room = await TeamRoom.create({ name: body.name, description: body.description || '', members: memberIds, createdBy: ctx.user._id });
   await audit(ctx, { action: 'team_room.created', module: 'teamRoom', recordId: room._id, newValue: { name: room.name, members: memberIds.length } });
   return { room: { id: room._id, name: room.name, description: room.description, members: memberIds.length } };
 }
 
 async function getRoomForMember(ctx, roomId) {
-  const room = await TeamRoom.findOne({ _id: roomId, $or: [{ isDefault: true }, { members: currentAgent(ctx) }] }).lean();
+  const accessFilter = currentAgent(ctx)
+    ? { $or: [{ isDefault: true }, { members: currentAgent(ctx) }] }
+    : { isDefault: true };
+  const room = await TeamRoom.findOne({ _id: roomId, ...accessFilter }).lean();
   if (!room) throw E.notFound('Team room not found.');
   return room;
 }
@@ -669,6 +695,9 @@ async function listTeamMessages(ctx, roomId, query) {
 }
 
 async function postTeamMessage(ctx, roomId, body) {
+  if (!currentAgent(ctx) || !ctx.staff?.name) {
+    throw E.forbidden('Link this account to an employee profile before posting in Team Room.');
+  }
   await getRoomForMember(ctx, roomId);
   const message = await TeamMessage.create({
     roomId, authorStaffId: currentAgent(ctx), authorName: ctx.staff.name, kind: body.kind, text: body.text,
