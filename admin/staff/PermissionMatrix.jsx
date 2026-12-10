@@ -86,7 +86,8 @@ export default function PermissionMatrix({ catalog, grants, onChange, readOnly }
   const { can } = useAuth();
   const forModule = (m) => grants.filter((g) => g.module === m);
   const actionsOf = (m) => new Set(forModule(m).flatMap((g) => g.actions));
-  const scopeOf = (m) => forModule(m)[0]?.scope || { kind: "all", values: [] };
+  const DEFAULT_SCOPES = new Set(["agentInventory", "agentSales", "stockTransfers", "franchises", "franchiseSupplies"]);
+  const scopeOf = (m) => forModule(m)[0]?.scope || { kind: DEFAULT_SCOPES.has(m) ? "assigned" : "all", values: [] };
 
   const write = (m, actions, scope) => {
     const rest = grants.filter((g) => g.module !== m);
