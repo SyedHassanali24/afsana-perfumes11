@@ -2,6 +2,8 @@ const { createHandler } = require('../../../middleware/withApi');
 const { res } = require('../../../middleware/http');
 const S = require('../../../validation/employeeOps');
 const T = require('../../../services/employeeOpsService');
+const P = require('../../../services/agentOperationsPeriodService');
+const V = require('../../../validation/agentOperationsPeriods');
 
 const routes = [
   { method: 'GET', path: '/catalog', permission: ['agentInventory', 'view'], handler: () => T.listProductCatalog() },
@@ -53,5 +55,10 @@ const routes = [
     handler: async ({ ctx, params, body }) => res(201, await T.postTeamMessage(ctx, params.id, body)) },
   { method: 'PATCH', path: '/team/messages/:id/pin', permission: ['teamRoom', 'edit'], body: S.pinBody,
     handler: ({ ctx, params, body }) => T.pinTeamMessage(ctx, params.id, body) },
+
+  { method: 'GET', path: '/periods', permission: ['businessPeriods', 'view'],
+    handler: ({ ctx }) => P.listClosedPeriods(ctx) },
+  { method: 'POST', path: '/periods/:period/close', permission: ['businessPeriods', 'approve'], body: V.closePeriodBody, reauth: true,
+    handler: ({ ctx, params, body }) => P.closePeriod(ctx, params.period, body) },
 ];
 exports.handler = createHandler('agent-operations', routes);
