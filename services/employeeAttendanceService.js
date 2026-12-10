@@ -206,6 +206,9 @@ async function createLeaveRequest(ctx, body) {
   const toDate = dayForQuery(body.toDate);
   const days = R.inclusiveDays(fromDate, toDate);
   if (days < 1 || days > 31) throw E.badRequest('A leave request must cover between 1 and 31 calendar days.');
+  if (R.pktDateKey(fromDate).slice(0, 4) !== R.pktDateKey(toDate).slice(0, 4)) {
+    throw E.badRequest('Submit separate leave requests for different calendar years so yearly leave balances remain accurate.');
+  }
   return withTx(async (session) => {
     // A write to the employee row serializes concurrent leave submissions for this employee.
     await Staff.updateOne({ _id: staffId }, { $inc: { leaveApprovalVersion: 1 } }, { session });
@@ -241,6 +244,18 @@ async function reviewLeaveRequest(ctx, leaveId, body) {
         fromDate: { $lte: request.toDate }, toDate: { $gte: request.fromDate },
       }).session(session).lean();
       if (overlap) throw E.conflict('This request overlaps an already approved leave period.');
+      if (['Annual', 'Sick', 'Casual'].includes(request.leaveType)) {
+        const year = Number(R.pktDateKey(request.fromDate).slice(0, 4));
+        const balance = await EmployeeLeaveBalance.findOne({
+          staffId: request.staffId, year, leaveType: request.leaveType,
+        }).session(session).lean();
+        if (!balance) throw E.conflict('Configure this employee’s ' + request.leaveType.toLowerCase() + ' leave balance before approving this request.');
+        const used = await leaveUsageForYear(request.staffId, year, request.leaveType, session);
+        const available = Number(balance.entitlementDays || 0) + Number(balance.adjustmentDays || 0) - used;
+        if (request.days > available) {
+          throw E.conflict('Insufficient ' + request.leaveType.toLowerCase() + ' leave balance. Available: ' + Math.max(0, available) + ' day(s).');
+        }
+      }
     }
     const before = { status: request.status, reviewNote: request.reviewNote || '' };
     request.status = body.status;
