@@ -300,7 +300,7 @@ export default function EmployeeAttendancePanel() {
       </>}
 
       {canRequestLeave && <section className={card + " space-y-4"}>
-        <div><h3 className="text-lg font-semibold text-ink">Request leave</h3><p className="mt-1 text-sm text-ink-muted">Choose the type and date range. Pending requests do not change payroll.</p></div>
+        <div><h3 className="text-lg font-semibold text-ink">Request leave</h3><p className="mt-1 text-sm text-ink-muted">Annual, Sick and Casual use configured yearly balances. Approved Unpaid leave is deducted from fixed salary; Other is balance-neutral and needs manual payroll handling. Pending requests do not change payroll.</p></div>
         <form onSubmit={submitLeave} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="block"><span className="mb-1.5 block text-sm font-medium text-ink">Leave type</span><select className={input} value={leave.leaveType} onChange={(e) => setLeave((old) => ({ ...old, leaveType: e.target.value }))}><option>Annual</option><option>Sick</option><option>Casual</option><option>Unpaid</option><option>Other</option></select></label>
           <label className="block"><span className="mb-1.5 block text-sm font-medium text-ink">From</span><input required type="date" className={input} value={leave.fromDate} onChange={(e) => setLeave((old) => ({ ...old, fromDate: e.target.value }))}/></label>
