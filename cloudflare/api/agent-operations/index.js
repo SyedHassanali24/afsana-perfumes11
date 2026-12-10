@@ -42,7 +42,7 @@ const routes = [
     handler: ({ ctx, query }) => T.listFranchiseSupplies(ctx, query) },
   { method: 'POST', path: '/franchise-supplies', permission: ['franchiseSupplies', 'create'], body: S.franchiseSupplyBody,
     handler: async ({ ctx, body }) => res(201, await T.createFranchiseSupply(ctx, body)) },
-  { method: 'POST', path: '/franchise-supplies/:id/payments', permission: ['franchiseSupplies', 'edit'], body: S.paymentBody,
+  { method: 'POST', path: '/franchise-supplies/:id/payments', permission: ['franchiseSupplies', 'edit'], body: S.paymentBody, reauth: true,
     handler: ({ ctx, params, body }) => T.addFranchisePayment(ctx, params.id, body) },
 
   { method: 'GET', path: '/team/rooms', permission: ['teamRoom', 'view'], handler: ({ ctx }) => T.listTeamRooms(ctx) },
