@@ -55,7 +55,7 @@ async function listExpenses(q, scopes) {
 }
 async function createExpense(ctx, body, scopes) {
   needAll(scopes);
-  const e = await Expense.create({ category: body.category, amount: body.amount, date: R.dayStart(body.date), description: body.description || '', createdBy: ctx.user._id });
+  const e = await Expense.create({ category: body.category, amount: body.amount, date: R.dayStart(body.date), description: body.description || '', createdBy: ctx.user._id, sourceType: 'manual' });
   await audit(ctx, { action: 'expense.created', module: 'expenses', recordId: e._id, newValue: shape(e.toObject()) });
   return { expense: shape(e.toObject()) };
 }
