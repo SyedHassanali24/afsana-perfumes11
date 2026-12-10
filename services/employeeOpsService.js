@@ -21,10 +21,7 @@ const { assertPeriodOpen } = require('./agentOperationsPeriodService');
 const { periodForDate } = require('./agentCommissionRules');
 const currentAgent = (ctx) => ctx.staff && ctx.staff._id;
 const hasAll = (ctx, module, action) => (ctx.perms.can(module, action) || []).some((s) => s.kind === 'all');
-const scopedAgent = (ctx, requested, module, action) => {
-  if (hasAll(ctx, module, action)) return requested ? objectId(requested) : null;
-  return currentAgent(ctx);
-};
+const { scopedAgent } = require('./employeeOpsAccess');
 const dateFilter = (from, to, field) => {
   const out = {};
   if (from || to) out[field] = { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) };
