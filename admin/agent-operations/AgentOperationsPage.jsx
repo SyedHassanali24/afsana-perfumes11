@@ -1,0 +1,276 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeDollarSign, Boxes,
+  Building2, Check, Clock3, FileBarChart, MessageCircle, Package, PackagePlus,
+  Plus, RefreshCw, Send, ShieldCheck, ShoppingBag, Store, Users, Wallet, X,
+} from "lucide-react";
+import { useAuth } from "../../src/auth/AuthContext";
+import { employeeOpsApi } from "../../src/services";
+
+const money = (value) => `Rs. ${Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
+const date = (value) => value ? new Date(value).toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+const inputClass = "w-full rounded-xl border border-border bg-bg px-3.5 py-3 text-sm text-ink outline-none transition focus:border-[#8b78cb] focus:ring-2 focus:ring-[#8b78cb]/15";
+const primary = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#30224b] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#46336c] disabled:cursor-not-allowed disabled:opacity-50";
+const secondary = "inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-ink transition hover:bg-bg disabled:opacity-50";
+const card = "rounded-2xl border border-border bg-surface p-5 shadow-sm";
+const labelClass = "mb-1.5 block text-sm font-medium text-ink";
+const Field = ({ label, children, hint }) => <label className="block min-w-0"><span className={labelClass}>{label}</span>{children}{hint && <span className="mt-1.5 block text-xs text-ink-muted">{hint}</span>}</label>;
+const Empty = ({ title, detail }) => <div className="rounded-2xl border border-dashed border-border px-5 py-10 text-center"><p className="font-semibold text-ink">{title}</p><p className="mt-1 text-sm text-ink-muted">{detail}</p></div>;
+const Status = ({ value }) => {
+  const tone = value === "Approved" || value === "Accepted" || value === "Paid" || value === "Active"
+    ? "bg-emerald-50 text-emerald-700" : value === "Rejected" || value === "Inactive"
+      ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800";
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${tone}`}>{value || "Pending"}</span>;
+};
+const Stat = ({ icon: Icon, title, value, note }) => <div className={card}><div className="flex items-start justify-between gap-3"><div><p className="text-sm text-ink-muted">{title}</p><p className="mt-2 text-2xl font-semibold tracking-tight text-ink">{value}</p>{note && <p className="mt-1 text-xs text-ink-muted">{note}</p>}</div><span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#f1edfb] text-[#7157b5]"><Icon className="h-5 w-5"/></span></div></div>;
+
+export default function AgentOperationsPage() {
+  const { user, can } = useAuth();
+  const permissions = useMemo(() => ({
+    stock: can("agentInventory.view"),
+    requestStock: can("agentInventory.create"),
+    reviewStock: can("agentInventory.approve"),
+    sales: can("agentSales.view"),
+    createSale: can("agentSales.create"),
+    transfers: can("stockTransfers.view"),
+    createTransfer: can("stockTransfers.create"),
+    decideTransfer: can("stockTransfers.approve") || can("stockTransfers.view"),
+    franchises: can("franchises.view"),
+    createFranchise: can("franchises.create"),
+    supplies: can("franchiseSupplies.view"),
+    createSupply: can("franchiseSupplies.create"),
+    team: can("teamRoom.view"),
+    postTeam: can("teamRoom.create"),
+    pinTeam: can("teamRoom.edit"),
+  }), [can]);
+  const tabs = [
+    { key: "inventory", label: "Inventory", icon: Boxes, show: permissions.stock },
+    { key: "sales", label: "Sales & profit", icon: BadgeDollarSign, show: permissions.sales },
+    { key: "transfers", label: "Stock transfers", icon: ArrowLeftRight, show: permissions.transfers },
+    { key: "franchises", label: "Franchises", icon: Building2, show: permissions.franchises || permissions.supplies },
+    { key: "team", label: "Team room", icon: MessageCircle, show: permissions.team },
+  ].filter((t) => t.show);
+  const [tab, setTab] = useState(tabs[0]?.key || "inventory");
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [catalog, setCatalog] = useState({ products: [], packaging: [] });
+  const [stock, setStock] = useState({ stock: [], summary: {} });
+  const [requests, setRequests] = useState([]);
+  const [sales, setSales] = useState([]);
+  const [report, setReport] = useState(null);
+  const [transfers, setTransfers] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [franchises, setFranchises] = useState([]);
+  const [supplies, setSupplies] = useState([]);
+  const [rooms, setRooms] = useState([]);
+  const [roomId, setRoomId] = useState("");
+  const [messages, setMessages] = useState([]);
+  const [review, setReview] = useState(null);
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [requestLine, setRequestLine] = useState({ itemKey: "", kind: "product", variantId: "", name: "", quantity: 1 });
+  const [sale, setSale] = useState({ itemKey: "", quantity: 1, unitPrice: "", customerName: "", customerPhone: "", customerEmail: "" });
+  const [transfer, setTransfer] = useState({ toStaffId: "", itemKey: "", quantity: 1, note: "" });
+  const [franchise, setFranchise] = useState({ name: "", ownerName: "", phone: "", email: "", address: "", city: "" });
+  const [supply, setSupply] = useState({ franchiseId: "", itemKey: "", quantity: 1, unitPrice: "", paidAmount: 0 });
+  const [payment, setPayment] = useState({ id: "", amount: "", method: "Cash", reference: "" });
+  const [messageText, setMessageText] = useState("");
+
+  const flash = (text) => { setNotice(text); window.setTimeout(() => setNotice(""), 3500); };
+  const refresh = useCallback(async () => {
+    setLoading(true); setError("");
+    const tasks = [];
+    const take = (promise, apply) => tasks.push(promise.then(apply));
+    if (permissions.stock) {
+      take(employeeOpsApi.catalog(), setCatalog);
+      take(employeeOpsApi.stock({}), setStock);
+      take(employeeOpsApi.stockRequests({ limit: 50 }), (v) => setRequests(v.requests || []));
+    }
+    if (permissions.sales) {
+      take(employeeOpsApi.sales({ limit: 50 }), (v) => setSales(v.sales || []));
+      take(employeeOpsApi.monthlyReport({}), setReport);
+    }
+    if (permissions.transfers) {
+      take(employeeOpsApi.transfers({ limit: 50 }), (v) => setTransfers(v.transfers || []));
+      take(employeeOpsApi.employees(), (v) => setEmployees(v.employees || []));
+    }
+    if (permissions.franchises) take(employeeOpsApi.franchises({ limit: 50 }), (v) => setFranchises(v.franchises || []));
+    if (permissions.supplies) take(employeeOpsApi.franchiseSupplies({ limit: 50 }), (v) => setSupplies(v.supplies || []));
+    if (permissions.team) take(employeeOpsApi.rooms(), (v) => { setRooms(v.rooms || []); setRoomId((old) => old || v.rooms?.[0]?.id || ""); });
+    const settled = await Promise.allSettled(tasks);
+    const failed = settled.find((v) => v.status === "rejected");
+    if (failed) setError(failed.reason?.message || "Some information could not be loaded.");
+    setLoading(false);
+  }, [permissions]);
+  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    if (!roomId || !permissions.team) return;
+    let live = true;
+    employeeOpsApi.messages(roomId, { limit: 100 }).then((v) => { if (live) setMessages(v.messages || []); }).catch((e) => { if (live) setError(e.message); });
+    return () => { live = false; };
+  }, [roomId, permissions.team]);
+
+  const productsAndPack = useMemo(() => [...(catalog.products || []), ...(catalog.packaging || [])], [catalog]);
+  const stockByKey = useMemo(() => new Map((stock.stock || []).map((s) => [s.itemKey, s])), [stock]);
+  const selectedRequestItem = productsAndPack.find((i) => i.itemKey === requestLine.itemKey);
+  const selectedStockItem = stockByKey.get(sale.itemKey);
+  const availableSaleStock = (stock.stock || []).filter((s) => s.available > 0);
+  const chooseStockLine = (key, target) => {
+    const item = productsAndPack.find((v) => v.itemKey === key);
+    if (target === "request" && item) setRequestLine({ itemKey: item.itemKey, kind: item.kind, variantId: item.variantId || "", name: item.name, quantity: 1 });
+  };
+  const submit = async (action, body, success) => {
+    setSaving(true); setError("");
+    try { await action(body); flash(success); await refresh(); }
+    catch (e) { setError(e.message || "Could not save this record."); }
+    finally { setSaving(false); }
+  };
+
+  const requestStock = (e) => {
+    e.preventDefault();
+    const line = selectedRequestItem;
+    if (!line) return setError("Choose a product or packaging item.");
+    submit(employeeOpsApi.requestStock, { lines: [{ kind: line.kind, variantId: line.variantId, name: line.name, quantity: Number(requestLine.quantity) }] }, "Stock request sent to the admin for approval.");
+  };
+  const createSale = (e) => {
+    e.preventDefault();
+    if (!selectedStockItem) return setError("Choose an item from your available stock.");
+    submit(employeeOpsApi.createSale, {
+      customer: { name: sale.customerName, phone: sale.customerPhone, email: sale.customerEmail || undefined },
+      lines: [{ itemKey: sale.itemKey, quantity: Number(sale.quantity), unitPrice: Number(sale.unitPrice) }],
+    }, "Sale saved. Stock and profit have been updated.");
+    setSale({ itemKey: "", quantity: 1, unitPrice: "", customerName: "", customerPhone: "", customerEmail: "" });
+  };
+  const createTransfer = (e) => {
+    e.preventDefault();
+    submit(employeeOpsApi.createTransfer, { toStaffId: transfer.toStaffId, lines: [{ itemKey: transfer.itemKey, quantity: Number(transfer.quantity) }], note: transfer.note }, "Transfer sent. Stock is reserved until the receiver confirms.");
+    setTransfer({ toStaffId: "", itemKey: "", quantity: 1, note: "" });
+  };
+  const createFranchise = (e) => {
+    e.preventDefault();
+    submit(employeeOpsApi.createFranchise, { ...franchise, email: franchise.email || undefined }, "Franchise added to your network.");
+    setFranchise({ name: "", ownerName: "", phone: "", email: "", address: "", city: "" });
+  };
+  const createSupply = (e) => {
+    e.preventDefault();
+    submit(employeeOpsApi.createFranchiseSupply, { franchiseId: supply.franchiseId, lines: [{ itemKey: supply.itemKey, quantity: Number(supply.quantity), unitPrice: Number(supply.unitPrice) }], paidAmount: Number(supply.paidAmount) || 0 }, "Franchise supply saved. Profit and balance calculated.");
+    setSupply({ franchiseId: "", itemKey: "", quantity: 1, unitPrice: "", paidAmount: 0 });
+  };
+  const submitReview = async (e) => {
+    e.preventDefault();
+    if (!review) return;
+    setSaving(true); setError("");
+    try {
+      const costs = (review.request.lines || []).map((line, i) => ({ itemKey: line.itemKey, unitCost: Number(review.costs?.[i] ?? 0) }));
+      await employeeOpsApi.reviewStockRequest(review.request.id, { decision: review.decision, note: review.note, costs, confirmPassword });
+      setReview(null); setConfirmPassword(""); flash(review.decision === "approve" ? "Stock issued to the agent." : "Stock request rejected."); await refresh();
+    } catch (e2) { setError(e2.message || "Could not review the stock request."); }
+    finally { setSaving(false); }
+  };
+  const decideTransfer = async (id, decision) => {
+    setSaving(true); setError("");
+    try { await employeeOpsApi.decideTransfer(id, { decision }); flash(decision === "accept" ? "Incoming stock accepted." : "Transfer rejected."); await refresh(); }
+    catch (e) { setError(e.message || "Could not update transfer."); }
+    finally { setSaving(false); }
+  };
+  const recordPayment = async (e) => {
+    e.preventDefault();
+    setSaving(true); setError("");
+    try { await employeeOpsApi.addFranchisePayment(payment.id, { amount: Number(payment.amount), method: payment.method, reference: payment.reference }); setPayment({ id: "", amount: "", method: "Cash", reference: "" }); flash("Franchise payment recorded."); await refresh(); }
+    catch (e2) { setError(e2.message || "Could not record the payment."); }
+    finally { setSaving(false); }
+  };
+  const postMessage = async (e) => {
+    e.preventDefault();
+    if (!roomId || !messageText.trim()) return;
+    setSaving(true); setError("");
+    try { await employeeOpsApi.postMessage(roomId, { text: messageText.trim(), kind: "message" }); setMessageText(""); const v = await employeeOpsApi.messages(roomId, { limit: 100 }); setMessages(v.messages || []); }
+    catch (e2) { setError(e2.message || "Could not send message."); }
+    finally { setSaving(false); }
+  };
+  const pinMessage = async (id, pinned) => {
+    try { await employeeOpsApi.pinMessage(id, pinned); const v = await employeeOpsApi.messages(roomId, { limit: 100 }); setMessages(v.messages || []); }
+    catch (e) { setError(e.message || "Could not update note."); }
+  };
+
+  if (!tabs.length) return <div className={card}><p className="text-lg font-semibold text-ink">No operations access assigned</p><p className="mt-2 text-sm text-ink-muted">The administrator has not enabled any Employee Operations modules for this account.</p></div>;
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#8875bd]">AFSANA · BUSINESS OPERATIONS</p><h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Employee Operations</h1><p className="mt-2 text-sm text-ink-muted">Welcome, {user?.name || "Team member"}. Your stock, sales, transfers and team work in one place.</p></div>
+        <button type="button" onClick={refresh} className={secondary} disabled={loading}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}/>Refresh</button>
+      </header>
+      {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
+      {error && <div role="alert" className="flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"><span>{error}</span><button type="button" onClick={() => setError("")} aria-label="Dismiss"><X className="h-4 w-4"/></button></div>}
+      <div className="flex flex-wrap gap-2 border-b border-border pb-3">
+        {tabs.map(({ key, label, icon: Icon }) => <button type="button" key={key} onClick={() => setTab(key)} className={`inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition ${tab === key ? "bg-[#30224b] text-white shadow-sm" : "bg-surface text-ink-muted hover:bg-bg"}`}><Icon className="h-4 w-4"/>{label}</button>)}
+      </div>
+
+      {tab === "inventory" && permissions.stock && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <Stat icon={Package} title="Total perfume units" value={stock.summary?.perfumes || 0}/>
+            <Stat icon={ShoppingBag} title="Bags" value={stock.summary?.bags || 0}/>
+            <Stat icon={Boxes} title="Boxes" value={stock.summary?.boxes || 0}/>
+            <Stat icon={PackagePlus} title="Available units" value={stock.summary?.available || 0} note="Excludes items held for transfer"/>
+          </div>
+          {permissions.requestStock && <form onSubmit={requestStock} className={card + " space-y-4"}>
+            <div><h2 className="text-lg font-semibold text-ink">Request stock from AFSANA</h2><p className="mt-1 text-sm text-ink-muted">Choose a catalogue item and quantity. Stock is added only after admin approval.</p></div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_160px_auto]">
+              <Field label="Product / packaging"><select className={inputClass} value={requestLine.itemKey} onChange={(e) => { setRequestLine((v) => ({ ...v, itemKey: e.target.value })); chooseStockLine(e.target.value, "request"); }}><option value="">Select an item</option>{(catalog.products || []).map((p) => <option key={p.itemKey} value={p.itemKey}>{p.name} {p.size ? "· "+p.size : ""}</option>)}<optgroup label="Packaging">{(catalog.packaging || []).map((p) => <option key={p.itemKey} value={p.itemKey}>{p.name}</option>)}</optgroup></select></Field>
+              <Field label="Quantity"><input className={inputClass} type="number" min="1" max="10000" value={requestLine.quantity} onChange={(e) => setRequestLine((v) => ({ ...v, quantity: e.target.value }))}/></Field>
+              <div className="flex items-end"><button className={primary} disabled={saving || !requestLine.itemKey}><Plus className="h-4 w-4"/>Send request</button></div>
+            </div>
+          </form>}
+          <section className={card}><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold text-ink">My stock ledger</h2><p className="mt-1 text-sm text-ink-muted">Current stock, reserved units and approved acquisition cost.</p></div><span className="text-xs text-ink-muted">{stock.stock?.length || 0} item types</span></div>
+            {!stock.stock?.length ? <Empty title="No stock assigned yet" detail="Submit a stock request. It will appear here after approval."/> : <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="text-xs uppercase tracking-wide text-ink-muted"><tr><th className="pb-3">Item</th><th className="pb-3">Type</th><th className="pb-3 text-right">Total</th><th className="pb-3 text-right">Reserved</th><th className="pb-3 text-right">Available</th><th className="pb-3 text-right">Your cost</th></tr></thead><tbody>{stock.stock.map((s) => <tr key={s.itemKey} className="border-t border-border"><td className="py-3 font-medium text-ink">{s.name}<span className="block text-xs text-ink-muted">{s.sku}</span></td><td className="py-3 capitalize text-ink-muted">{s.kind}</td><td className="py-3 text-right tabular-nums">{s.quantity}</td><td className="py-3 text-right tabular-nums">{s.reserved}</td><td className="py-3 text-right font-semibold tabular-nums">{s.available}</td><td className="py-3 text-right tabular-nums">{money(s.unitCost)}</td></tr>)}</tbody></table></div>}
+          </section>
+          <section className={card}><div className="mb-4"><h2 className="text-lg font-semibold text-ink">Stock requests</h2><p className="mt-1 text-sm text-ink-muted">Your requests and admin decisions.</p></div>
+            {!requests.length ? <Empty title="No stock requests" detail="New requests will appear here."/> : <div className="space-y-3">{requests.map((r) => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4"><div><p className="font-semibold text-ink">{(r.lines || []).map((l) => `${l.name} × ${l.quantity}`).join(", ")}</p><p className="mt-1 text-xs text-ink-muted">{date(r.createdAt)} · {r.reviewNote || r.requestNote || "No notes"}</p></div><Status value={r.status}/>{permissions.reviewStock && r.status === "Pending" && <button className={secondary} onClick={() => setReview({ request: r, decision: "approve", costs: (r.lines || []).map(() => ""), note: "" })}>Review</button>}</div>)}</div>}
+          </section>
+          {permissions.reviewStock && <section className={card}><div className="mb-3"><h2 className="text-lg font-semibold text-ink">Pending requests</h2><p className="mt-1 text-sm text-ink-muted">Admin approval adds stock to the employee's own ledger.</p></div>{requests.filter((r) => r.status === "Pending").length === 0 ? <Empty title="Nothing awaiting approval" detail="All stock requests have been reviewed."/> : requests.filter((r) => r.status === "Pending").map((r) => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3"><div><p className="font-semibold text-ink">{r.staffName}</p><p className="text-sm text-ink-muted">{(r.lines || []).map((l) => `${l.name} × ${l.quantity}`).join(", ")}</p></div><button className={primary} onClick={() => setReview({ request: r, decision: "approve", costs: (r.lines || []).map(() => ""), note: "" })}>Approve / reject</button></div>)}</section>}
+        </div>
+      )}
+
+      {tab === "sales" && permissions.sales && (
+        <div className="space-y-5">
+          {report && <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"><Stat icon={ShoppingBag} title="Direct sales" value={report.direct?.sales || 0} note="Transactions this month"/><Stat icon={Wallet} title="Revenue" value={money(report.total?.revenue)} /><Stat icon={ArrowUpRight} title="Your gross profit" value={money(report.total?.profit)} note={`${report.total?.margin || 0}% margin`}/><Stat icon={Clock3} title="Franchise balance due" value={money(report.franchise?.outstanding)} /></div>}
+          {permissions.createSale && <form onSubmit={createSale} className={card + " space-y-4"}><div><h2 className="text-lg font-semibold text-ink">Record a customer sale</h2><p className="mt-1 text-sm text-ink-muted">Enter the selling price. Your cost and profit are calculated using the admin-approved cost.</p></div><div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Customer name"><input required className={inputClass} value={sale.customerName} onChange={(e) => setSale((v) => ({ ...v, customerName: e.target.value }))}/></Field><Field label="Customer mobile"><input required className={inputClass} value={sale.customerPhone} onChange={(e) => setSale((v) => ({ ...v, customerPhone: e.target.value }))}/></Field><Field label="Customer email (optional)"><input type="email" className={inputClass} value={sale.customerEmail} onChange={(e) => setSale((v) => ({ ...v, customerEmail: e.target.value }))}/></Field><Field label="Item from your stock"><select required className={inputClass} value={sale.itemKey} onChange={(e) => setSale((v) => ({ ...v, itemKey: e.target.value }))}><option value="">Select available stock</option>{availableSaleStock.map((s) => <option key={s.itemKey} value={s.itemKey}>{s.name} · Available {s.available}</option>)}</select></Field><Field label="Quantity"><input required min="1" type="number" className={inputClass} value={sale.quantity} onChange={(e) => setSale((v) => ({ ...v, quantity: e.target.value }))}/></Field><Field label="Selling price per unit (Rs.)"><input required min="0" type="number" className={inputClass} value={sale.unitPrice} onChange={(e) => setSale((v) => ({ ...v, unitPrice: e.target.value }))}/></Field></div>{selectedStockItem && sale.unitPrice !== "" && <div className="rounded-xl bg-[#f4f0fb] p-4 text-sm text-[#443564]"><div className="flex justify-between gap-2"><span>Estimated gross profit</span><strong>{money((Number(sale.unitPrice) - Number(selectedStockItem.unitCost)) * Number(sale.quantity))}</strong></div><p className="mt-1 text-xs text-[#70638e]">Final calculation is performed securely by the server.</p></div>}<button className={primary} disabled={saving || !availableSaleStock.length}><ShoppingBag className="h-4 w-4"/>Save sale</button></form>}
+          <section className={card}><div className="mb-4"><h2 className="text-lg font-semibold text-ink">Sales history</h2><p className="mt-1 text-sm text-ink-muted">Customer details, revenue and actual profit from each sale.</p></div>{!sales.length ? <Empty title="No sales recorded" detail="Your completed sales will appear here."/> : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="text-xs uppercase tracking-wide text-ink-muted"><tr><th className="pb-3">Sale / customer</th><th className="pb-3">Date</th><th className="pb-3 text-right">Revenue</th><th className="pb-3 text-right">Cost</th><th className="pb-3 text-right">Profit</th><th className="pb-3">Payment</th></tr></thead><tbody>{sales.map((s) => <tr key={s.id} className="border-t border-border"><td className="py-3 font-medium text-ink">{s.saleNumber}<span className="block text-xs text-ink-muted">{s.customer?.name} · {s.customer?.phone}</span></td><td className="py-3 text-ink-muted">{date(s.soldAt)}</td><td className="py-3 text-right">{money(s.revenue)}</td><td className="py-3 text-right">{money(s.cost)}</td><td className="py-3 text-right font-semibold text-emerald-700">{money(s.profit)}</td><td className="py-3"><Status value={s.paymentStatus}/></td></tr>)}</tbody></table></div>}</section>
+        </div>
+      )}
+
+      {tab === "transfers" && permissions.transfers && (
+        <div className="space-y-5">
+          {permissions.createTransfer && <form onSubmit={createTransfer} className={card + " space-y-4"}><div><h2 className="text-lg font-semibold text-ink">Send stock to another employee</h2><p className="mt-1 text-sm text-ink-muted">The stock is reserved now and moves only after the receiver accepts it.</p></div><div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Receiving employee"><select required className={inputClass} value={transfer.toStaffId} onChange={(e) => setTransfer((v) => ({ ...v, toStaffId: e.target.value }))}><option value="">Select employee</option>{employees.map((e) => <option key={e.id} value={e.id}>{e.name} {e.username ? "· @"+e.username : ""}</option>)}</select></Field><Field label="Your stock item"><select required className={inputClass} value={transfer.itemKey} onChange={(e) => setTransfer((v) => ({ ...v, itemKey: e.target.value }))}><option value="">Select item</option>{availableSaleStock.map((s) => <option key={s.itemKey} value={s.itemKey}>{s.name} · {s.available} available</option>)}</select></Field><Field label="Quantity"><input required type="number" min="1" className={inputClass} value={transfer.quantity} onChange={(e) => setTransfer((v) => ({ ...v, quantity: e.target.value }))}/></Field><Field label="Note (optional)"><input className={inputClass} value={transfer.note} onChange={(e) => setTransfer((v) => ({ ...v, note: e.target.value }))}/></Field></div><button className={primary} disabled={saving || !employees.length}><ArrowLeftRight className="h-4 w-4"/>Create transfer</button></form>}
+          <section className={card}><h2 className="mb-4 text-lg font-semibold text-ink">Transfer history</h2>{!transfers.length ? <Empty title="No stock transfers yet" detail="Transfers sent to you or by you will appear here."/> : <div className="space-y-3">{transfers.map((t) => <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4"><div><p className="font-semibold text-ink">{t.transferNumber} · {t.fromName} → {t.toName}</p><p className="mt-1 text-sm text-ink-muted">{(t.lines || []).map((l) => `${l.name} × ${l.quantity}`).join(", ")}</p><p className="mt-1 text-xs text-ink-muted">{date(t.createdAt)}</p></div><div className="flex items-center gap-2"><Status value={t.status}/>{t.status === "Pending" && t.toStaffId === user?.staffId && <button className={secondary} disabled={saving} onClick={() => decideTransfer(t.id, "accept")}>Accept</button>}</div></div>)}</div>}</section>
+        </div>
+      )}
+
+      {tab === "franchises" && (
+        <div className="space-y-5">
+          {permissions.createFranchise && <form onSubmit={createFranchise} className={card + " space-y-4"}><div><h2 className="text-lg font-semibold text-ink">Add a franchise / retailer</h2><p className="mt-1 text-sm text-ink-muted">The new business will be linked to your agent account.</p></div><div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Business / franchise name"><input required className={inputClass} value={franchise.name} onChange={(e) => setFranchise((v) => ({ ...v, name: e.target.value }))}/></Field><Field label="Owner name"><input required className={inputClass} value={franchise.ownerName} onChange={(e) => setFranchise((v) => ({ ...v, ownerName: e.target.value }))}/></Field><Field label="Mobile number"><input required className={inputClass} value={franchise.phone} onChange={(e) => setFranchise((v) => ({ ...v, phone: e.target.value }))}/></Field><Field label="Email (optional)"><input type="email" className={inputClass} value={franchise.email} onChange={(e) => setFranchise((v) => ({ ...v, email: e.target.value }))}/></Field><Field label="City"><input className={inputClass} value={franchise.city} onChange={(e) => setFranchise((v) => ({ ...v, city: e.target.value }))}/></Field><Field label="Address"><input className={inputClass} value={franchise.address} onChange={(e) => setFranchise((v) => ({ ...v, address: e.target.value }))}/></Field></div><button className={primary} disabled={saving}><Plus className="h-4 w-4"/>Add franchise</button></form>}
+          {permissions.createSupply && <form onSubmit={createSupply} className={card + " space-y-4"}><div><h2 className="text-lg font-semibold text-ink">Supply items to a franchise</h2><p className="mt-1 text-sm text-ink-muted">Your original stock cost and the price billed to the franchise determine your profit.</p></div><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"><Field label="Franchise"><select required className={inputClass} value={supply.franchiseId} onChange={(e) => setSupply((v) => ({ ...v, franchiseId: e.target.value }))}><option value="">Select franchise</option>{franchises.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></Field><Field label="Item from your stock"><select required className={inputClass} value={supply.itemKey} onChange={(e) => setSupply((v) => ({ ...v, itemKey: e.target.value }))}><option value="">Select stock</option>{availableSaleStock.map((s) => <option key={s.itemKey} value={s.itemKey}>{s.name} · {s.available}</option>)}</select></Field><Field label="Quantity"><input type="number" min="1" required className={inputClass} value={supply.quantity} onChange={(e) => setSupply((v) => ({ ...v, quantity: e.target.value }))}/></Field><Field label="Franchise unit price (Rs.)"><input type="number" min="0" required className={inputClass} value={supply.unitPrice} onChange={(e) => setSupply((v) => ({ ...v, unitPrice: e.target.value }))}/></Field><Field label="Payment received now (Rs.)"><input type="number" min="0" className={inputClass} value={supply.paidAmount} onChange={(e) => setSupply((v) => ({ ...v, paidAmount: e.target.value }))}/></Field></div><button className={primary} disabled={saving || !franchises.length}><Store className="h-4 w-4"/>Record supply</button></form>}
+          {permissions.franchises && <section className={card}><h2 className="mb-4 text-lg font-semibold text-ink">My franchise network</h2>{!franchises.length ? <Empty title="No franchisees yet" detail="Add a franchise or retailer to start tracking its business."/> : <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{franchises.map((f) => <div key={f.id} className="rounded-xl border border-border p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-semibold text-ink">{f.name}</p><p className="mt-1 text-sm text-ink-muted">{f.ownerName} · {f.city || "City not set"}</p></div><Status value={f.status}/></div><p className="mt-3 text-sm text-ink-muted">{f.phone}{f.email ? " · "+f.email : ""}</p><p className="mt-1 text-xs text-ink-muted">{f.franchiseNumber}</p></div>)}</div>}</section>}
+          {permissions.supplies && <section className={card}><h2 className="mb-4 text-lg font-semibold text-ink">Franchise ledger</h2>{!supplies.length ? <Empty title="No franchise supplies yet" detail="Every wholesale supply and balance will appear here."/> : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="text-xs uppercase tracking-wide text-ink-muted"><tr><th className="pb-3">Supply / franchise</th><th className="pb-3 text-right">Billed</th><th className="pb-3 text-right">Profit</th><th className="pb-3 text-right">Received</th><th className="pb-3 text-right">Balance</th><th className="pb-3">Status</th></tr></thead><tbody>{supplies.map((s) => <tr key={s.id} className="border-t border-border"><td className="py-3 font-medium text-ink">{s.supplyNumber}<span className="block text-xs text-ink-muted">{s.franchiseName} · {date(s.suppliedAt)}</span></td><td className="py-3 text-right">{money(s.revenue)}</td><td className="py-3 text-right font-semibold text-emerald-700">{money(s.profit)}</td><td className="py-3 text-right">{money(s.paidAmount)}</td><td className="py-3 text-right font-semibold">{money(s.balanceDue)}</td><td className="py-3"><Status value={s.paymentStatus}/>{s.balanceDue > 0 && <button className="mt-2 block text-xs font-semibold text-[#7157b5]" onClick={() => setPayment({ id: s.id, amount: String(s.balanceDue), method: "Cash", reference: "" })}>Record payment</button>}</td></tr>)}</tbody></table></div>}</section>}
+          {payment.id && <form onSubmit={recordPayment} className={card + " grid grid-cols-1 gap-3 sm:grid-cols-3"}><Field label="Payment amount (Rs.)"><input required type="number" min="1" className={inputClass} value={payment.amount} onChange={(e) => setPayment((v) => ({ ...v, amount: e.target.value }))}/></Field><Field label="Method"><select className={inputClass} value={payment.method} onChange={(e) => setPayment((v) => ({ ...v, method: e.target.value }))}><option>Cash</option><option>Bank Transfer</option><option>Other</option></select></Field><Field label="Reference (optional)"><input className={inputClass} value={payment.reference} onChange={(e) => setPayment((v) => ({ ...v, reference: e.target.value }))}/></Field><div className="sm:col-span-3 flex gap-2"><button className={primary} disabled={saving}>Save payment</button><button type="button" className={secondary} onClick={() => setPayment({ id: "", amount: "", method: "Cash", reference: "" })}>Cancel</button></div></form>}
+        </div>
+      )}
+
+      {tab === "team" && permissions.team && (
+        <div className={card + " space-y-4"}>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-ink">AFSANA Team Room</h2><p className="mt-1 text-sm text-ink-muted">Internal messages and shared notes. No push, SMS or email notifications.</p></div><span className="inline-flex items-center gap-2 rounded-full bg-[#f1edfb] px-3 py-1.5 text-xs font-semibold text-[#7157b5]"><Users className="h-4 w-4"/>Private team space</span></div>
+          <Field label="Team group"><select className={inputClass} value={roomId} onChange={(e) => setRoomId(e.target.value)}>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+          <div className="flex min-h-[350px] flex-col gap-3 rounded-2xl bg-[#f7f5fa] p-4">
+            {!messages.length ? <div className="m-auto text-center"><MessageCircle className="mx-auto h-9 w-9 text-[#a99bc9]"/><p className="mt-3 font-semibold text-ink">Start the team conversation</p><p className="mt-1 text-sm text-ink-muted">Shared messages will be visible to this group's members.</p></div> : messages.map((m) => <div key={m.id} className={`max-w-[92%] rounded-2xl border border-[#e8e2f1] bg-white p-3 shadow-sm sm:max-w-[75%] ${m.authorName === user?.name ? "self-end" : "self-start"}`}><div className="flex flex-wrap items-center gap-2 text-xs"><strong className="text-[#473563]">{m.authorName}</strong><span className="text-ink-muted">{date(m.createdAt)}</span>{m.pinned && <span className="rounded-full bg-[#f1edfb] px-2 py-0.5 text-[#7157b5]">Pinned</span>}</div><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink">{m.text}</p>{permissions.pinTeam && <button className="mt-2 text-xs font-semibold text-[#7157b5]" onClick={() => pinMessage(m.id, !m.pinned)}>{m.pinned ? "Unpin" : "Pin note"}</button>}</div>)}
+          </div>
+          {permissions.postTeam && <form onSubmit={postMessage} className="flex flex-col gap-2 sm:flex-row"><textarea required rows="2" className={inputClass + " min-h-[56px] flex-1 resize-y"} placeholder="Write a message or shared note…" value={messageText} onChange={(e) => setMessageText(e.target.value)}/><button className={primary} disabled={saving || !roomId}><Send className="h-4 w-4"/>Send</button></form>}
+        </div>
+      )}
+
+      {review && permissions.reviewStock && <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-4"><form onSubmit={submitReview} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-surface p-6 shadow-2xl"><div className="flex items-start justify-between gap-4"><div><h2 className="text-xl font-semibold text-ink">Review stock request</h2><p className="mt-1 text-sm text-ink-muted">{review.request.staffName || "Employee"} · {review.request.lines?.length || 0} items</p></div><button type="button" onClick={() => setReview(null)} className="rounded-lg p-2 hover:bg-bg"><X className="h-5 w-5"/></button></div><Field label="Decision"><select className={inputClass} value={review.decision} onChange={(e) => setReview((v) => ({ ...v, decision: e.target.value }))}><option value="approve">Approve and issue stock</option><option value="reject">Reject request</option></select></Field>{review.decision === "approve" && (review.request.lines || []).map((line, index) => <Field key={line.itemKey} label={`${line.name} · ${line.quantity} units — cost per unit (Rs.)`}><input required min="0" type="number" className={inputClass} value={review.costs[index]} onChange={(e) => setReview((v) => ({ ...v, costs: v.costs.map((x, i) => i === index ? e.target.value : x) }))}/></Field>)}<Field label="Admin note (optional)"><input className={inputClass} value={review.note} onChange={(e) => setReview((v) => ({ ...v, note: e.target.value }))}/></Field><Field label="Confirm with your admin password"><input required type="password" autoComplete="current-password" className={inputClass} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}/></Field><div className="flex justify-end gap-2"><button type="button" className={secondary} onClick={() => {setReview(null);setConfirmPassword("");}}>Cancel</button><button className={primary} disabled={saving || !confirmPassword}>{saving ? "Saving…" : "Confirm decision"}</button></div></form></div>}
+    </div>
+  );
+}
