@@ -24,7 +24,15 @@ function calculateCommission(sale, rule) {
 function periodForDate(value) {
   const date = value instanceof Date ? value : new Date(value || Date.now());
   if (Number.isNaN(date.getTime())) throw new TypeError('A valid sale date is required.');
-  return date.toISOString().slice(0, 7);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Karachi',
+    year: 'numeric',
+    month: '2-digit',
+  }).formatToParts(date);
+  const year = parts.find((part) => part.type === 'year')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  if (!year || !month) throw new TypeError('Could not determine the Pakistan commission period.');
+  return year + '-' + month;
 }
 
 function chooseRule(staffRule, defaultRule) {
