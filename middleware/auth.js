@@ -240,8 +240,9 @@ function clearLoginChallenge(user) {
 }
 
 async function login({ email, password, ip, userAgent, deviceId }) {
-  const generic = new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
-  const user = await User.findOne({ email: String(email).toLowerCase(), kind: 'staff' }).select('+passwordHash');
+  const identifier = String(email || '').trim().toLowerCase();
+  const generic = new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid username/email or password.');
+  const user = await User.findOne({ kind: 'staff', $or: [{ email: identifier }, { username: identifier }] }).select('+passwordHash');
   if (!user) {
     dummyHash = dummyHash || bcrypt.hashSync('not-a-real-password', 12);
     await bcrypt.compare(password, dummyHash);
@@ -303,7 +304,7 @@ async function login({ email, password, ip, userAgent, deviceId }) {
         await user.save();
         throw error;
       }
-      return { requiresTwoFactor: true, challengeId };
+      return { requiresTwoFactor: true, challengeId, email: user.email };
     }
   }
 
