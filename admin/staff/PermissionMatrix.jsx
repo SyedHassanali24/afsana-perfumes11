@@ -102,8 +102,40 @@ export default function PermissionMatrix({ catalog, grants, onChange, readOnly }
   const { can } = useAuth();
   const forModule = (m) => grants.filter((g) => g.module === m);
   const actionsOf = (m) => new Set(forModule(m).flatMap((g) => g.actions));
-  const DEFAULT_SCOPES = new Set(["agentInventory", "agentSales", "stockTransfers", "franchises", "franchiseSupplies"]);
-  const scopeOf = (m) => forModule(m)[0]?.scope || { kind: DEFAULT_SCOPES.has(m) ? "assigned" : "all", values: [] };
+  const DEFAULT_ASSIGNED_SCOPE_MODULES = new Set([
+    "agentInventory", "agentSales", "stockTransfers", "franchises", "franchiseSupplies",
+    "employeeAttendance", "leaveRequests", "leaveBalances", "shiftSchedules", "agentCommissions", "teamRoom",
+  ]);
+  const GENERAL_SCOPE_OPTIONS = [
+    ["all", "All permitted records"],
+    ["createdByMe", "Created by this person"],
+    ["assigned", "Assigned to this person"],
+    ["cities", "Selected cities"],
+    ["categories", "Selected categories"],
+    ["products", "Selected products"],
+    ["stores", "Selected stores"],
+  ];
+  const SCOPE_OPTIONS_BY_MODULE = {
+    agentInventory: [["all", "All employees"], ["assigned", "This employee"]],
+    agentSales: [["all", "All employees"], ["assigned", "This employee"]],
+    stockTransfers: [["all", "All employees"], ["assigned", "This employee"]],
+    franchises: [["all", "All employees"], ["assigned", "This employee"]],
+    franchiseSupplies: [["all", "All employees"], ["assigned", "This employee"]],
+    employeeAttendance: [["all", "All employees"], ["assigned", "This employee"]],
+    leaveRequests: [["all", "All employees"], ["assigned", "This employee"]],
+    leaveBalances: [["all", "All employees"], ["assigned", "This employee"]],
+    shiftSchedules: [["all", "All employees"], ["assigned", "This employee"]],
+    agentCommissions: [["all", "All employees"], ["assigned", "This employee"]],
+    teamRoom: [["all", "All rooms (membership still applies)"], ["assigned", "Member rooms only"]],
+    employeePayroll: [["all", "All employee payroll records"]],
+    workCalendar: [["all", "All calendar records"]],
+    businessPeriods: [["all", "All business periods"]],
+  };
+  const scopeOptionsFor = (module) => SCOPE_OPTIONS_BY_MODULE[module] || GENERAL_SCOPE_OPTIONS;
+  const scopeOf = (m) => forModule(m)[0]?.scope || {
+    kind: DEFAULT_ASSIGNED_SCOPE_MODULES.has(m) ? "assigned" : "all",
+    values: [],
+  };
 
   const write = (m, actions, scope) => {
     const rest = grants.filter((g) => g.module !== m);
@@ -198,7 +230,7 @@ export default function PermissionMatrix({ catalog, grants, onChange, readOnly }
                       <select id={`scope-${m}`} value={scope.kind} disabled={readOnly}
                         onChange={(e) => setScope(m, e.target.value)}
                         className="max-w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm text-ink disabled:opacity-50">
-                        {[["all","All permitted records"],["createdByMe","Created by this person"],["assigned","Assigned to this person"],["cities","Selected cities"],["categories","Selected categories"],["products","Selected products"],["stores","Selected stores"]].map(([key,label]) => <option key={key} value={key}>{label}</option>)}
+                        {scopeOptionsFor(m).map(([key,label]) => <option key={key} value={key}>{label}</option>)}
                       </select>
                     </div>
                   )}
