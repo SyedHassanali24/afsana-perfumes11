@@ -18,7 +18,7 @@ const routes = [
     handler: ({ ctx, params, body }) => T.reviewStockRequest(ctx, params.id, body) },
 
   { method: 'POST', path: '/sales', permission: ['agentSales', 'create'], body: S.saleBody,
-    handler: async ({ ctx, body }) => res(201, await T.createSale(ctx, body)) },
+    handler: async ({ ctx, body, req }) => res(201, await T.createSale(ctx, body, req.headers['idempotency-key'])) },
   { method: 'GET', path: '/sales', permission: ['agentSales', 'view'], query: S.query,
     handler: ({ ctx, query }) => T.listSales(ctx, query) },
   { method: 'GET', path: '/reports/monthly', permission: ['agentSales', 'view'], query: S.query,
@@ -26,7 +26,7 @@ const routes = [
 
   { method: 'GET', path: '/directory', permission: ['stockTransfers', 'view'], handler: ({ ctx }) => T.listTransferRecipients(ctx) },
   { method: 'POST', path: '/transfers', permission: ['stockTransfers', 'create'], body: S.transferBody,
-    handler: async ({ ctx, body }) => res(201, await T.createTransfer(ctx, body)) },
+    handler: async ({ ctx, body, req }) => res(201, await T.createTransfer(ctx, body, req.headers['idempotency-key'])) },
   { method: 'GET', path: '/transfers', permission: ['stockTransfers', 'view'], query: S.query,
     handler: ({ ctx, query }) => T.listTransfers(ctx, query) },
   { method: 'PATCH', path: '/transfers/:id/decision', permission: ['stockTransfers', 'approve'], body: S.transferDecisionBody, reauth: true,
@@ -41,9 +41,9 @@ const routes = [
   { method: 'GET', path: '/franchise-supplies', permission: ['franchiseSupplies', 'view'], query: S.query,
     handler: ({ ctx, query }) => T.listFranchiseSupplies(ctx, query) },
   { method: 'POST', path: '/franchise-supplies', permission: ['franchiseSupplies', 'create'], body: S.franchiseSupplyBody,
-    handler: async ({ ctx, body }) => res(201, await T.createFranchiseSupply(ctx, body)) },
+    handler: async ({ ctx, body, req }) => res(201, await T.createFranchiseSupply(ctx, body, req.headers['idempotency-key'])) },
   { method: 'POST', path: '/franchise-supplies/:id/payments', permission: ['franchiseSupplies', 'edit'], body: S.paymentBody, reauth: true,
-    handler: ({ ctx, params, body }) => T.addFranchisePayment(ctx, params.id, body) },
+    handler: ({ ctx, params, body, req }) => T.addFranchisePayment(ctx, params.id, body, req.headers['idempotency-key']) },
 
   { method: 'GET', path: '/team/rooms', permission: ['teamRoom', 'view'], handler: ({ ctx }) => T.listTeamRooms(ctx) },
   { method: 'GET', path: '/team/directory', permission: ['teamRoom', 'create'], handler: ({ ctx }) => T.listTeamDirectory(ctx) },
