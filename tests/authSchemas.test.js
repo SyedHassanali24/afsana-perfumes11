@@ -35,3 +35,12 @@ test('staff accounts accept optional email but reject a malformed supplied email
   assert.equal(S.staffCreate.safeParse({ ...base, email: 'agent@example.com' }).success, true);
   assert.equal(S.staffCreate.safeParse({ ...base, email: 'not-an-email' }).success, false);
 });
+
+test('privileged login verification accepts the username when an employee has no email', () => {
+  assert.equal(S.loginTwoFactorVerifyBody.safeParse({
+    email: 'sales.agent',
+    challengeId: 'a'.repeat(64),
+    otp: '123456',
+    deviceId: 'device-id-01234567890123456789',
+  }).success, true);
+});
