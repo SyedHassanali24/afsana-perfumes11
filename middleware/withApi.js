@@ -28,7 +28,7 @@ function createHandler(group, routes) {
     const cors = corsOrigin ? {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Credentials': 'true',
-      'Access-Control-Allow-Headers': 'Content-Type, X-Requested-With',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Requested-With, Idempotency-Key',
       'Access-Control-Allow-Methods': 'GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS',
       'Vary': 'Origin',
     } : {};
