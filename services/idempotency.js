@@ -9,7 +9,11 @@ function stableValue(value) {
   if (Array.isArray(value)) return value.map(stableValue);
   if (value && typeof value === 'object') {
     return Object.keys(value).sort().reduce((out, key) => {
-      if (value[key] !== undefined) out[key] = stableValue(value[key]);
+      // Never persist even a one-way fingerprint of credentials. Re-auth is
+      // evaluated independently on each HTTP request before reaching the handler.
+      if (!/(password|token|secret|otp|authorization)/i.test(key) && value[key] !== undefined) {
+        out[key] = stableValue(value[key]);
+      }
       return out;
     }, {});
   }
