@@ -31,7 +31,7 @@ const routes = [
     handler: ({ ctx, query }) => T.listTransfers(ctx, query) },
   { method: 'PATCH', path: '/transfers/:id/decision', permission: ['stockTransfers', 'approve'], body: S.transferDecisionBody, reauth: true,
     handler: ({ ctx, params, body }) => T.decideTransfer(ctx, params.id, body) },
-  { method: 'PATCH', path: '/transfers/:id/receive', permission: ['stockTransfers', 'receive'], body: S.transferDecisionBody,
+  { method: 'PATCH', path: '/transfers/:id/receive', permission: ['stockTransfers', 'receive'], body: S.transferDecisionBody, reauth: true,
     handler: ({ ctx, params, body }) => T.decideTransfer(ctx, params.id, body) },
 
   { method: 'GET', path: '/franchises', permission: ['franchises', 'view'], query: S.query,
