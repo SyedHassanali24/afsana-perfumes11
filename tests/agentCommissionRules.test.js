@@ -19,6 +19,11 @@ test('fixed per-sale incentive and minimum order threshold are applied consisten
   assert.equal(calculateCommission({ revenue: 4000, profit: 900 }, rule).amount, 250);
 });
 
+test('fixed incentives are not awarded on zero-value sales', () => {
+  const result = calculateCommission({ revenue: 0, profit: 0 }, { basis: 'revenue', ratePercent: 0, fixedPerSale: 500, minSaleAmount: 0 });
+  assert.equal(result.amount, 0);
+});
+
 test('commission period follows the timestamp on the sale, in YYYY-MM format', () => {
   assert.equal(periodForDate('2026-12-11T00:05:00.000Z'), '2026-12');
   assert.equal(periodForDate('2026-01-01T00:00:00.000Z'), '2026-01');
