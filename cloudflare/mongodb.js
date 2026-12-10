@@ -8,7 +8,7 @@ export function getMongoDatabaseConfig(env = {}) {
   const uri = isPreview ? env.MONGODB_PREVIEW_URI : env.MONGODB_URI;
 
   if (isPreview) {
-    if (!/^afsana_preview(?:_[a-z0-9-]+)?$/i.test(dbName)) {
+    if (!/^afsana_preview(?:_[a-z0-9_-]+)?$/i.test(dbName)) {
       throw new Error("Preview database blocked: configure MONGODB_PREVIEW_DB_NAME beginning with afsana_preview_.");
     }
     if (!String(uri || "").trim()) {
