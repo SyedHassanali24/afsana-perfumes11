@@ -9,6 +9,7 @@ test('high-value Employee Operations mutations automatically use a stable idempo
     "clean === '/agent-operations/sales'",
     "clean === '/agent-operations/transfers'",
     "clean === '/agent-operations/franchise-supplies'",
+    "franchise-supplies\\/[^/]+\\/payments",
     "clean === '/agent-commissions/settlements'",
     "employee-payroll\\/runs",
   ]) assert.ok(source.includes(route), 'missing idempotency route matcher: ' + route);
