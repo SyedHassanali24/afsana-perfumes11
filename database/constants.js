@@ -12,7 +12,7 @@ const MODULES = [
 ];
 const ACTIONS = [
   'view','create','edit','delete','restore','export','import','approve','reject','publish','archive',
-  'managePrice','manageStock','manageImages','manageSeo','refund','changeStatus',
+  'managePrice','manageStock','manageImages','manageSeo','refund','changeStatus','receive',
 ];
 const SCOPES = ['all','assigned','createdByMe','cities','categories','products','stores'];
 
