@@ -22,3 +22,16 @@ test('staff email verification schemas reject malformed OTPs and challenge token
     deviceId: 'device-id-01234567890123456789',
   }).success, false);
 });
+
+test('staff accounts can be created with username and password without email', () => {
+  const result = S.staffCreate.safeParse({
+    name: 'Sales Agent', username: 'sales.agent', roleId: 'a'.repeat(24), password: 'AgentPassword123',
+  });
+  assert.equal(result.success, true);
+});
+
+test('staff accounts accept optional email but reject a malformed supplied email', () => {
+  const base = { name: 'Sales Agent', username: 'sales.agent', roleId: 'a'.repeat(24) };
+  assert.equal(S.staffCreate.safeParse({ ...base, email: 'agent@example.com' }).success, true);
+  assert.equal(S.staffCreate.safeParse({ ...base, email: 'not-an-email' }).success, false);
+});
