@@ -4,7 +4,7 @@ const {
 const { E } = require('../middleware/errors');
 const { withTx } = require('./tx');
 const { audit } = require('./audit');
-const { periodRange } = require('./agentCommissionRules');
+const { periodRange, periodForDate } = require('./agentCommissionRules');
 const { roundMoney, calculatePayrollLine } = require('./employeePayrollRules');
 
 const canAll = (ctx, action) => (ctx.perms.can('employeePayroll', action) || []).some((scope) => scope.kind === 'all');
@@ -17,8 +17,7 @@ function requireAll(ctx, action) {
 
 function rangeForMonth(period) {
   if (!periodPattern.test(String(period || ''))) throw E.badRequest('Select a valid payroll month in YYYY-MM format.');
-  const now = new Date();
-  const current = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit' }).format(now);
+  const current = periodForDate(new Date());
   if (period > current) throw E.badRequest('Payroll cannot be generated for a future month.');
   return periodRange(period);
 }
@@ -72,9 +71,8 @@ async function overview(ctx) {
       id: rule._id, staffId: rule.staffId?._id || rule.staffId,
       staffName: rule.staffId?.name || 'Employee', username: rule.staffId?.username || '',
       jobTitle: rule.staffId?.jobTitle || '', monthlySalary: rule.monthlySalary,
-      monthlyAllowance: rule.monthlyAllowance || 0, effectiveMonth: new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit',
-      }).format(rule.effectiveFrom), effectiveTo: rule.effectiveTo || null,
+      monthlyAllowance: rule.monthlyAllowance || 0, effectiveMonth: periodForDate(rule.effectiveFrom),
+      effectiveTo: rule.effectiveTo || null,
       note: rule.note || '',
     })),
     staff: staff.map((row) => ({ id: row._id, name: row.name, username: row.username || '', jobTitle: row.jobTitle || '' })),
@@ -112,6 +110,9 @@ async function createSalaryRule(ctx, body) {
       newValue: { staffId: rule.staffId, monthlySalary: rule.monthlySalary, monthlyAllowance: rule.monthlyAllowance, effectiveMonth: body.effectiveMonth },
     }, session);
     return { rule: { id: rule._id, staffId: rule.staffId, staffName: staff.name, monthlySalary: rule.monthlySalary, monthlyAllowance: rule.monthlyAllowance, effectiveMonth: body.effectiveMonth } };
+  }).catch((error) => {
+    if (error && error.code === 11000) throw E.conflict('A salary rule already exists for this employee and effective month.');
+    throw error;
   });
 }
 
@@ -157,6 +158,9 @@ async function generateRun(ctx, period, body) {
       newValue: { period, employeeCount: run.employeeCount, grossTotal: run.grossTotal, netTotal: run.netTotal },
     }, session);
     return { run: shapeRun(run) };
+  }).catch((error) => {
+    if (error && error.code === 11000) throw E.conflict(`Payroll for ${period} already exists. Open the saved run instead of generating a duplicate.`);
+    throw error;
   });
 }
 
