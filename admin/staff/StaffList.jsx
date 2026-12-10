@@ -36,6 +36,7 @@ export default function StaffList() {
 
   const columns = [
     { key: "name", header: "Name" },
+    { key: "username", header: "Username" },
     { key: "email", header: "Email" },
     { key: "role", header: "Role", render: (r) => r.role?.name || "—" },
     { key: "status", header: "Status", render: (r) => <StatusPill status={r.status} /> },
@@ -68,8 +69,8 @@ export default function StaffList() {
       <StaffDetailDrawer staffId={detailId} version={ver} catalog={catalog} onClose={() => setDetailId(null)} onChanged={reload}
         onEdit={(id) => setForm({ open: true, staffId: id })} onTempPassword={setTemp} />
       <StaffFormDrawer open={form.open} staffId={form.staffId} roles={roles} restrictableFields={catalog?.restrictableFields} onClose={() => setForm({ open: false, staffId: null })}
-        onSaved={(r) => { const wasCreate = !form.staffId; setForm({ open: false, staffId: null }); reload(); flash(wasCreate ? "Staff member added." : "Changes saved."); if (r?.tempPassword) setTemp({ email: r.staff.email, password: r.tempPassword }); setVer((n) => n + 1); }} />
-      <TempPasswordModal open={Boolean(temp)} email={temp?.email} password={temp?.password} onClose={() => setTemp(null)} />
+        onSaved={(r) => { const wasCreate = !form.staffId; setForm({ open: false, staffId: null }); reload(); flash(wasCreate ? "Staff member added." : "Changes saved."); if (r?.tempPassword) setTemp({ username: r.staff.username, email: r.staff.email, password: r.tempPassword }); setVer((n) => n + 1); }} />
+      <TempPasswordModal open={Boolean(temp)} username={temp?.username} email={temp?.email} password={temp?.password} onClose={() => setTemp(null)} />
     </div>
   );
 }
