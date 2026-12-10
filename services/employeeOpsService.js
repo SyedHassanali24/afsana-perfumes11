@@ -71,7 +71,7 @@ async function prepareRequestLines(lines, session) {
 
 function stockShape(s) {
   return {
-    id: s._id, itemKey: s.itemKey, kind: s.kind, variantId: s.variantId, productId: s.productId,
+    id: s._id, staffId: s.staffId?._id || s.staffId, staffName: s.staffId?.name || '', itemKey: s.itemKey, kind: s.kind, variantId: s.variantId, productId: s.productId,
     name: s.name, sku: s.sku || '', image: s.image || '', quantity: s.quantity || 0,
     reserved: s.reserved || 0, available: Math.max(0, (s.quantity || 0) - (s.reserved || 0)),
     unitCost: s.unitCost || 0, lowStockThreshold: s.lowStockThreshold || 0, updatedAt: s.updatedAt,
@@ -92,7 +92,7 @@ async function listProductCatalog() {
 async function listStock(ctx, query) {
   const staffId = scopedAgent(ctx, query.staffId, 'agentInventory', 'view');
   const filter = staffId ? { staffId } : {};
-  const rows = await AgentStock.find(filter).sort({ kind: 1, name: 1 }).limit(1000).lean();
+  const rows = await AgentStock.find(filter).populate('staffId', 'name').sort({ kind: 1, name: 1 }).limit(1000).lean();
   const summary = rows.reduce((out, s) => {
     out.units += s.quantity || 0;
     out.available += Math.max(0, (s.quantity || 0) - (s.reserved || 0));
@@ -244,18 +244,47 @@ async function monthlyReport(ctx, query) {
   const match = { soldAt: { $gte: from, $lt: to } };
   const franchiseMatch = { suppliedAt: { $gte: from, $lt: to } };
   if (staffId) { match.staffId = staffId; franchiseMatch.agentStaffId = staffId; }
-  const [direct, wholesale] = await Promise.all([
+  const [direct, wholesale, directByAgent, wholesaleByAgent] = await Promise.all([
     AgentSale.aggregate([{ $match: match }, { $group: { _id: null, sales: { $sum: 1 }, units: { $sum: { $sum: '$lines.quantity' } }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, customers: { $addToSet: '$customer.phone' } } }]),
     FranchiseSupply.aggregate([{ $match: franchiseMatch }, { $group: { _id: null, supplies: { $sum: 1 }, units: { $sum: { $sum: '$lines.quantity' } }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, outstanding: { $sum: '$balanceDue' }, paid: { $sum: '$paidAmount' } } }]),
+    AgentSale.aggregate([{ $match: match }, { $group: { _id: '$staffId', sales: { $sum: 1 }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, customers: { $addToSet: '$customer.phone' } } }]),
+    FranchiseSupply.aggregate([{ $match: franchiseMatch }, { $group: { _id: '$agentStaffId', supplies: { $sum: 1 }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, outstanding: { $sum: '$balanceDue' }, paid: { $sum: '$paidAmount' } } }]),
   ]);
   const a = direct[0] || {}, b = wholesale[0] || {};
   const revenue = (a.revenue || 0) + (b.revenue || 0);
   const cost = (a.cost || 0) + (b.cost || 0);
   const profit = (a.profit || 0) + (b.profit || 0);
+  const performanceMap = new Map();
+  for (const row of directByAgent) performanceMap.set(id(row._id), {
+    staffId: row._id, directSales: row.sales || 0, directRevenue: row.revenue || 0,
+    directCost: row.cost || 0, directProfit: row.profit || 0, customers: row.customers?.length || 0,
+    franchiseSupplies: 0, franchiseRevenue: 0, franchiseCost: 0, franchiseProfit: 0, outstanding: 0, paid: 0,
+  });
+  for (const row of wholesaleByAgent) {
+    const key = id(row._id);
+    const current = performanceMap.get(key) || {
+      staffId: row._id, directSales: 0, directRevenue: 0, directCost: 0, directProfit: 0, customers: 0,
+      franchiseSupplies: 0, franchiseRevenue: 0, franchiseCost: 0, franchiseProfit: 0, outstanding: 0, paid: 0,
+    };
+    Object.assign(current, {
+      franchiseSupplies: row.supplies || 0, franchiseRevenue: row.revenue || 0, franchiseCost: row.cost || 0,
+      franchiseProfit: row.profit || 0, outstanding: row.outstanding || 0, paid: row.paid || 0,
+    });
+    performanceMap.set(key, current);
+  }
+  const performanceIds = [...performanceMap.values()].map((row) => row.staffId);
+  const staffNames = await Staff.find({ _id: { $in: performanceIds } }).select('name').lean();
+  const namesById = new Map(staffNames.map((row) => [id(row._id), row.name]));
+  const agentPerformance = [...performanceMap.values()].map((row) => {
+    const agentRevenue = row.directRevenue + row.franchiseRevenue;
+    const agentCost = row.directCost + row.franchiseCost;
+    const agentProfit = row.directProfit + row.franchiseProfit;
+    return { ...row, staffName: namesById.get(id(row.staffId)) || 'Employee', revenue: agentRevenue, cost: agentCost, profit: agentProfit, margin: pct(agentProfit, agentRevenue) };
+  }).sort((x, y) => y.profit - x.profit);
   return {
     range: { from, to }, direct: { sales: a.sales || 0, units: a.units || 0, customers: a.customers?.length || 0, revenue: a.revenue || 0, cost: a.cost || 0, profit: a.profit || 0 },
     franchise: { supplies: b.supplies || 0, units: b.units || 0, revenue: b.revenue || 0, cost: b.cost || 0, profit: b.profit || 0, paid: b.paid || 0, outstanding: b.outstanding || 0 },
-    total: { revenue, cost, profit, margin: pct(profit, revenue) },
+    total: { revenue, cost, profit, margin: pct(profit, revenue) }, agentPerformance,
   };
 }
 
