@@ -20,7 +20,7 @@ const MODULE_META = {
   brands: [Palette, "Brand catalogue", "violet"],
   inventory: [Boxes, "Main website stock", "amber"],
   suppliers: [Truck, "Supplier records", "blue"],
-  purchaseOrders: [ReceiptText, "Purchase orders and receiving", "amber"],
+  purchaseOrders: [Receipt, "Purchase orders and receiving", "amber"],
   orders: [ShoppingBag, "Customer orders", "violet"],
   shipping: [Truck, "Dispatch and delivery", "blue"],
   payments: [Wallet, "Payment records", "green"],
