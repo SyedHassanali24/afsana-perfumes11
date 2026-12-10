@@ -15,6 +15,7 @@ const employeeSalaryRuleSchema = new Schema({
   updatedBy: { type: ObjectId, ref: 'User' },
 }, { timestamps: true });
 employeeSalaryRuleSchema.index({ storeId: 1, staffId: 1, effectiveFrom: -1 });
+employeeSalaryRuleSchema.index({ storeId: 1, staffId: 1, effectiveFrom: 1 }, { unique: true });
 storeScoped(employeeSalaryRuleSchema);
 
 const payrollItemSchema = new Schema({
