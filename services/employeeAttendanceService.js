@@ -87,7 +87,7 @@ async function listAttendance(ctx, query = {}) {
     summary,
     employees: employees.map((row) => ({ id: row._id, name: row.name, jobTitle: row.jobTitle || '' })),
     canManage: canAll(ctx, 'employeeAttendance', 'edit'),
-    canCheckIn: !allAccess || !!ctx.staff?._id,
+    canCheckIn: !!ctx.staff?._id,
   };
 }
 
