@@ -25,7 +25,7 @@ const downloadAttendanceCsv = (rows, filename) => {
   if (!rows.length) return false;
   const columns = Object.keys(rows[0]);
   const cell = (value) => '"' + String(value ?? '').replace(/"/g, '""') + '"';
-  const content = [columns.map(cell).join(','), ...rows.map(row => columns.map(key => cell(row[key])).join(','))].join('\\r\\n');
+  const content = [columns.map(cell).join(','), ...rows.map(row => columns.map(key => cell(row[key])).join(','))].join('\r\n');
   const blob = new Blob([String.fromCharCode(0xFEFF), content], { type: 'text/csv;charset=utf-8' });
   const url = window.URL.createObjectURL(blob);
   const link = document.createElement('a');
