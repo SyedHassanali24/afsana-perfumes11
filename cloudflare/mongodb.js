@@ -1,15 +1,39 @@
 import mongoose from "mongoose";
 
+export function getMongoDatabaseConfig(env = {}) {
+  const dbName = String(env.MONGODB_DB_NAME || "afsana_live").trim();
+  const isPreview = String(env.AFSANA_ENVIRONMENT || "").toLowerCase() === "preview";
+
+  if (isPreview) {
+    if (!/^afsana_preview(?:_[a-z0-9-]+)?$/i.test(dbName)) {
+      throw new Error("Preview database blocked: configure a dedicated MONGODB_DB_NAME beginning with afsana_preview_.");
+    }
+    if (!String(env.MONGODB_URI || "").trim()) {
+      throw new Error("Preview database unavailable: configure a dedicated staging MONGODB_URI.");
+    }
+  }
+
+  return { uri: env.MONGODB_URI, dbName, isPreview };
+}
+
 export async function connectMongo(env) {
-  if (mongoose.connection.readyState === 1) return mongoose.connection.db;
+  // Evaluate preview safety before reusing any connection. A Preview must never
+  // silently fall back to the production database name.
+  const config = getMongoDatabaseConfig(env);
+  if (mongoose.connection.readyState === 1) {
+    if (mongoose.connection.db?.databaseName !== config.dbName) {
+      throw new Error("MongoDB connection database does not match this Worker environment.");
+    }
+    return mongoose.connection.db;
+  }
 
   // Share the same in-flight connection promise used by database/connection.js.
   // This helper runs inside the MongoDB Durable Object, where socket reuse across
   // requests is supported and keeps the MongoDB client in one actor context.
   let connecting = mongoose.__afsanaConnecting;
   if (!connecting) {
-    mongoose.__afsanaConnecting = mongoose.connect(env.MONGODB_URI, {
-      dbName: env.MONGODB_DB_NAME || "afsana_live",
+    mongoose.__afsanaConnecting = mongoose.connect(config.uri, {
+      dbName: config.dbName,
       serverSelectionTimeoutMS: 8000,
       // The Durable Object is the shared API actor; one socket serialized concurrent catalogue reads.
       // Keep a small, bounded pool so parallel product queries do not queue behind one connection.
@@ -30,6 +54,9 @@ export async function connectMongo(env) {
 
   if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) {
     throw new Error("MongoDB connection was not ready after connect");
+  }
+  if (mongoose.connection.db.databaseName !== config.dbName) {
+    throw new Error("MongoDB connected to an unexpected database for this Worker environment.");
   }
   return mongoose.connection.db;
 }
