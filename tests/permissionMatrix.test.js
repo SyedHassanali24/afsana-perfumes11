@@ -32,3 +32,33 @@ test('HR, payroll and monthly operations cards expose only supported actions', (
   assert.deepEqual(actions.agentCommissions, ['view', 'create', 'edit', 'approve']);
   assert.deepEqual(actions.businessPeriods, ['view', 'approve']);
 });
+
+test('self-service HR grants default to assigned scope rather than all employees', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../admin/staff/PermissionMatrix.jsx'), 'utf8');
+  const block = source.match(/const DEFAULT_ASSIGNED_SCOPE_MODULES = new Set\(\[([\s\S]*?)\]\);/);
+  assert.ok(block, 'default self-scope list exists');
+  const modules = new Set([...block[1].matchAll(/"([A-Za-z0-9]+)"/g)].map((match) => match[1]));
+  for (const module of ['employeeAttendance', 'leaveRequests', 'leaveBalances', 'shiftSchedules']) {
+    assert.ok(modules.has(module), module + ' must default to self-only');
+  }
+});
+
+test('scope editor only offers backend-supported scopes for HR and financial workflows', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../admin/staff/PermissionMatrix.jsx'), 'utf8');
+  const block = source.match(/const SCOPE_OPTIONS_BY_MODULE = \{([\s\S]*?)\n  \};/);
+  assert.ok(block, 'per-module scope options exist');
+  const options = Object.fromEntries(
+    [...block[1].matchAll(/^\s*([A-Za-z0-9]+):\s*(\[[^\n]+\]),?$/gm)]
+      .map((match) => [match[1], match[2]])
+  );
+  for (const module of ['employeeAttendance', 'leaveRequests', 'leaveBalances', 'shiftSchedules']) {
+    assert.match(options[module], /"all"/);
+    assert.match(options[module], /"assigned"/);
+    assert.doesNotMatch(options[module], /"cities"|"stores"|"createdByMe"/);
+  }
+  for (const module of ['employeePayroll', 'workCalendar', 'businessPeriods']) {
+    assert.match(options[module], /"all"/);
+    assert.doesNotMatch(options[module], /"assigned"|"cities"|"stores"|"createdByMe"/);
+  }
+  assert.match(source, /scopeOptionsFor\(m\)\.map/);
+});
