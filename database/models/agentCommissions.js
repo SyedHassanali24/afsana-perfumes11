@@ -17,6 +17,7 @@ const agentCommissionRuleSchema = new Schema({
 }, { timestamps: true });
 agentCommissionRuleSchema.index({ storeId: 1, staffId: 1, isActive: 1, updatedAt: -1 });
 storeScoped(agentCommissionRuleSchema);
+agentCommissionRuleSchema.index({ storeId: 1, staffId: 1 }, { unique: true, partialFilterExpression: { isActive: true } });
 
 const agentCommissionEntrySchema = new Schema({
   saleId: { type: ObjectId, ref: 'AgentSale', required: true },
