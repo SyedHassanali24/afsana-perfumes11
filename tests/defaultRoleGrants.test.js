@@ -32,3 +32,21 @@ test('first-time admin remains privileged for employee operations but not sensit
   assert.equal(grant('admin', 'roles'), undefined);
   assert.equal(grant('owner', 'employeeAttendance'), undefined);
 });
+
+test('RBAC resolver preserves self-only scope and manager approval boundaries', () => {
+  const { resolve } = require('../middleware/permissions');
+  const staffPerms = resolve({ role: roles.staff, staff: { deniedFields: [] } });
+  const managerPerms = resolve({ role: roles.manager, staff: { deniedFields: [] } });
+
+  assert.deepEqual(staffPerms.can('employeeAttendance', 'view'), [
+    { kind: 'assigned', values: [] },
+  ]);
+  assert.deepEqual(staffPerms.can('leaveRequests', 'create'), [
+    { kind: 'assigned', values: [] },
+  ]);
+  assert.equal(staffPerms.can('leaveRequests', 'approve'), null);
+  assert.deepEqual(managerPerms.can('leaveRequests', 'approve'), [
+    { kind: 'all', values: [] },
+  ]);
+  assert.equal(managerPerms.can('employeePayroll', 'approve'), null);
+});
