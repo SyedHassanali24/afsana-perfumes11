@@ -3,6 +3,7 @@ const handlerLoaders = {
   "agent-operations": () => import("./api/agent-operations/index.js"),
   "agent-commissions": () => import("./api/agent-commissions/index.js"),
   "employee-payroll": () => import("./api/employee-payroll/index.js"),
+  "employee-attendance": () => import("./api/employee-attendance/index.js"),
   ai: () => import("./api/ai/index.js"),
   analytics: () => import("./api/analytics/index.js"),
   audit: () => import("./api/audit/index.js"),
