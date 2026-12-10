@@ -6,14 +6,19 @@ import ConfirmPasswordModal from "../components/ConfirmPasswordModal";
 
 const money = (value) => "PKR " + Number(value || 0).toLocaleString("en-PK");
 const currentPeriod = () => {
-  const date = new Date();
-  return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Karachi",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(new Date());
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  return year + "-" + month;
 };
 const previousPeriod = () => {
-  const date = new Date();
-  date.setDate(1);
-  date.setMonth(date.getMonth() - 1);
-  return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0");
+  const [year, month] = currentPeriod().split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 2, 1));
+  return date.getUTCFullYear() + "-" + String(date.getUTCMonth() + 1).padStart(2, "0");
 };
 const periodLabel = (period) => {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period || "")) return period;
@@ -31,7 +36,9 @@ function Metric({ label, value, detail }) {
 
 export default function AgentPeriodClosePanel() {
   const { can } = useAuth();
-  const canClose = can("businessPeriods.approve");
+  const canApprovePeriod = can("businessPeriods.approve");
+  const [canCloseAll, setCanCloseAll] = useState(false);
+  const canClose = canApprovePeriod && canCloseAll;
   const [period, setPeriod] = useState(previousPeriod);
   const [note, setNote] = useState("");
   const [rows, setRows] = useState([]);
@@ -48,6 +55,7 @@ export default function AgentPeriodClosePanel() {
     try {
       const result = await employeeOpsApi.closedPeriods();
       setRows(result.periods || []);
+      setCanCloseAll(!!result.canCloseAll);
     } catch (e) {
       setError(e.message || "Monthly close history could not be loaded.");
     } finally {
