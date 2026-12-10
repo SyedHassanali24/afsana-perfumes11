@@ -35,3 +35,12 @@ test('worked time is calculated in whole minutes and rejects invalid check-out t
   assert.equal(R.workedMinutes('2026-12-11T04:00:00Z', '2026-12-11T12:30:59Z'), 510);
   assert.throws(() => R.workedMinutes('2026-12-11T12:00:00Z', '2026-12-11T11:59:00Z'), /later than check-in/);
 });
+
+test('assigned shift grace period marks only scheduled-day late arrivals', () => {
+  const shift = { isActive: true, daysOfWeek: [1, 2, 3, 4, 5], startTime: '09:00', endTime: '18:00', graceMinutes: 10 };
+  assert.equal(R.isLateCheckIn('2026-12-11T04:09:00.000Z', '2026-12-11', shift), false, '09:09 PKT is within grace');
+  assert.equal(R.isLateCheckIn('2026-12-11T04:10:00.000Z', '2026-12-11', shift), true, '09:10 PKT reaches the grace boundary');
+  assert.equal(R.isLateCheckIn('2026-12-12T05:00:00.000Z', '2026-12-12', shift), false, 'Saturday is not a scheduled workday');
+  assert.equal(R.isLateCheckIn('2026-12-11T04:30:00.000Z', '2026-12-11', { ...shift, isActive: false }), false);
+  assert.equal(R.isLateCheckIn('2026-12-11T04:30:00.000Z', '2026-12-11', null), false);
+});
