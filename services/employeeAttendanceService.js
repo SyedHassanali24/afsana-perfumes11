@@ -115,6 +115,9 @@ async function checkIn(ctx) {
       recordId: record._id, newValue: { staffId, date: R.pktDateKey(date), checkInAt: now },
     }, session);
     return { attendance: shapeAttendance(record) };
+  }).catch((error) => {
+    if (error && error.code === 11000) throw E.conflict('You have already checked in today.');
+    throw error;
   });
 }
 
@@ -203,6 +206,8 @@ async function createLeaveRequest(ctx, body) {
   const days = R.inclusiveDays(fromDate, toDate);
   if (days < 1 || days > 31) throw E.badRequest('A leave request must cover between 1 and 31 calendar days.');
   return withTx(async (session) => {
+    // A write to the employee row serializes concurrent leave submissions for this employee.
+    await Staff.updateOne({ _id: staffId }, { $inc: { leaveApprovalVersion: 1 } }, { session });
     const overlap = await EmployeeLeaveRequest.findOne({
       staffId, status: { $in: ['Pending', 'Approved'] },
       fromDate: { $lte: toDate }, toDate: { $gte: fromDate },
