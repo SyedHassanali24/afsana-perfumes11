@@ -76,6 +76,7 @@ export const analyticsApi = {
 export const employeeOpsApi = {
   catalog: () => api('/agent-operations/catalog'),
   stock: (query) => api('/agent-operations/stock', { query }),
+  reconcileStock: (body) => api('/agent-operations/stock/reconcile', { method: 'POST', body }),
   stockRequests: (query) => api('/agent-operations/stock-requests', { query }),
   requestStock: (body) => api('/agent-operations/stock-requests', { method: 'POST', body }),
   reviewStockRequest: (id, body) => api(`/agent-operations/stock-requests/${id}/review`, { method: 'PATCH', body }),
