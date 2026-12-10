@@ -254,8 +254,8 @@ async function reviewLeaveRequest(ctx, leaveId, body) {
 async function cancelLeaveRequest(ctx, leaveId) {
   const staffId = ownStaff(ctx);
   return withTx(async (session) => {
-    const request = await EmployeeLeaveRequest.findOne({ _id: leaveId, staffId }).session(session);
-    if (!request) throw E.notFound('Leave request not found.');
+    const request = await EmployeeLeaveRequest.findById(leaveId).session(session);
+    if (!request || id(request.staffId) !== id(staffId)) throw E.notFound('Leave request not found.');
     if (request.status !== 'Pending') throw E.conflict('Only pending leave requests can be cancelled.');
     request.status = 'Cancelled';
     request.cancelledBy = ctx.user._id;
