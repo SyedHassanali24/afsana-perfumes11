@@ -131,3 +131,16 @@ test('different staff accounts may independently use the same request key', asyn
   assert.equal(second.actor, 'second');
   assert.equal(records.size, 2);
 });
+
+test('request fingerprints exclude passwords, OTPs, tokens and authorization secrets', () => {
+  const { requestHash } = require('../services/idempotency');
+  const first = requestHash(actorId, {
+    supplyId: 'supply-1', amount: 100, confirmPassword: 'first-secret',
+    nested: { otp: '111111', accessToken: 'token-a', note: 'cash receipt' },
+  });
+  const second = requestHash(actorId, {
+    supplyId: 'supply-1', amount: 100, confirmPassword: 'different-secret',
+    nested: { otp: '222222', accessToken: 'token-b', note: 'cash receipt' },
+  });
+  assert.equal(first, second);
+});
