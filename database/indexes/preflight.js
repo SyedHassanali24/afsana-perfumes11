@@ -2,6 +2,7 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 const { connectDB } = require('../connection');
 const models = require('../models');
+const { duplicateKeyPipeline } = require('./preflightRules');
 
 const CHECKS = [
   ['users.email', models.User, { email: 1 }, { email: { $exists: true, $type: 'string', $ne: '' } }],
@@ -45,13 +46,7 @@ const CHECKS = [
 ];
 
 async function duplicateKeys(model, key, match) {
-  return model.aggregate([
-    { $match: match },
-    { $group: { _id: key, count: { $sum: 1 } } },
-    { $match: { count: { $gt: 1 } } },
-    { $sort: { count: -1 } },
-    { $limit: 50 },
-  ]);
+  return model.aggregate(duplicateKeyPipeline(key, match));
 }
 
 async function referenceCheck(name, model, pipeline) {
