@@ -5,7 +5,7 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const records = new Map();
 
-const keyOf = (filter) => [filter.storeId, filter.scope, filter.key].join(':');
+const keyOf = (filter) => [filter.storeId, String(filter.actorId), filter.scope, filter.key].join(':');
 const IdempotencyRecord = {
   findOne(filter) {
     return {
@@ -113,5 +113,21 @@ test('keys are scoped by operation, so different actions cannot replay each othe
   }, async () => ({ operation: 'payment' }));
   assert.equal(first.operation, 'sale');
   assert.equal(second.operation, 'payment');
+  assert.equal(records.size, 2);
+});
+
+test('different staff accounts may independently use the same request key', async () => {
+  records.clear();
+  const sameKey = 'shared-request-key-01';
+  const first = await withIdempotency({
+    scope: 'agent-sale:create', key: sameKey, actorId,
+    payload: { amount: 100 },
+  }, async () => ({ actor: 'first' }));
+  const second = await withIdempotency({
+    scope: 'agent-sale:create', key: sameKey, actorId: '507f191e810c19729de860ea',
+    payload: { amount: 100 },
+  }, async () => ({ actor: 'second' }));
+  assert.equal(first.actor, 'first');
+  assert.equal(second.actor, 'second');
   assert.equal(records.size, 2);
 });
