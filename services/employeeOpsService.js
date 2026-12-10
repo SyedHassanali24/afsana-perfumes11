@@ -395,7 +395,18 @@ async function listTransfers(ctx, query) {
     AgentStockTransfer.find(filter).populate('fromStaffId', 'name').populate('toStaffId', 'name').sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
     AgentStockTransfer.countDocuments(filter),
   ]);
-  return { transfers: rows.map((t) => ({ ...t, id: t._id, fromName: t.fromStaffId?.name || '', fromStaffId: t.fromStaffId?._id || t.fromStaffId, toName: t.toStaffId?.name || '', toStaffId: t.toStaffId?._id || t.toStaffId })), pagination: pageMeta(total, page, limit) };
+  return {
+    transfers: rows.map((row) => {
+      const { lines, ...safe } = row;
+      return {
+        ...safe, id: row._id,
+        fromName: row.fromStaffId?.name || '', fromStaffId: row.fromStaffId?._id || row.fromStaffId,
+        toName: row.toStaffId?.name || '', toStaffId: row.toStaffId?._id || row.toStaffId,
+        lines: visibleStockLines(lines, ctx.perms),
+      };
+    }),
+    pagination: pageMeta(total, page, limit),
+  };
 }
 
 async function createTransfer(ctx, body) {
@@ -424,7 +435,7 @@ async function createTransfer(ctx, body) {
       transferNumber, fromStaffId, toStaffId: toStaff._id, lines, note: body.note || '', createdBy: ctx.user._id,
     }], { session });
     await audit(ctx, { action: 'agent_stock.transfer_requested', module: 'stockTransfers', recordId: transfer._id, newValue: { transferNumber, toStaffId: toStaff._id, lines: lines.length } }, session);
-    return { transfer: { id: transfer._id, transferNumber, status: transfer.status, lines } };
+    return { transfer: { id: transfer._id, transferNumber, status: transfer.status, lines: visibleStockLines(lines, ctx.perms) } };
   });
 }
 
