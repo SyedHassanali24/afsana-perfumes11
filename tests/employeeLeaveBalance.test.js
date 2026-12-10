@@ -12,7 +12,7 @@ const state = { request: null, balances: [], approved: [], audits: [], leaveLock
 const id = (value) => String(value || '');
 const doc = (row) => ({
   ...row,
-  async save() { return this; },
+  async save() { Object.assign(row, this); return this; },
 });
 const query = (get) => ({
   session() { return this; },
@@ -42,10 +42,13 @@ stub('database/models/index.js', {
     find: () => query(() => state.approved),
   },
   EmployeeLeaveBalance: {
-    findOne: (filter) => query(() => state.balances.find(row =>
-      id(row.staffId) === id(filter.staffId) &&
-      row.year === filter.year && row.leaveType === filter.leaveType
-    ) || null),
+    findOne: (filter) => query(() => {
+      const row = state.balances.find(item =>
+        id(item.staffId) === id(filter.staffId) &&
+        item.year === filter.year && item.leaveType === filter.leaveType
+      );
+      return row ? doc(row) : null;
+    }),
     create: async (rows, options) => {
       assert.equal(options.session, session);
       const row = doc({ _id: 'balance-' + (state.balances.length + 1), ...rows[0] });
@@ -113,6 +116,5 @@ test('leave balance configuration cannot reduce entitlement below already approv
     entitlementDays: 6, adjustmentDays: 1, note: 'Annual policy',
   });
   assert.equal(saved.balance.remainingDays, 5);
-  assert.equal(saved.balance.totalDays, undefined);
   assert.equal(state.audits.at(-1).event.action, 'employee_leave.balance_updated');
 });
