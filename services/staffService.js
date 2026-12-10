@@ -131,7 +131,7 @@ async function updateStaff(ctx, id, body) {
     } else if (body.status === 'Active') {
       await User.updateOne({ _id: s.userId }, { $set: { status: 'Active' } }, { session });
     }
-    const after = { name: s.name, username: body.username, role: newRole ? newRole.key : role.key, status: s.status, workingHours: s.toObject().workingHours, deniedFields: [...s.deniedFields] };
+    const after = { name: s.name, username: body.username !== undefined ? body.username : before.username, role: newRole ? newRole.key : role.key, status: s.status, workingHours: s.toObject().workingHours, deniedFields: [...s.deniedFields] };
     if (touchesAccess) await PermissionHistory.create([{ staffId: s._id, roleId: s.roleId, changedBy: ctx.user._id, change: newRole ? 'role_changed' : 'access_updated', before, after }], { session });
     await audit(ctx, { action: 'staff.updated', module: 'staff', recordId: s._id, oldValue: before, newValue: after }, session);
   });
