@@ -62,7 +62,7 @@ const Attendance = require('../services/employeeAttendanceService');
 
 test('shift assignment end-date updates acquire employee lock before checking overlaps', async () => {
   const result = await Attendance.updateShiftAssignment(
-    { user: { _id: 'manager-1' } },
+    { user: { _id: 'manager-1' }, perms: { can: () => [{ kind: 'all', values: [] }] } },
     'assignment-1',
     { effectiveTo: '2026-12-31', note: 'Year-end schedule' },
   );
