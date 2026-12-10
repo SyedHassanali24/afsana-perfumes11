@@ -112,6 +112,7 @@ const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504, 520,
 const RETRY_DELAYS_MS = [250, 750];
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const PENDING_IDEMPOTENCY_PREFIX = 'afsana-pending-idempotency:';
+const pendingIdempotencyKeys = new Map();
 
 function needsIdempotencyKey(method, path) {
   if (method !== 'POST') return false;
@@ -175,19 +176,28 @@ function newIdempotencyKey() {
 async function pendingIdempotencyKey(path, body) {
   const storageKey = PENDING_IDEMPOTENCY_PREFIX + path;
   const signature = await fingerprintRequest(path, body);
+  const memoryKey = storageKey + ':' + signature;
+  const inFlight = pendingIdempotencyKeys.get(memoryKey);
+  if (inFlight) return inFlight;
+
+  let key = '';
   try {
     const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
     if (saved?.signature === signature && /^[A-Za-z0-9._:-]{8,128}$/.test(saved.key || '')) {
-      return { key: saved.key, storageKey };
+      key = saved.key;
     }
   } catch { /* start a fresh request key if session storage is unavailable */ }
-  const key = newIdempotencyKey();
+  if (!key) key = newIdempotencyKey();
+
+  const pending = { key, storageKey, memoryKey };
+  pendingIdempotencyKeys.set(memoryKey, pending);
   try { sessionStorage.setItem(storageKey, JSON.stringify({ signature, key })); } catch {}
-  return { key, storageKey };
+  return pending;
 }
 
 function clearPendingIdempotencyKey(pending) {
   if (!pending?.storageKey) return;
+  if (pending.memoryKey) pendingIdempotencyKeys.delete(pending.memoryKey);
   try {
     const saved = JSON.parse(sessionStorage.getItem(pending.storageKey) || 'null');
     if (saved?.key === pending.key) sessionStorage.removeItem(pending.storageKey);
