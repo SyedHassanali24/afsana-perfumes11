@@ -79,7 +79,12 @@ const shiftAssignmentBody = z.object({
     ctx.addIssue({ code: 'custom', path: ['effectiveTo'], message: 'Shift end date must not be before its start date.' });
   }
 });
+const shiftAssignmentUpdateBody = z.object({
+  effectiveTo: dateKey,
+  note: z.string().trim().max(500).optional(),
+});
+
 module.exports = {
   attendanceQuery, leaveQuery, attendanceRecordBody, leaveCreateBody, leaveReviewBody,
-  leaveBalanceQuery, leaveBalanceBody, holidayQuery, holidayBody, shiftQuery, shiftBody, shiftAssignmentBody,
+  leaveBalanceQuery, leaveBalanceBody, holidayQuery, holidayBody, shiftQuery, shiftBody, shiftAssignmentBody, shiftAssignmentUpdateBody,
 };
