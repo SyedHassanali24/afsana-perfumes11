@@ -28,7 +28,7 @@ function requestHash(actorId, payload) {
 
 function validateKey(value) {
   const key = String(value || '').trim();
-  if (key && !/^[A-Za-z0-9._:-]{8,128}$/.test(key)) {
+  if (!key || !/^[A-Za-z0-9._:-]{8,128}$/.test(key)) {
     throw E.badRequest('Invalid Idempotency-Key.');
   }
   return key;
@@ -52,7 +52,6 @@ function replay(record, hash) {
  */
 async function withIdempotency({ scope, key, actorId, storeId = 'main', payload }, execute) {
   const normalizedKey = validateKey(key);
-  if (!normalizedKey) return withTx(execute);
   if (!actorId) throw E.badRequest('An authenticated actor is required for this request.');
 
   const normalizedScope = String(scope || '').trim();
