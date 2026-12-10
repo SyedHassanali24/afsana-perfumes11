@@ -5,8 +5,8 @@ import { getMongoDatabaseConfig } from "../cloudflare/mongodb.js";
 test("Preview accepts only an explicitly named staging database", () => {
   const config = getMongoDatabaseConfig({
     AFSANA_ENVIRONMENT: "preview",
-    MONGODB_URI: "mongodb+srv://staging.example.invalid/test",
-    MONGODB_DB_NAME: "afsana_preview_employee_ops",
+    MONGODB_PREVIEW_URI: "mongodb+srv://staging.example.invalid/test",
+    MONGODB_PREVIEW_DB_NAME: "afsana_preview_employee_ops",
   });
   assert.equal(config.dbName, "afsana_preview_employee_ops");
   assert.equal(config.isPreview, true);
@@ -16,8 +16,8 @@ test("Preview refuses the production database name", () => {
   assert.throws(
     () => getMongoDatabaseConfig({
       AFSANA_ENVIRONMENT: "preview",
-      MONGODB_URI: "mongodb+srv://cluster.example.invalid",
-      MONGODB_DB_NAME: "afsana_live",
+      MONGODB_PREVIEW_URI: "mongodb+srv://cluster.example.invalid",
+      MONGODB_PREVIEW_DB_NAME: "afsana_live",
     }),
     /Preview database blocked/i,
   );
@@ -37,7 +37,7 @@ test("Preview requires an explicit staging MongoDB URI", () => {
   assert.throws(
     () => getMongoDatabaseConfig({
       AFSANA_ENVIRONMENT: "preview",
-      MONGODB_DB_NAME: "afsana_preview_employee_ops",
+      MONGODB_PREVIEW_DB_NAME: "afsana_preview_employee_ops",
     }),
     /dedicated staging MONGODB_URI/i,
   );
