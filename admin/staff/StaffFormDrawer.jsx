@@ -43,6 +43,7 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
     e.preventDefault(); setError("");
     const er = {};
     if (v.name.trim().length < 2) er.name = "Name is required.";
+    if (!/^[a-z0-9._-]{3,30}$/i.test(v.username.trim())) er.username = "Use 3–30 letters, numbers, dots, underscores or hyphens.";
     if (!isEdit && !/^\S+@\S+\.\S+$/.test(v.email)) er.email = "Enter a valid email.";
     if (!isEdit && !v.roleId) er.roleId = "Choose a role.";
     if (!isEdit && v.password && (v.password.length < 10 || !/[A-Za-z]/.test(v.password) || !/\d/.test(v.password))) er.password = "At least 10 characters with letters and numbers, or leave blank.";
