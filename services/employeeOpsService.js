@@ -240,6 +240,8 @@ async function createSale(ctx, body) {
   if (!staffId) throw E.forbidden();
   const linesIn = mergeLines(body.lines);
   const saleNumber = await nextNumber('agent-sale', 'ASL', 6);
+  const exposeProfit = canViewProfit(ctx.perms);
+  const exposeCosts = canViewCosts(ctx.perms);
   return withTx(async (session) => {
     const lines = [];
     for (const line of linesIn) {
@@ -310,7 +312,9 @@ async function listSales(ctx, query) {
 }
 
 async function monthlyReport(ctx, query) {
-  const exposeProfit = canViewProfit(ctx.perms);\n  const exposeCosts = canViewCosts(ctx.perms);\n  const now = new Date();
+  const exposeProfit = canViewProfit(ctx.perms);
+  const exposeCosts = canViewCosts(ctx.perms);
+  const now = new Date();
   const from = query.from || new Date(now.getFullYear(), now.getMonth(), 1);
   const to = query.to || new Date(now.getFullYear(), now.getMonth() + 1, 1);
   const staffId = scopedAgent(ctx, query.staffId, 'agentSales', 'view');
@@ -500,7 +504,9 @@ async function listFranchises(ctx, query) {
 
 async function createFranchiseSupply(ctx, body) {
   const agentStaffId = currentAgent(ctx);
-  const supplyNumber = await nextNumber('franchise-supply', 'AFS', 6);\n  const exposeProfit = canViewProfit(ctx.perms);\n  const exposeCosts = canViewCosts(ctx.perms);
+  const supplyNumber = await nextNumber('franchise-supply', 'AFS', 6);
+  const exposeProfit = canViewProfit(ctx.perms);
+  const exposeCosts = canViewCosts(ctx.perms);
   return withTx(async (session) => {
     const franchise = await Franchise.findOne({ _id: body.franchiseId, agentStaffId, isDeleted: false, status: 'Active' }).session(session);
     if (!franchise) throw E.notFound('Franchise not found in your network.');
