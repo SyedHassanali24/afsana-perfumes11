@@ -1,0 +1,15 @@
+// Builds a duplicate-detection aggregation using field references from a Mongo index specification.
+function duplicateKeyPipeline(indexSpec, match, limit = 50) {
+  const fields = Object.keys(indexSpec || {});
+  if (!fields.length) throw new TypeError('A unique index must contain at least one field.');
+  const groupId = Object.fromEntries(fields.map((field, index) => [`key${index}`, `$${field}`]));
+  return [
+    { $match: match || {} },
+    { $group: { _id: groupId, count: { $sum: 1 } } },
+    { $match: { count: { $gt: 1 } } },
+    { $sort: { count: -1 } },
+    { $limit: limit },
+  ];
+}
+
+module.exports = { duplicateKeyPipeline };
