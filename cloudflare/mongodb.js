@@ -14,6 +14,9 @@ export function getMongoDatabaseConfig(env = {}) {
     if (!String(uri || "").trim()) {
       throw new Error("Preview database unavailable: configure a dedicated MONGODB_PREVIEW_URI secret.");
     }
+    if (String(env.MONGODB_URI || "").trim() && String(uri).trim() === String(env.MONGODB_URI).trim()) {
+      throw new Error("Preview database blocked: MONGODB_PREVIEW_URI must be separate from the production MONGODB_URI.");
+    }
   }
 
   return { uri, dbName, isPreview };
