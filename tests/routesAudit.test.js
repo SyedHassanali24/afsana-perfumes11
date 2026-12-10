@@ -147,6 +147,7 @@ test('HR balance, holiday and shift write routes require the correct permissions
     ['PATCH', '/holidays/:id', ['workCalendar', 'edit']],
     ['POST', '/shifts', ['shiftSchedules', 'create']],
     ['POST', '/shifts/assign', ['shiftSchedules', 'edit']],
+    ['PATCH', '/shifts/assignments/:id', ['shiftSchedules', 'edit']],
   ];
   for (const [method, path, permission] of cases) {
     const route = by(method, path);
