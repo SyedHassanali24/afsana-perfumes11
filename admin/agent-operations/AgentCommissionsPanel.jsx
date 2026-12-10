@@ -35,6 +35,7 @@ export default function AgentCommissionsPanel() {
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
   const [rule, setRule] = useState(blankRule);
+  const [editingRuleId, setEditingRuleId] = useState("");
   const [rules, setRules] = useState([]);
   const [staff, setStaff] = useState([]);
   const [managerAccess, setManagerAccess] = useState(false);
@@ -93,16 +94,19 @@ export default function AgentCommissionsPanel() {
       minSaleAmount: Number(rule.minSaleAmount),
     };
     askConfirm({
-      title: "Save commission rule",
-      message: "This rule will apply to new agent sales. Existing commission entries keep their original calculation.",
-      confirmLabel: "Save rule",
+      title: editingRuleId ? "Update commission rule" : "Save commission rule",
+      message: "The change applies to new agent sales only. Existing commission entries keep their original calculation.",
+      confirmLabel: editingRuleId ? "Update rule" : "Save rule",
       action: async (password) => {
         setSaving(true);
         try {
-          await agentCommissionsApi.createRule({ ...payload, confirmPassword: password });
+          const body = { ...payload, confirmPassword: password };
+          if (editingRuleId) await agentCommissionsApi.updateRule(editingRuleId, body);
+          else await agentCommissionsApi.createRule(body);
           setRule(blankRule);
+          setEditingRuleId("");
           setShowRuleForm(false);
-          setNotice("Commission rule saved. It will apply to new sales only.");
+          setNotice(editingRuleId ? "Commission rule updated." : "Commission rule saved for new sales.");
           await refresh();
         } finally { setSaving(false); }
       },
@@ -187,7 +191,7 @@ export default function AgentCommissionsPanel() {
       </section>}
 
       {canViewAll && <section className={card + " space-y-4"}>
-        <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-semibold text-ink">Commission rules</h3><p className="mt-1 text-sm text-ink-muted">Staff-specific rules override the default rule. Existing entries never change when a rule is edited.</p></div>{canCreate && isGlobalManager && <button type="button" className={primary} onClick={() => setShowRuleForm((v) => !v)}><Plus className="h-4 w-4"/>New rule</button>}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-lg font-semibold text-ink">Commission rules</h3><p className="mt-1 text-sm text-ink-muted">Staff-specific rules override the default rule. Existing entries never change when a rule is edited.</p></div>{canCreate && isGlobalManager && <button type="button" className={primary} onClick={() => { setEditingRuleId(""); setRule(blankRule); setShowRuleForm((v) => !v); }}><Plus className="h-4 w-4"/>New rule</button>}</div>
         {showRuleForm && canCreate && isGlobalManager && <form className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-bg/60 p-4 sm:grid-cols-2 lg:grid-cols-3" onSubmit={saveRule}>
           <Field label="Rule name"><input required minLength={2} maxLength={100} className={field} value={rule.name} onChange={(e) => setRule({ ...rule, name: e.target.value })}/></Field>
           <Field label="Applies to"><select className={field} value={rule.staffId} onChange={(e) => setRule({ ...rule, staffId: e.target.value })}><option value="">All employees (default)</option>{staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
@@ -195,9 +199,9 @@ export default function AgentCommissionsPanel() {
           <Field label="Percentage (%)"><input required type="number" min="0" max="100" step="0.01" className={field} value={rule.ratePercent} onChange={(e) => setRule({ ...rule, ratePercent: e.target.value })}/></Field>
           <Field label="Fixed incentive per sale (PKR)"><input type="number" min="0" className={field} value={rule.fixedPerSale} onChange={(e) => setRule({ ...rule, fixedPerSale: e.target.value })}/></Field>
           <Field label="Minimum sale amount (PKR)"><input type="number" min="0" className={field} value={rule.minSaleAmount} onChange={(e) => setRule({ ...rule, minSaleAmount: e.target.value })}/></Field>
-          <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-3"><button className={primary} type="submit" disabled={saving}>Save rule</button><button className={secondary} type="button" onClick={() => setShowRuleForm(false)}>Cancel</button></div>
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-3"><button className={primary} type="submit" disabled={saving}>{editingRuleId ? "Update rule" : "Save rule"}</button><button className={secondary} type="button" onClick={() => { setShowRuleForm(false); setEditingRuleId(""); setRule(blankRule); }}>Cancel</button></div>
         </form>}
-        {rules.length ? <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-sm"><thead><tr className="border-b border-border text-left text-xs text-ink-muted"><th className="py-3 pr-3">Rule</th><th className="pr-3">Employee scope</th><th className="pr-3">Basis</th><th className="pr-3 text-right">Rate</th><th className="pr-3 text-right">Fixed</th><th className="pr-3">Status</th><th className="text-right">Action</th></tr></thead><tbody>{rules.map((row) => <tr key={row.id} className="border-b border-border/70"><td className="py-3 pr-3 font-semibold">{row.name}</td><td className="pr-3">{row.staffName}</td><td className="pr-3 capitalize">{row.basis}</td><td className="pr-3 text-right">{row.ratePercent}%</td><td className="pr-3 text-right">{money(row.fixedPerSale)}</td><td className="pr-3"><Pill value={row.isActive ? "Active" : "Inactive"}/></td><td className="text-right">{canEdit && isGlobalManager && <button type="button" className={secondary + " py-2"} disabled={saving} onClick={() => toggleRule(row)}>{row.isActive ? "Deactivate" : "Activate"}</button>}</td></tr>)}</tbody></table></div> : <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-ink-muted">No commission rules have been created yet.</p>}
+        {rules.length ? <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-sm"><thead><tr className="border-b border-border text-left text-xs text-ink-muted"><th className="py-3 pr-3">Rule</th><th className="pr-3">Employee scope</th><th className="pr-3">Basis</th><th className="pr-3 text-right">Rate</th><th className="pr-3 text-right">Fixed</th><th className="pr-3">Status</th><th className="text-right">Action</th></tr></thead><tbody>{rules.map((row) => <tr key={row.id} className="border-b border-border/70"><td className="py-3 pr-3 font-semibold">{row.name}</td><td className="pr-3">{row.staffName}</td><td className="pr-3 capitalize">{row.basis}</td><td className="pr-3 text-right">{row.ratePercent}%</td><td className="pr-3 text-right">{money(row.fixedPerSale)}</td><td className="pr-3"><Pill value={row.isActive ? "Active" : "Inactive"}/></td><td className="text-right"><div className="flex justify-end gap-2">{canEdit && isGlobalManager && <><button type="button" className={secondary + " py-2"} disabled={saving} onClick={() => { setEditingRuleId(row.id); setRule({ name: row.name, staffId: row.staffId || "", basis: row.basis, ratePercent: String(row.ratePercent), fixedPerSale: String(row.fixedPerSale), minSaleAmount: String(row.minSaleAmount) }); setShowRuleForm(true); }}>Edit</button><button type="button" className={secondary + " py-2"} disabled={saving} onClick={() => toggleRule(row)}>{row.isActive ? "Deactivate" : "Activate"}</button></>}</div></td></tr>)}</tbody></table></div> : <p className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-ink-muted">No commission rules have been created yet.</p>}
       </section>}
 
       {settlements.length > 0 && <section className={card + " space-y-3"}><h3 className="text-lg font-semibold text-ink">Payout history</h3><div className="space-y-2">{settlements.map((row) => <div key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border px-4 py-3"><div><p className="font-semibold text-ink">{row.settlementNumber} · {row.staffName}</p><p className="text-xs text-ink-muted">{row.period} · {row.entryCount} entries · {row.method}{row.reference ? " · " + row.reference : ""}</p></div><div className="text-right"><p className="font-semibold text-ink">{money(row.amount)}</p><p className="text-xs text-ink-muted">{row.settledAt ? new Date(row.settledAt).toLocaleDateString("en-PK") : "—"}</p></div></div>)}</div></section>}
