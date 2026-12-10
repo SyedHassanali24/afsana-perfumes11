@@ -171,7 +171,8 @@ async function generateRun(ctx, period, body) {
     const [run] = await EmployeePayrollRun.create([{
       period, status: 'Draft', items, employeeCount: items.length,
       grossTotal: roundMoney(items.reduce((sum, item) => sum + item.gross, 0)),
-      deductionTotal: 0, netTotal: roundMoney(items.reduce((sum, item) => sum + item.netPay, 0)),
+      deductionTotal: roundMoney(items.reduce((sum, item) => sum + item.deductions, 0)),
+      netTotal: roundMoney(items.reduce((sum, item) => sum + item.netPay, 0)),
       paidTotal: 0, note: body.note || '', createdBy: ctx.user._id,
     }], { session });
     await audit(ctx, {
