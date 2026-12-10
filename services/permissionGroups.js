@@ -6,7 +6,7 @@ module.exports = [
   ['Marketing', ['coupons', 'flashSales', 'giftBoxes', 'giftCards', 'loyalty', 'campaigns']],
   ['Growth & attribution', ['referrals', 'commissions']],
   ['Content', ['homepage', 'navigation', 'banners', 'pages', 'faq', 'announcements', 'seo']],
-  ['Finance', ['finance', 'expenses', 'profit']],
+  ['Finance', ['finance', 'expenses', 'profit', 'employeePayroll']],
   ['Team & security', ['staff', 'roles', 'permissions', 'accessScope', 'temporaryAccess', 'sessions', 'auditLogs', 'security', 'teamRoom']],
   ['Agent operations', ['agentInventory', 'agentSales', 'stockTransfers', 'franchises', 'franchiseSupplies', 'agentCommissions', 'businessPeriods']],
   ['System', ['notifications', 'email', 'whatsapp', 'tracking', 'backup', 'settings']],
