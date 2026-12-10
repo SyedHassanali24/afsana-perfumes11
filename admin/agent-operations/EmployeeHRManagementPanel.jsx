@@ -40,6 +40,7 @@ export default function EmployeeHRManagementPanel({ period }) {
   const [holidayForm, setHolidayForm] = useState(blankHoliday(year));
   const [shiftForm, setShiftForm] = useState(blankShift());
   const [assignmentForm, setAssignmentForm] = useState(blankAssignment(todayKey()));
+  const [endAssignment, setEndAssignment] = useState(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -158,6 +159,22 @@ export default function EmployeeHRManagementPanel({ period }) {
       } finally { setSaving(false); }
     });
   };
+  const submitEndAssignment = (event) => {
+    event.preventDefault();
+    if (!endAssignment?.id || !endAssignment.effectiveTo) return;
+    ask("End employee shift assignment", "The " + endAssignment.shiftName + " assignment will remain active through " + endAssignment.effectiveTo + ".", "Save end date", async (password) => {
+      setSaving(true);
+      try {
+        await employeeAttendanceApi.endShiftAssignment(endAssignment.id, {
+          effectiveTo: endAssignment.effectiveTo,
+          confirmPassword: password,
+        });
+        setEndAssignment(null);
+        setNotice("Shift assignment end date saved.");
+        await refresh();
+      } finally { setSaving(false); }
+    });
+  };
 
   if (!permissions.balancesView && !permissions.calendarView && !permissions.shiftsView) return null;
 
@@ -193,7 +210,7 @@ export default function EmployeeHRManagementPanel({ period }) {
       </section>}
 
       {permissions.shiftsView && <section className={card + " space-y-4"}>
-        <div><h4 className="text-lg font-semibold text-ink">Shift scheduling</h4><p className="mt-1 text-sm text-ink-muted">Shift templates use Asia/Karachi time and can be assigned for a defined effective date range.</p></div>
+        <div><h4 className="text-lg font-semibold text-ink">Shift scheduling</h4><p className="mt-1 text-sm text-ink-muted">Shift templates use Asia/Karachi time and can be assigned for a defined effective date range.</p><p className="mt-1 text-xs text-ink-muted">Late check-in is marked automatically when an assigned workday starts after its grace period. Shift rosters are separate from the staff login-hours restriction.</p></div>
         {permissions.shiftsCreate && <form onSubmit={submitShift} className="space-y-3 rounded-xl bg-bg p-4">
           <p className="font-semibold text-ink">Create shift template</p>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -216,8 +233,9 @@ export default function EmployeeHRManagementPanel({ period }) {
           </div>
           <div className="flex justify-end"><button type="submit" className={primary} disabled={saving || !shiftData.shifts.some(row => row.isActive)}><Clock3 className="h-4 w-4"/>Assign shift</button></div>
         </form>}
-        {shiftData.assignments?.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead><tr className="border-b border-border text-left text-xs text-ink-muted"><th className="py-3 pr-3">Employee</th><th className="pr-3">Shift</th><th className="pr-3">Working days</th><th className="pr-3">Hours</th><th className="pr-3">Effective</th><th>Break / grace</th></tr></thead><tbody>{shiftData.assignments.map(row => <tr key={row.id} className="border-b border-border/70"><td className="py-3 pr-3 font-medium text-ink">{row.staffName || "You"}</td><td className="pr-3">{row.shiftName}</td><td className="pr-3">{row.daysOfWeek.map(day => dayNames[day]).join(", ")}</td><td className="pr-3 whitespace-nowrap">{row.startTime}–{row.endTime}</td><td className="pr-3 whitespace-nowrap">{dateLabel(row.effectiveFrom)} – {row.effectiveTo ? dateLabel(row.effectiveTo) : "Ongoing"}</td><td>{row.breakMinutes}m / {row.graceMinutes}m</td></tr>)}</tbody></table></div> : <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-ink-muted">No shift assignments overlap {period}.</div>}
+        {shiftData.assignments?.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead><tr className="border-b border-border text-left text-xs text-ink-muted"><th className="py-3 pr-3">Employee</th><th className="pr-3">Shift</th><th className="pr-3">Working days</th><th className="pr-3">Hours</th><th className="pr-3">Effective</th><th>Break / grace</th>{permissions.shiftsEdit && <th className="text-right">Action</th>}</tr></thead><tbody>{shiftData.assignments.map(row => <tr key={row.id} className="border-b border-border/70"><td className="py-3 pr-3 font-medium text-ink">{row.staffName || "You"}</td><td className="pr-3">{row.shiftName}</td><td className="pr-3">{row.daysOfWeek.map(day => dayNames[day]).join(", ")}</td><td className="pr-3 whitespace-nowrap">{row.startTime}–{row.endTime}</td><td className="pr-3 whitespace-nowrap">{dateLabel(row.effectiveFrom)} – {row.effectiveTo ? dateLabel(row.effectiveTo) : "Ongoing"}</td><td>{row.breakMinutes}m / {row.graceMinutes}m</td>{permissions.shiftsEdit && <td className="text-right">{!row.effectiveTo && <button type="button" className={secondary} onClick={() => setEndAssignment({ id: row.id, shiftName: row.shiftName, effectiveFrom: row.effectiveFrom, effectiveTo: row.effectiveFrom > todayKey() ? row.effectiveFrom : todayKey() })}>Set end date</button>}</td>}</tr>)}</tbody></table></div> : <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-ink-muted">No shift assignments overlap {period}.</div>}
         {shiftData.shifts?.length > 0 && <div className="flex flex-wrap gap-2">{shiftData.shifts.map(row => <span key={row.id} className="rounded-lg bg-bg px-3 py-2 text-xs text-ink">{row.name} · {row.startTime}–{row.endTime}{!row.isActive ? " · Archived" : ""}</span>)}</div>}
+        {endAssignment && <form onSubmit={submitEndAssignment} className="grid gap-3 rounded-xl border border-border bg-bg p-4 sm:grid-cols-[1fr_auto] sm:items-end"><label className="block"><span className="mb-1.5 block text-sm font-medium text-ink">Last active day for {endAssignment.shiftName}</span><input required type="date" min={endAssignment.effectiveFrom} max="2200-12-31" className={input} value={endAssignment.effectiveTo} onChange={(e) => setEndAssignment(old => ({ ...old, effectiveTo: e.target.value }))}/></label><div className="flex gap-2"><button type="button" className={secondary} onClick={() => setEndAssignment(null)}>Cancel</button><button type="submit" className={primary} disabled={saving}><Save className="h-4 w-4"/>Save end date</button></div></form>}
       </section>}
 
       <div className="flex justify-end"><button type="button" className={secondary} disabled={loading} onClick={refresh}><RefreshCw className={"h-4 w-4 " + (loading ? "animate-spin" : "")}/>Refresh HR data</button></div>
