@@ -8,6 +8,7 @@ import { useAuth } from "../../src/auth/AuthContext";
 import { employeeOpsApi } from "../../src/services";
 import { openAgentSaleReceipt } from "./agentReceipt";
 import AgentCommissionsPanel from "./AgentCommissionsPanel";
+import AgentPeriodClosePanel from "./AgentPeriodClosePanel";
 
 const money = (value) => `Rs. ${Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 const date = (value) => value ? new Date(value).toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" }) : "—";
@@ -82,6 +83,7 @@ export default function AgentOperationsPage() {
     postTeam: can("teamRoom.create"),
     pinTeam: can("teamRoom.edit"),
     commissions: can("agentCommissions.view"),
+    periods: can("businessPeriods.view"),
   }), [can]);
   const tabs = [
     { key: "inventory", label: "Inventory", icon: Boxes, show: permissions.stock },
@@ -90,6 +92,7 @@ export default function AgentOperationsPage() {
     { key: "franchises", label: "Franchises", icon: Building2, show: permissions.franchises || permissions.supplies },
     { key: "team", label: "Team room", icon: MessageCircle, show: permissions.team },
     { key: "commissions", label: "Commissions & payroll", icon: Wallet, show: permissions.commissions },
+    { key: "periods", label: "Monthly close", icon: FileBarChart, show: permissions.periods },
   ].filter((t) => t.show);
   const [tab, setTab] = useState(tabs[0]?.key || "inventory");
   const [loading, setLoading] = useState(false);
@@ -340,6 +343,7 @@ export default function AgentOperationsPage() {
       </div>
 
       {tab === "commissions" && permissions.commissions && <AgentCommissionsPanel />}
+      {tab === "periods" && permissions.periods && <AgentPeriodClosePanel />}
 
       {tab === "inventory" && permissions.stock && (
         <div className="space-y-5">
