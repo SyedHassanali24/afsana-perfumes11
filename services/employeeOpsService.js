@@ -16,6 +16,7 @@ const objectId = (v) => new mongoose.Types.ObjectId(String(v));
 const asNumber = (v) => Math.max(0, Number(v) || 0);
 const pct = (profit, revenue) => revenue > 0 ? Math.round((profit / revenue) * 10000) / 100 : 0;
 const { weightedAverageCost } = require('./employeeOpsMath');
+const { createForSaleCommission } = require('./agentCommissionService');
 const currentAgent = (ctx) => ctx.staff && ctx.staff._id;
 const hasAll = (ctx, module, action) => (ctx.perms.can(module, action) || []).some((s) => s.kind === 'all');
 const scopedAgent = (ctx, requested, module, action) => {
@@ -277,6 +278,7 @@ async function createSale(ctx, body) {
       lines, revenue, cost, profit, margin: pct(profit, revenue), paymentStatus, amountReceived,
       note: body.note || '', soldAt: body.soldAt || new Date(), createdBy: ctx.user._id,
     }], { session });
+    await createForSaleCommission(sale, ctx, session);
     await audit(ctx, { action: 'agent_sale.created', module: 'agentSales', recordId: sale._id, newValue: { saleNumber, revenue, cost, profit } }, session);
     return { sale: { id: sale._id, saleNumber, lines: visibleStockLines(lines, ctx.perms), revenue, ...(exposeCosts ? { cost } : {}), ...(exposeProfit ? { profit, margin: sale.margin } : {}), paymentStatus, amountReceived, soldAt: sale.soldAt } };
   });
