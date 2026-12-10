@@ -14,7 +14,7 @@ const todayKey = () => {
   return p.find(x => x.type === "year").value + "-" + p.find(x => x.type === "month").value + "-" + p.find(x => x.type === "day").value;
 };
 const yearNow = () => Number(todayKey().slice(0, 4));
-const blankBalance = (year) => ({ staffId: "", year, leaveType: "Annual", entitlementDays: "14", adjustmentDays: "0", note: "" });
+const blankBalance = (year) => ({ staffId: "", year, leaveType: "Annual", entitlementDays: "", adjustmentDays: "0", note: "" });
 const blankHoliday = (year) => ({ date: year + "-01-01", name: "", kind: "Public", note: "" });
 const blankShift = () => ({ name: "", daysOfWeek: [1, 2, 3, 4, 5], startTime: "09:00", endTime: "18:00", breakMinutes: "60", graceMinutes: "10" });
 const blankAssignment = (date) => ({ staffId: "", shiftId: "", effectiveFrom: date, effectiveTo: "", note: "" });
