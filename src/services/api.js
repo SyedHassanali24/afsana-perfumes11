@@ -135,8 +135,24 @@ function fallbackFingerprint(value) {
   return (first >>> 0).toString(16) + (second >>> 0).toString(16);
 }
 
+function fingerprintSafeValue(value) {
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(fingerprintSafeValue);
+  if (value && typeof value === 'object') {
+    return Object.keys(value).sort().reduce((out, key) => {
+      if (!/(password|token|secret|otp|authorization)/i.test(key) && value[key] !== undefined) {
+        out[key] = fingerprintSafeValue(value[key]);
+      }
+      return out;
+    }, {});
+  }
+  return value;
+}
+
 async function fingerprintRequest(path, body) {
-  const serialized = JSON.stringify({ path, body: body ?? null });
+  // Secret-bearing fields are deliberately excluded; only non-sensitive request
+  // content is hashed to recover a pending key after a network interruption.
+  const serialized = JSON.stringify({ path, body: fingerprintSafeValue(body ?? null) });
   try {
     const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(serialized));
     return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
