@@ -12,4 +12,25 @@ function duplicateKeyPipeline(indexSpec, match, limit = 50) {
   ];
 }
 
-module.exports = { duplicateKeyPipeline };
+
+function oauthProviderDuplicatePipeline(limit = 50) {
+  return [
+    { $unwind: '$oauthProviders' },
+    { $match: {
+      'oauthProviders.provider': { $exists: true, $type: 'string', $ne: '' },
+      'oauthProviders.providerUserId': { $exists: true, $type: 'string', $ne: '' },
+    } },
+    { $group: {
+      _id: {
+        provider: '$oauthProviders.provider',
+        providerUserId: '$oauthProviders.providerUserId',
+      },
+      userIds: { $addToSet: '$_id' },
+    } },
+    { $match: { $expr: { $gt: [{ $size: '$userIds' }, 1] } } },
+    { $sort: { userIds: -1 } },
+    { $limit: limit },
+  ];
+}
+
+module.exports = { duplicateKeyPipeline, oauthProviderDuplicatePipeline };
