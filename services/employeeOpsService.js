@@ -321,10 +321,14 @@ async function monthlyReport(ctx, query) {
   const now = new Date();
   const from = query.from || new Date(now.getFullYear(), now.getMonth(), 1);
   const to = query.to || new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  const staffId = scopedAgent(ctx, query.staffId, 'agentSales', 'view');
+  const salesStaffId = scopedAgent(ctx, query.staffId, 'agentSales', 'view');
+  const franchiseStaffId = includeFranchise
+    ? scopedAgent(ctx, query.staffId, 'franchiseSupplies', 'view')
+    : null;
   const match = { soldAt: { $gte: from, $lt: to } };
   const franchiseMatch = { suppliedAt: { $gte: from, $lt: to } };
-  if (staffId) { match.staffId = staffId; franchiseMatch.agentStaffId = staffId; }
+  if (salesStaffId) match.staffId = salesStaffId;
+  if (franchiseStaffId) franchiseMatch.agentStaffId = franchiseStaffId;
   const [direct, wholesale, directByAgent, wholesaleByAgent] = await Promise.all([
     AgentSale.aggregate([{ $match: match }, { $group: { _id: null, sales: { $sum: 1 }, units: { $sum: { $sum: '$lines.quantity' } }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, customers: { $addToSet: '$customer.phone' } } }]),
     includeFranchise ? FranchiseSupply.aggregate([{ $match: franchiseMatch }, { $group: { _id: null, supplies: { $sum: 1 }, units: { $sum: { $sum: '$lines.quantity' } }, revenue: { $sum: '$revenue' }, cost: { $sum: '$cost' }, profit: { $sum: '$profit' }, outstanding: { $sum: '$balanceDue' }, paid: { $sum: '$paidAmount' } } }]) : Promise.resolve([]),
