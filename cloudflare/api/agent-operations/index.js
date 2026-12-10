@@ -1,0 +1,51 @@
+const { createHandler } = require('../../../middleware/withApi');
+const { res } = require('../../../middleware/http');
+const S = require('../../../validation/employeeOps');
+const T = require('../../../services/employeeOpsService');
+
+const routes = [
+  { method: 'GET', path: '/catalog', permission: ['agentInventory', 'view'], handler: () => T.listProductCatalog() },
+  { method: 'GET', path: '/stock', permission: ['agentInventory', 'view'], query: S.query, handler: ({ ctx, query }) => T.listStock(ctx, query) },
+  { method: 'POST', path: '/stock-requests', permission: ['agentInventory', 'create'], body: S.stockRequestBody,
+    handler: async ({ ctx, body }) => res(201, await T.requestStock(ctx, body)) },
+  { method: 'GET', path: '/stock-requests', permission: ['agentInventory', 'view'], query: S.query,
+    handler: ({ ctx, query }) => T.listStockRequests(ctx, query) },
+  { method: 'PATCH', path: '/stock-requests/:id/review', permission: ['agentInventory', 'approve'], body: S.stockReviewBody, reauth: true,
+    handler: ({ ctx, params, body }) => T.reviewStockRequest(ctx, params.id, body) },
+
+  { method: 'POST', path: '/sales', permission: ['agentSales', 'create'], body: S.saleBody,
+    handler: async ({ ctx, body }) => res(201, await T.createSale(ctx, body)) },
+  { method: 'GET', path: '/sales', permission: ['agentSales', 'view'], query: S.query,
+    handler: ({ ctx, query }) => T.listSales(ctx, query) },
+  { method: 'GET', path: '/reports/monthly', permission: ['agentSales', 'view'], query: S.query,
+    handler: ({ ctx, query }) => T.monthlyReport(ctx, query) },
+
+  { method: 'POST', path: '/transfers', permission: ['stockTransfers', 'create'], body: S.transferBody,
+    handler: async ({ ctx, body }) => res(201, await T.createTransfer(ctx, body)) },
+  { method: 'GET', path: '/transfers', permission: ['stockTransfers', 'view'], query: S.query,
+    handler: ({ ctx, query }) => T.listTransfers(ctx, query) },
+  { method: 'PATCH', path: '/transfers/:id/decision', permission: ['stockTransfers', 'approve'], body: S.transferDecisionBody,
+    handler: ({ ctx, params, body }) => T.decideTransfer(ctx, params.id, body) },
+
+  { method: 'GET', path: '/franchises', permission: ['franchises', 'view'], query: S.query,
+    handler: ({ ctx, query }) => T.listFranchises(ctx, query) },
+  { method: 'POST', path: '/franchises', permission: ['franchises', 'create'], body: S.franchiseBody,
+    handler: async ({ ctx, body }) => res(201, await T.createFranchise(ctx, body)) },
+  { method: 'GET', path: '/franchise-supplies', permission: ['franchiseSupplies', 'view'], query: S.query,
+    handler: ({ ctx, query }) => T.listFranchiseSupplies(ctx, query) },
+  { method: 'POST', path: '/franchise-supplies', permission: ['franchiseSupplies', 'create'], body: S.franchiseSupplyBody,
+    handler: async ({ ctx, body }) => res(201, await T.createFranchiseSupply(ctx, body)) },
+  { method: 'POST', path: '/franchise-supplies/:id/payments', permission: ['franchiseSupplies', 'edit'], body: S.paymentBody,
+    handler: ({ ctx, params, body }) => T.addFranchisePayment(ctx, params.id, body) },
+
+  { method: 'GET', path: '/team/rooms', permission: ['teamRoom', 'view'], handler: ({ ctx }) => T.listTeamRooms(ctx) },
+  { method: 'POST', path: '/team/rooms', permission: ['teamRoom', 'create'], body: S.teamRoomBody,
+    handler: async ({ ctx, body }) => res(201, await T.createTeamRoom(ctx, body)) },
+  { method: 'GET', path: '/team/rooms/:id/messages', permission: ['teamRoom', 'view'], query: S.query,
+    handler: ({ ctx, params, query }) => T.listTeamMessages(ctx, params.id, query) },
+  { method: 'POST', path: '/team/rooms/:id/messages', permission: ['teamRoom', 'create'], body: S.teamMessageBody,
+    handler: async ({ ctx, params, body }) => res(201, await T.postTeamMessage(ctx, params.id, body)) },
+  { method: 'PATCH', path: '/team/messages/:id/pin', permission: ['teamRoom', 'edit'], body: S.pinBody,
+    handler: ({ ctx, params, body }) => T.pinTeamMessage(ctx, params.id, body) },
+];
+exports.handler = createHandler('agent-operations', routes);
