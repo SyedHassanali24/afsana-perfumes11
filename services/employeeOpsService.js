@@ -255,6 +255,19 @@ async function monthlyReport(ctx, query) {
   };
 }
 
+async function listTransferRecipients(ctx) {
+  const active = await Staff.find({ status: 'Active', isDeleted: false }).populate('roleId').populate('userId', 'email username').sort({ name: 1 }).limit(500).lean();
+  const { resolve } = require('../middleware/permissions');
+  const recipients = active.filter((staff) => {
+    if (id(staff._id) === id(currentAgent(ctx))) return false;
+    return resolve({ role: staff.roleId, staff }).can('agentInventory', 'view');
+  }).map((staff) => ({
+    id: staff._id, name: staff.name, username: staff.userId?.username || '',
+    email: staff.userId?.email || '', role: staff.roleId?.name || '',
+  }));
+  return { employees: recipients };
+}
+
 async function listTransfers(ctx, query) {
   const all = hasAll(ctx, 'stockTransfers', 'view');
   const filter = {};
@@ -518,7 +531,7 @@ async function pinTeamMessage(ctx, messageId, body) {
 
 module.exports = {
   listProductCatalog, listStock, requestStock, listStockRequests, reviewStockRequest,
-  createSale, listSales, monthlyReport, listTransfers, createTransfer, decideTransfer,
+  createSale, listSales, monthlyReport, listTransfers, listTransferRecipients, createTransfer, decideTransfer,
   createFranchise, listFranchises, createFranchiseSupply, listFranchiseSupplies, addFranchisePayment,
   listTeamRooms, createTeamRoom, listTeamMessages, postTeamMessage, pinTeamMessage,
 };
