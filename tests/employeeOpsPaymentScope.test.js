@@ -35,6 +35,7 @@ stub('middleware/pagination.js', {
   escapeRegex: (value) => value,
 });
 stub('services/tx.js', { withTx: async (fn) => fn({}) });
+stub('services/idempotency.js', { withIdempotency: async (_options, execute) => execute({}) });
 stub('services/audit.js', { audit: async () => { state.auditCount += 1; } });
 stub('services/phone.js', { normalizePhone: (value) => value });
 stub('services/employeeOpsPrivacy.js', {
