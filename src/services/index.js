@@ -123,6 +123,14 @@ export const employeeAttendanceApi = {
   requestLeave: (body) => api('/employee-attendance/leave', { method: 'POST', body }),
   reviewLeave: (id, body) => api(`/employee-attendance/leave/${id}/review`, { method: 'PATCH', body }),
   cancelLeave: (id) => api(`/employee-attendance/leave/${id}/cancel`, { method: 'POST', body: {} }),
+  balances: (query) => api('/employee-attendance/leave/balances', { query }),
+  saveBalance: (body) => api('/employee-attendance/leave/balances', { method: 'PUT', body }),
+  holidays: (query) => api('/employee-attendance/holidays', { query }),
+  createHoliday: (body) => api('/employee-attendance/holidays', { method: 'POST', body }),
+  updateHoliday: (id, body) => api(`/employee-attendance/holidays/${id}`, { method: 'PATCH', body }),
+  shifts: (query) => api('/employee-attendance/shifts', { query }),
+  createShift: (body) => api('/employee-attendance/shifts', { method: 'POST', body }),
+  assignShift: (body) => api('/employee-attendance/shifts/assign', { method: 'POST', body }),
 };
 
 export const agentCommissionsApi = {
