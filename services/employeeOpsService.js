@@ -17,6 +17,8 @@ const asNumber = (v) => Math.max(0, Number(v) || 0);
 const pct = (profit, revenue) => revenue > 0 ? Math.round((profit / revenue) * 10000) / 100 : 0;
 const { weightedAverageCost } = require('./employeeOpsMath');
 const { createForSaleCommission } = require('./agentCommissionService');
+const { assertPeriodOpen } = require('./agentOperationsPeriodService');
+const { periodForDate } = require('./agentCommissionRules');
 const currentAgent = (ctx) => ctx.staff && ctx.staff._id;
 const hasAll = (ctx, module, action) => (ctx.perms.can(module, action) || []).some((s) => s.kind === 'all');
 const scopedAgent = (ctx, requested, module, action) => {
@@ -243,7 +245,9 @@ async function createSale(ctx, body) {
   const saleNumber = await nextNumber('agent-sale', 'ASL', 6);
   const exposeProfit = canViewProfit(ctx.perms);
   const exposeCosts = canViewCosts(ctx.perms);
+  const soldAt = body.soldAt || new Date();
   return withTx(async (session) => {
+    await assertPeriodOpen(periodForDate(soldAt), session);
     const lines = [];
     for (const line of linesIn) {
       const stock = await AgentStock.findOne({ staffId, itemKey: line.itemKey }).session(session);
@@ -276,7 +280,7 @@ async function createSale(ctx, body) {
       saleNumber, staffId,
       customer: { name: body.customer.name, phone: normalizePhone(body.customer.phone), email: body.customer.email },
       lines, revenue, cost, profit, margin: pct(profit, revenue), paymentStatus, amountReceived,
-      note: body.note || '', soldAt: body.soldAt || new Date(), createdBy: ctx.user._id,
+      note: body.note || '', soldAt, createdBy: ctx.user._id,
     }], { session });
     await createForSaleCommission(sale, ctx, session);
     await audit(ctx, { action: 'agent_sale.created', module: 'agentSales', recordId: sale._id, newValue: { saleNumber, revenue, cost, profit } }, session);
@@ -519,7 +523,9 @@ async function createFranchiseSupply(ctx, body) {
   const supplyNumber = await nextNumber('franchise-supply', 'AFS', 6);
   const exposeProfit = canViewProfit(ctx.perms);
   const exposeCosts = canViewCosts(ctx.perms);
+  const suppliedAt = body.suppliedAt || new Date();
   return withTx(async (session) => {
+    await assertPeriodOpen(periodForDate(suppliedAt), session);
     const franchise = await Franchise.findOne({ _id: body.franchiseId, agentStaffId, isDeleted: false, status: 'Active' }).session(session);
     if (!franchise) throw E.notFound('Franchise not found in your network.');
     const lines = [];
@@ -557,7 +563,7 @@ async function createFranchiseSupply(ctx, body) {
     const [supply] = await FranchiseSupply.create([{
       supplyNumber, agentStaffId, franchiseId: franchise._id, lines, revenue, cost, profit, margin: pct(profit, revenue),
       paidAmount, balanceDue, paymentStatus: balanceDue <= 0 ? 'Paid' : paidAmount > 0 ? 'Partially Paid' : 'Unpaid',
-      suppliedAt: body.suppliedAt || new Date(), note: body.note || '',
+      suppliedAt, note: body.note || '',
       createdBy: ctx.user._id,
       payments: paidAmount > 0 ? [{ amount: paidAmount, method: 'Cash', receivedBy: ctx.user._id }] : [],
     }], { session });
