@@ -128,6 +128,7 @@ const staffSchema = new Schema({
     end: String,   // "18:00"
     timezone: { type: String, default: 'Asia/Karachi' },
   },
+  leaveApprovalVersion: { type: Number, default: 0 },
   status: { type: String, enum: ['Active', 'Suspended', 'Disabled'], default: 'Active', index: true },
   createdBy: { type: ObjectId, ref: 'User' },
 }, { timestamps: true });
