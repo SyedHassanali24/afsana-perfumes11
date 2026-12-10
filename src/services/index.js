@@ -102,6 +102,15 @@ export const employeeOpsApi = {
   pinMessage: (id, pinned) => api(`/agent-operations/team/messages/${id}/pin`, { method: 'PATCH', body: { pinned } }),
 };
 
+export const agentCommissionsApi = {
+  rules: () => api('/agent-commissions/rules'),
+  createRule: (body) => api('/agent-commissions/rules', { method: 'POST', body }),
+  updateRule: (id, body) => api(`/agent-commissions/rules/${id}`, { method: 'PATCH', body }),
+  ledger: (query) => api('/agent-commissions/ledger', { query }),
+  settlements: (query) => api('/agent-commissions/settlements', { query }),
+  settle: (body) => api('/agent-commissions/settlements', { method: 'POST', body }),
+};
+
 // ---- Phase 4: team & access (all writes need confirmPassword) ----
 export const staffApi = {
   list: (query) => api('/staff', { query }),
