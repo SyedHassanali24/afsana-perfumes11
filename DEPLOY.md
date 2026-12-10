@@ -19,3 +19,12 @@ Afsana is hosted by the Cloudflare Worker and its Static Assets binding. MongoDB
 ## Health checks
 - `/api/health` checks application/database configuration.
 - `/api/health/mongodb` checks the Cloudflare MongoDB connection.
+
+## Cloudflare Worker Previews (staging)
+
+- Pull-request Previews are separate from the production Worker. Each Preview gets its own Durable Object namespace/storage; the Preview KV binding points to the dedicated `afsana-media-free-preview` namespace.
+- Preview MongoDB access is fail-closed. Set the secret `MONGODB_PREVIEW_URI` on the Preview (not the production `MONGODB_URI`) and use the non-secret Preview database name `MONGODB_PREVIEW_DB_NAME=afsana_preview_employee_ops`.
+- The preview connector rejects the production database name, refuses to use `MONGODB_URI` as a fallback, and rejects a Preview URI that is identical to the configured production URI.
+- To configure the Preview database secret for the employee-operations branch, use Wrangler's Preview secret command from the repository root:
+  `npx wrangler preview secret put MONGODB_PREVIEW_URI --name feat/employee-business-operations --config cloudflare/wrangler.toml`
+- Do not copy production database credentials into a Preview. Until a separate staging URI is configured, the Preview's static frontend can load, but database-backed API/login tests will fail closed and are not considered complete.
