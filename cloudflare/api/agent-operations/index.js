@@ -6,6 +6,7 @@ const T = require('../../../services/employeeOpsService');
 const routes = [
   { method: 'GET', path: '/catalog', permission: ['agentInventory', 'view'], handler: () => T.listProductCatalog() },
   { method: 'GET', path: '/stock', permission: ['agentInventory', 'view'], query: S.query, handler: ({ ctx, query }) => T.listStock(ctx, query) },
+  { method: 'POST', path: '/stock/reconcile', permission: ['agentInventory', 'manageStock'], body: S.stockReconcileBody, reauth: true, handler: ({ ctx, body }) => T.reconcileStock(ctx, body) },
   { method: 'POST', path: '/stock-requests', permission: ['agentInventory', 'create'], body: S.stockRequestBody,
     handler: async ({ ctx, body }) => res(201, await T.requestStock(ctx, body)) },
   { method: 'GET', path: '/stock-requests', permission: ['agentInventory', 'view'], query: S.query,
