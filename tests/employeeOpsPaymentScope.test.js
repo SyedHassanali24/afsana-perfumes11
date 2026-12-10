@@ -96,3 +96,15 @@ test('assigned franchise payment scope filters the payment lookup to the linked 
   assert.equal(state.saveCount, 1);
   assert.equal(state.auditCount, 1);
 });
+
+test('franchise supply creation rejects accounts without a linked Staff profile before database work', async () => {
+  state.filter = null;
+  await assert.rejects(
+    () => Ops.createFranchiseSupply(context('assigned', null), {
+      franchiseId: new mongoose.Types.ObjectId(),
+      lines: [{ itemKey: 'item-1', quantity: 1, unitPrice: 100 }],
+    }),
+    (error) => error.status === 403 && /linked to an employee profile/i.test(error.message),
+  );
+  assert.equal(state.filter, null, 'no unscoped franchise supply lookup may be attempted');
+});
