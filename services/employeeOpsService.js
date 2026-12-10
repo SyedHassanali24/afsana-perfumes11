@@ -9,7 +9,7 @@ const { paging, pageMeta, escapeRegex } = require('../middleware/pagination');
 const { withTx } = require('./tx');
 const { audit } = require('./audit');
 const { normalizePhone } = require('./phone');
-const { canViewProfit, canViewCosts, visibleStockLines } = require('./employeeOpsPrivacy');
+const { canViewProfit, canViewCosts, visibleStockLines, visibleAgentPerformance } = require('./employeeOpsPrivacy');
 
 const id = (v) => String(v || '');
 const objectId = (v) => new mongoose.Types.ObjectId(String(v));
@@ -358,10 +358,7 @@ async function monthlyReport(ctx, query) {
     const agentProfit = row.directProfit + row.franchiseProfit;
     return { ...row, staffName: namesById.get(id(row.staffId)) || 'Employee', revenue: agentRevenue, cost: agentCost, profit: agentProfit, margin: pct(agentProfit, agentRevenue) };
   }).sort((x, y) => y.profit - x.profit);
-  const safePerformance = exposeProfit ? agentPerformance.map((row) => {
-    const { cost: rowCost, profit: rowProfit, margin, ...safe } = row;
-    return { ...safe, ...(exposeCosts ? { cost: rowCost } : {}), profit: rowProfit, margin };
-  }) : undefined;
+  const safePerformance = exposeProfit ? visibleAgentPerformance(agentPerformance, ctx.perms) : undefined;
   return {
     range: { from, to }, canSeeProfit: exposeProfit, canSeeCosts: exposeCosts,
     direct: { sales: a.sales || 0, units: a.units || 0, customers: a.customers?.length || 0, revenue: a.revenue || 0, ...(exposeCosts ? { cost: a.cost || 0 } : {}), ...(exposeProfit ? { profit: a.profit || 0 } : {}) },
