@@ -563,6 +563,16 @@ async function updateShiftAssignment(ctx, assignmentId, body) {
   requireAll(ctx, 'shiftSchedules', 'edit', 'Shift assignment updates require all-employee edit access.');
   const effectiveTo = dayForQuery(body.effectiveTo);
   return withTx(async (session) => {
+    const initial = await EmployeeShiftAssignment.findById(assignmentId).session(session);
+    if (!initial) throw E.notFound('Shift assignment not found.');
+    // Serialize end-date edits with new assignments for this employee. Re-read after the
+    // employee-row write so a concurrent change is checked against the latest assignment.
+    const locked = await Staff.updateOne(
+      { _id: initial.staffId },
+      { $inc: { leaveApprovalVersion: 1 } },
+      { session },
+    );
+    if ((locked.matchedCount ?? locked.n) !== 1) throw E.notFound('Employee not found.');
     const assignment = await EmployeeShiftAssignment.findById(assignmentId).session(session);
     if (!assignment) throw E.notFound('Shift assignment not found.');
     if (effectiveTo < assignment.effectiveFrom) throw E.badRequest('Shift end date must not be before its start date.');
