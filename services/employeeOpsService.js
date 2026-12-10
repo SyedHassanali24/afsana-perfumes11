@@ -240,11 +240,11 @@ async function createSale(ctx, body, requestKey) {
   const staffId = currentAgent(ctx);
   if (!staffId) throw E.forbidden();
   const linesIn = mergeLines(body.lines);
-  const saleNumber = await nextNumber('agent-sale', 'ASL', 6);
   const exposeProfit = canViewProfit(ctx.perms);
   const exposeCosts = canViewCosts(ctx.perms);
   const soldAt = body.soldAt || new Date();
-  return withIdempotency({ scope: 'agent-sale:create', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { staffId, body } }, async (session) => {
+  return withIdempotency({ scope: 'agent-sale:create', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { staffId, body, visibility: { exposeProfit, exposeCosts } } }, async (session) => {
+    const saleNumber = await nextNumber('agent-sale', 'ASL', 6);
     await assertPeriodOpen(periodForDate(soldAt), session);
     const lines = [];
     for (const line of linesIn) {
@@ -425,8 +425,9 @@ async function createTransfer(ctx, body, requestKey) {
   const receiverPerms = require('../middleware/permissions').resolve({ role: receiverRole, staff: toStaff });
   if (!receiverPerms.can('agentInventory', 'view') || !receiverPerms.can('stockTransfers', 'receive')) throw E.forbidden('The receiving employee must have Agent Inventory view and Stock Transfer receive access.');
   const linesIn = mergeLines(body.lines);
-  const transferNumber = await nextNumber('agent-transfer', 'AFT', 6);
-  return withIdempotency({ scope: 'agent-stock-transfer:create', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { fromStaffId, body } }, async (session) => {
+  const exposeCosts = canViewCosts(ctx.perms);
+  return withIdempotency({ scope: 'agent-stock-transfer:create', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { fromStaffId, body, exposeCosts } }, async (session) => {
+    const transferNumber = await nextNumber('agent-transfer', 'AFT', 6);
     const lines = [];
     for (const line of linesIn) {
       const stock = await AgentStock.findOne({ staffId: fromStaffId, itemKey: line.itemKey }).session(session);
@@ -525,11 +526,11 @@ async function createFranchiseSupply(ctx, body, requestKey) {
   if (!agentStaffId) {
     throw E.forbidden('Link this account to an employee profile before creating a franchise supply.');
   }
-  const supplyNumber = await nextNumber('franchise-supply', 'AFS', 6);
   const exposeProfit = canViewProfit(ctx.perms);
   const exposeCosts = canViewCosts(ctx.perms);
   const suppliedAt = body.suppliedAt || new Date();
-  return withIdempotency({ scope: 'franchise-supply:create', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { agentStaffId, body } }, async (session) => {
+  return withIdempotency({ scope: 'franchise-supply:create', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { agentStaffId, body, visibility: { exposeProfit, exposeCosts } } }, async (session) => {
+    const supplyNumber = await nextNumber('franchise-supply', 'AFS', 6);
     await assertPeriodOpen(periodForDate(suppliedAt), session);
     const franchise = await Franchise.findOne({ _id: body.franchiseId, agentStaffId, isDeleted: false, status: 'Active' }).session(session);
     if (!franchise) throw E.notFound('Franchise not found in your network.');
@@ -605,10 +606,10 @@ async function listFranchiseSupplies(ctx, query) {
 }
 
 async function addFranchisePayment(ctx, supplyId, body, requestKey) {
-  return withIdempotency({ scope: 'franchise-payment:add', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { supplyId, body } }, async (session) => {
-    // Resolve edit scope through the shared helper so assigned grants fail closed
-    // when the account is not linked to a Staff profile.
-    const scopedStaffId = scopedAgent(ctx, null, 'franchiseSupplies', 'edit');
+  // Include the current scope in the replay fingerprint so a later role/scope change
+  // cannot replay a result from a record that is no longer visible to this account.
+  const scopedStaffId = scopedAgent(ctx, null, 'franchiseSupplies', 'edit');
+  return withIdempotency({ scope: 'franchise-payment:add', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { supplyId, body, scopedStaffId: id(scopedStaffId) } }, async (session) => {
     const filter = { _id: supplyId };
     if (scopedStaffId) filter.agentStaffId = scopedStaffId;
     const supply = await FranchiseSupply.findOne(filter).session(session);
