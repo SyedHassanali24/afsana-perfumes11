@@ -35,5 +35,5 @@ test('staff-specific active rule takes precedence over the default rule', () => 
   assert.equal(chooseRule({ isActive: true, ratePercent: 8 }, defaults).ratePercent, 8);
   assert.equal(chooseRule({ isActive: false, ratePercent: 8 }, defaults).ratePercent, 3);
   assert.equal(chooseRule(null, defaults).ratePercent, 3);
-  assert.equal(chooseRule(null, { isActive: false }).ratePercent, undefined);
+  assert.equal(chooseRule(null, { isActive: false }), null);
 });
