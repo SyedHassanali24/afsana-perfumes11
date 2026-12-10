@@ -37,6 +37,7 @@ export default function AgentCommissionsPanel() {
   const [rule, setRule] = useState(blankRule);
   const [rules, setRules] = useState([]);
   const [staff, setStaff] = useState([]);
+  const [managerAccess, setManagerAccess] = useState(false);
   const [entries, setEntries] = useState([]);
   const [totals, setTotals] = useState({});
   const [settlements, setSettlements] = useState([]);
@@ -46,7 +47,7 @@ export default function AgentCommissionsPanel() {
   const [notice, setNotice] = useState("");
   const [confirm, setConfirm] = useState(null);
   const [showRuleForm, setShowRuleForm] = useState(false);
-  const isGlobalManager = canCreate || canEdit || canSettle;
+  const isGlobalManager = managerAccess;
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -55,6 +56,7 @@ export default function AgentCommissionsPanel() {
       const ruleData = await agentCommissionsApi.rules();
       setRules(ruleData.rules || []);
       setStaff(ruleData.staff || []);
+      setManagerAccess(!!ruleData.canManageAll);
       const nextStaff = staffId || user?.staffId || ruleData.staff?.[0]?.id || "";
       if (nextStaff && !staffId) setStaffId(nextStaff);
       const query = { period, ...(nextStaff ? { staffId: nextStaff } : {}), limit: 100 };
