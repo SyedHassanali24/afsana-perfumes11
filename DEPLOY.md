@@ -23,7 +23,7 @@ Afsana is hosted by the Cloudflare Worker and its Static Assets binding. MongoDB
 
 ## Employee Operations idempotent financial writes
 
-- Agent sales, franchise supply creation/payments, stock transfer creation, commission payouts and payroll disbursements accept an `Idempotency-Key` request header.
+- Agent sales, franchise supply creation/payments, stock transfer creation, commission payouts and payroll disbursements require an `Idempotency-Key` request header; missing or malformed keys are rejected before any business write.
 - The same key is scoped by store, authenticated actor, operation and request content. Repeated requests replay the stored result; reusing a key for different content returns a conflict.
 - Idempotency claims and their business writes commit in one MongoDB transaction. Records expire after 30 days using a TTL index.
 - Before enabling this code in any environment, run the database unique-index preflight against that environment, then apply the reviewed schema indexes so `IdempotencyRecord` has its unique compound key and TTL index. Do not run index sync against production until the production backup and preflight have been reviewed.
