@@ -9,7 +9,7 @@ const videoUploadChunkBody = z.object({ data: z.string().min(4).max(5592408) });
 const { normalizePhone } = require('../services/phone');
 
 // ---------- auth ----------
-const loginBody = z.object({ email: z.string().email().max(200), password: z.string().min(1).max(200), deviceId: z.string().min(20).max(128).optional(), turnstileToken: z.string().max(2048).optional() });
+const loginBody = z.object({ email: z.string().trim().min(3).max(254), password: z.string().min(1).max(200), deviceId: z.string().min(20).max(128).optional(), turnstileToken: z.string().max(2048).optional() });
 
 // ---------- products ----------
 const variantBase = {
@@ -121,13 +121,14 @@ const workingHours = z.object({
   start: hhmm.optional(), end: hhmm.optional(), timezone: z.string().max(60).optional(),
 }).refine((w) => !w.enabled || (w.start && w.end && w.days && w.days.length), 'Choose days, start and end time');
 const staffQuery = z.object({ q: z.string().trim().max(80).optional(), status: z.enum(['Active', 'Suspended', 'Disabled']).optional(), roleId: objectId.optional(), ...paging });
+const staffUsername = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,30}$/, 'Use 3–30 letters, numbers, dots, underscores or hyphens');
 const staffCreate = z.object({
-  name: z.string().trim().min(2).max(100), email: z.string().trim().email().max(200), roleId: objectId,
+  name: z.string().trim().min(2).max(100), username: staffUsername.optional(), email: z.string().trim().email().max(200), roleId: objectId,
   password: passwordRule(10).optional(), workingHours: workingHours.optional(), deniedFields: deniedFields.optional(),
 });
 const staffProfile = z.object({ avatarUrl: imageAddress.optional(), phone: z.string().trim().max(30).optional(), jobTitle: z.string().trim().max(100).optional(), department: z.string().trim().max(100).optional(), bio: z.string().trim().max(1000).optional(), address: z.string().trim().max(250).optional(), city: z.string().trim().max(80).optional(), country: z.string().trim().max(80).optional() });
 const staffPatch = z.object({
-  name: z.string().trim().min(2).max(100), roleId: objectId, status: z.enum(['Active', 'Suspended', 'Disabled']),
+  name: z.string().trim().min(2).max(100), username: staffUsername.optional(), roleId: objectId, status: z.enum(['Active', 'Suspended', 'Disabled']),
   workingHours, deniedFields,
 }).partial();
 const staffPasswordBody = z.object({ password: passwordRule(10).optional() });
