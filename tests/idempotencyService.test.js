@@ -144,3 +144,39 @@ test('request fingerprints exclude passwords, OTPs, tokens and authorization sec
   });
   assert.equal(first, second);
 });
+
+
+test('idempotency rejects missing actors and invalid scopes before executing business writes', async () => {
+  records.clear();
+  let writes = 0;
+  await assert.rejects(
+    () => withIdempotency({ scope: 'agent-sale:create', key: 'missing-actor-01', payload: {} }, async () => {
+      writes += 1;
+      return {};
+    }),
+    (error) => error.status === 400,
+  );
+  await assert.rejects(
+    () => withIdempotency({ scope: ' ', key: 'invalid-scope-001', actorId, payload: {} }, async () => {
+      writes += 1;
+      return {};
+    }),
+    (error) => error.status === 400,
+  );
+  await assert.rejects(
+    () => withIdempotency({ scope: 'x'.repeat(101), key: 'long-scope-key-01', actorId, payload: {} }, async () => {
+      writes += 1;
+      return {};
+    }),
+    (error) => error.status === 400,
+  );
+  assert.equal(writes, 0);
+  assert.equal(records.size, 0);
+});
+
+test('idempotency key length boundaries are enforced', () => {
+  assert.equal(validateKey('12345678'), '12345678');
+  assert.equal(validateKey('x'.repeat(128)), 'x'.repeat(128));
+  assert.throws(() => validateKey('short'), /Invalid Idempotency-Key/i);
+  assert.throws(() => validateKey('x'.repeat(129)), /Invalid Idempotency-Key/i);
+});
