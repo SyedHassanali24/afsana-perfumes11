@@ -15,7 +15,7 @@ const revokeSessions = (userId, reason, session, exceptId) => Session.updateMany
 
 const roleShape = (r) => r && ({ id: r._id, key: r.key, name: r.name, level: r.level, isUnrestricted: r.isUnrestricted });
 const shape = (s) => {
-  const u = s.userId && s.userId.email !== undefined ? s.userId : null; // populated user
+  const u = s.userId && (s.userId.email !== undefined || s.userId.username !== undefined || s.userId.phone !== undefined) ? s.userId : null; // populated user
   return {
     id: s._id, userId: u ? u._id : s.userId, name: s.name, username: u && u.username, avatarUrl: s.avatarUrl, phone: s.userId?.phone || s.phone, jobTitle: s.jobTitle, department: s.department, bio: s.bio, address: s.address, city: s.city, country: s.country, email: u && u.email, status: s.status,
     role: roleShape(s.roleId && s.roleId.key ? s.roleId : null), workingHours: s.workingHours, deniedFields: s.deniedFields || [],
