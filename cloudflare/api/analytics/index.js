@@ -1,4 +1,5 @@
 const { createHandler } = require('../../../middleware/withApi');
+const { E } = require('../../../middleware/errors');
 const R = require('../../../services/dashboardRules');
 const { getDashboard } = require('../../../services/dashboardService');
 const { getSecurityOverview } = require('../../../services/securityOverviewService');
@@ -50,6 +51,56 @@ const eventBody = z.object({
 }).strict();
 const sourcesQuery = z.object({ days: z.coerce.number().int().min(7).max(90).default(30) });
 
+
+function analyticsAccess(ctx) {
+  return {
+    website: !!ctx.perms.can('websiteAnalytics', 'view'),
+    sales: !!ctx.perms.can('salesAnalytics', 'view'),
+    products: !!ctx.perms.can('productAnalytics', 'view'),
+    customers: !!ctx.perms.can('customerAnalytics', 'view'),
+  };
+}
+function scopedInsights(data, access) {
+  const out = { range: data.range, hasEnoughData: data.hasEnoughData, allowed: access };
+  if (access.website) Object.assign(out, {
+    overview: data.overview, daily: data.daily, sources: data.sources,
+    countries: data.countries, countryGrowth: data.countryGrowth, cities: data.cities,
+    devices: data.devices, browsers: data.browsers, operatingSystems: data.operatingSystems,
+    landingPages: data.landingPages, exitPages: data.exitPages, durationBuckets: data.durationBuckets,
+    popularHours: data.popularHours, pageEngagement: data.pageEngagement,
+    vitals: data.vitals, apiHealth: data.apiHealth, errors: data.errors, availability: data.availability,
+    trafficChange: data.trafficChange, latestSevenSessions: data.latestSevenSessions,
+    previousSevenSessions: data.previousSevenSessions,
+  });
+  if (access.sales) Object.assign(out, {
+    funnel: data.funnel, buyingHours: data.buyingHours, buyingDays: data.buyingDays,
+    affiliates: data.affiliates, coupons: data.coupons, citySales: data.citySales,
+    campaigns: data.campaigns, campaignRevenue: data.campaignRevenue,
+    previousCampaignRevenue: data.previousCampaignRevenue, salesChange: data.salesChange,
+    reports: data.reports, previous: data.previous,
+  });
+  if (access.products) Object.assign(out, {
+    products: data.products, searches: data.searches, scentFinder: data.scentFinder,
+    wishlistAdds: data.wishlistAdds, bundles: data.bundles, demandTrend: data.demandTrend,
+    clicks: data.clicks, bannerPerformance: data.bannerPerformance,
+  });
+  if (access.customers) Object.assign(out, {
+    newsletter: data.newsletter, repeatPurchases: data.repeatPurchases, retention: data.retention,
+  });
+  out.alerts = (data.alerts || []).filter((item) =>
+    (access.website && ['traffic_spike','traffic_drop','website_errors','availability','country_growth'].includes(item.type)) ||
+    (access.sales && ['sales_drop','cart_abandonment'].includes(item.type)) ||
+    (access.products && item.type === 'top_product')
+  );
+  out.businessSummary = [
+    ...(access.website ? ['Website visitor data is available in this report.'] : []),
+    ...(access.sales ? ['Tracked sales and conversion data is available in this report.'] : []),
+    ...(access.products ? ['Product interest data is available in this report.'] : []),
+    ...(access.customers ? ['Customer retention data is available in this report.'] : []),
+  ];
+  return out;
+}
+
 const routes = [
   // Needs dashboard.view. Sections inside are ALSO checked: orders.view -> sales numbers / recent orders / top products, inventory.view -> low stock.
   // A section the role may not see comes back as null (the Dashboard shows "hidden"). Cost/profit/phone-type fields go through redact().
@@ -62,10 +113,15 @@ const routes = [
     } },
   { method: 'GET', path: '/security', permission: ['security', 'view'],
     handler: async () => ({ security: await getSecurityOverview() }) },
-  { method: 'GET', path: '/sources', permission: ['dashboard', 'view'], query: sourcesQuery,
+  { method: 'GET', path: '/sources', permission: ['websiteAnalytics', 'view'], query: sourcesQuery,
     handler: async ({ query }) => ({ traffic: await Traffic.getTrafficSources(query.days) }) },
-  { method: 'GET', path: '/insights', permission: ['dashboard', 'view'], query: sourcesQuery,
-    handler: async ({ query }) => ({ insights: await Traffic.getAnalyticsInsights(query.days) }) },
+  { method: 'GET', path: '/insights', query: sourcesQuery,
+    handler: async ({ ctx, query }) => {
+      const access = analyticsAccess(ctx);
+      if (!Object.values(access).some(Boolean)) throw E.forbidden('Analytics access has not been enabled for this account.');
+      const data = await Traffic.getAnalyticsInsights(query.days);
+      return { insights: scopedInsights(data, access) };
+    } },
   // Anonymous pseudonymous analytics. Geo is injected at the Cloudflare edge; IP and precise coordinates are not saved.
   { method: 'POST', path: '/events', public: true, body: eventBody, rateLimit: { limit: 180, windowMs: 60000 },
     handler: ({ body, req }) => Traffic.recordEvent(body, {
