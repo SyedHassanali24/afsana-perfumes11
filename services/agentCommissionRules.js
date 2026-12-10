@@ -4,7 +4,7 @@ function calculateCommission(sale, rule) {
   const revenue = roundPKR(sale && sale.revenue);
   const profit = roundPKR(sale && sale.profit);
   const minimum = roundPKR(rule && rule.minSaleAmount);
-  if (revenue < minimum) {
+  if (revenue <= 0 || revenue < minimum) {
     return { basis: rule.basis, baseAmount: 0, percentageAmount: 0, fixedAmount: 0, amount: 0 };
   }
   const baseAmount = rule.basis === 'profit' ? profit : revenue;
