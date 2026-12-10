@@ -131,6 +131,7 @@ export const employeeAttendanceApi = {
   shifts: (query) => api('/employee-attendance/shifts', { query }),
   createShift: (body) => api('/employee-attendance/shifts', { method: 'POST', body }),
   assignShift: (body) => api('/employee-attendance/shifts/assign', { method: 'POST', body }),
+  endShiftAssignment: (id, body) => api(`/employee-attendance/shifts/assignments/${id}`, { method: 'PATCH', body }),
 };
 
 export const agentCommissionsApi = {
