@@ -1,0 +1,34 @@
+const roundPKR = (value) => Math.max(0, Math.round(Number(value) || 0));
+
+function calculateCommission(sale, rule) {
+  const revenue = roundPKR(sale && sale.revenue);
+  const profit = roundPKR(sale && sale.profit);
+  const minimum = roundPKR(rule && rule.minSaleAmount);
+  if (revenue < minimum) {
+    return { basis: rule.basis, baseAmount: 0, percentageAmount: 0, fixedAmount: 0, amount: 0 };
+  }
+  const baseAmount = rule.basis === 'profit' ? profit : revenue;
+  const ratePercent = Math.max(0, Math.min(100, Number(rule.ratePercent) || 0));
+  const fixedPerSale = roundPKR(rule.fixedPerSale);
+  const percentageAmount = roundPKR(baseAmount * ratePercent / 100);
+  const fixedAmount = fixedPerSale;
+  return {
+    basis: rule.basis,
+    baseAmount,
+    percentageAmount,
+    fixedAmount,
+    amount: percentageAmount + fixedAmount,
+  };
+}
+
+function periodForDate(value) {
+  const date = value instanceof Date ? value : new Date(value || Date.now());
+  if (Number.isNaN(date.getTime())) throw new TypeError('A valid sale date is required.');
+  return date.toISOString().slice(0, 7);
+}
+
+function chooseRule(staffRule, defaultRule) {
+  return staffRule && staffRule.isActive ? staffRule : defaultRule && defaultRule.isActive ? defaultRule : null;
+}
+
+module.exports = { calculateCommission, periodForDate, chooseRule, roundPKR };
