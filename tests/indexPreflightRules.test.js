@@ -26,3 +26,15 @@ test('unique index preflight supports nested indexed paths', () => {
 test('unique index preflight rejects an empty index specification', () => {
   assert.throws(() => duplicateKeyPipeline({}, {}), /at least one field/);
 });
+
+test('OAuth provider preflight checks cross-user duplicates without flagging same-user repeats', () => {
+  const { oauthProviderDuplicatePipeline } = require('../database/indexes/preflightRules');
+  const pipeline = oauthProviderDuplicatePipeline();
+  assert.deepEqual(pipeline[0], { $unwind: '$oauthProviders' });
+  assert.deepEqual(pipeline[2].$group._id, {
+    provider: '$oauthProviders.provider',
+    providerUserId: '$oauthProviders.providerUserId',
+  });
+  assert.deepEqual(pipeline[2].$group.userIds, { $addToSet: '$_id' });
+  assert.ok(pipeline[3].$match.$expr.$gt[1].$size === '$userIds');
+});
