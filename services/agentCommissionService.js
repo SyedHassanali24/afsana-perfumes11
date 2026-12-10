@@ -5,6 +5,7 @@ const {
 const { E } = require('../middleware/errors');
 const { paging, pageMeta } = require('../middleware/pagination');
 const { withTx } = require('./tx');
+const { withIdempotency } = require('./idempotency');
 const { audit } = require('./audit');
 const { calculateCommission, periodForDate } = require('./agentCommissionRules');
 
@@ -157,12 +158,12 @@ async function listSettlements(ctx, query) {
   };
 }
 
-async function settle(ctx, body) {
+async function settle(ctx, body, requestKey) {
   if (!canAll(ctx, 'approve')) throw E.forbidden('Payouts require all-employee settlement permission.');
   const staffId = resolveStaff(ctx, body.staffId, 'approve');
   if (!staffId) throw E.badRequest('Select an employee before settling commissions.');
   const settlementNumber = await nextNumber('agent-commission-settlement', 'ACP', 6);
-  return withTx(async (session) => {
+  return withIdempotency({ scope: 'agent-commission:settle', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { staffId, body } }, async (session) => {
     const filter = { staffId, period: body.period, status: 'Pending' };
     if (body.entryIds?.length) filter._id = { $in: body.entryIds.map(objectId) };
     const entries = await AgentCommissionEntry.find(filter).sort({ saleAt: 1 }).session(session).lean();
