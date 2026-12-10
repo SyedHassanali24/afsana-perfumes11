@@ -3,6 +3,7 @@ const {
 } = require('../database/models');
 const { E } = require('../middleware/errors');
 const { withTx } = require('./tx');
+const { withIdempotency } = require('./idempotency');
 const { audit } = require('./audit');
 const { periodForDate } = require('./agentCommissionRules');
 const { effectiveSalaryRange, payrollRunRange } = require('./employeePayrollPeriods');
@@ -240,10 +241,10 @@ async function approveRun(ctx, period, body) {
   });
 }
 
-async function recordPayment(ctx, period, body) {
+async function recordPayment(ctx, period, body, requestKey) {
   requireAll(ctx, 'approve');
   const paymentNumber = await nextNumber('employee-payroll-payment', 'EPP', 6);
-  return withTx(async (session) => {
+  return withIdempotency({ scope: 'employee-payroll:payment', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { period, body } }, async (session) => {
     const run = await EmployeePayrollRun.findOne({ period }).session(session);
     if (!run) throw E.notFound('Payroll run not found.');
     if (!['Approved', 'Partially Paid'].includes(run.status)) {
