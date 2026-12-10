@@ -7,6 +7,7 @@ const {
 const { E } = require('../middleware/errors');
 const { paging, pageMeta, escapeRegex } = require('../middleware/pagination');
 const { withTx } = require('./tx');
+const { withIdempotency } = require('./idempotency');
 const { audit } = require('./audit');
 const { normalizePhone } = require('./phone');
 const { granted, canViewProfit, canViewCosts, visibleStockLines, visibleAgentPerformance } = require('./employeeOpsPrivacy');
@@ -235,7 +236,7 @@ async function reviewStockRequest(ctx, requestId, body) {
   return { request: result };
 }
 
-async function createSale(ctx, body) {
+async function createSale(ctx, body, requestKey) {
   const staffId = currentAgent(ctx);
   if (!staffId) throw E.forbidden();
   const linesIn = mergeLines(body.lines);
@@ -243,7 +244,7 @@ async function createSale(ctx, body) {
   const exposeProfit = canViewProfit(ctx.perms);
   const exposeCosts = canViewCosts(ctx.perms);
   const soldAt = body.soldAt || new Date();
-  return withTx(async (session) => {
+  return withIdempotency({ scope: 'agent-sale:create', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { staffId, body } }, async (session) => {
     await assertPeriodOpen(periodForDate(soldAt), session);
     const lines = [];
     for (const line of linesIn) {
@@ -415,7 +416,7 @@ async function listTransfers(ctx, query) {
   };
 }
 
-async function createTransfer(ctx, body) {
+async function createTransfer(ctx, body, requestKey) {
   const fromStaffId = currentAgent(ctx);
   if (!fromStaffId || id(fromStaffId) === id(body.toStaffId)) throw E.badRequest('Choose another active employee to receive the stock.');
   const toStaff = await Staff.findOne({ _id: body.toStaffId, status: 'Active', isDeleted: false });
@@ -425,7 +426,7 @@ async function createTransfer(ctx, body) {
   if (!receiverPerms.can('agentInventory', 'view') || !receiverPerms.can('stockTransfers', 'receive')) throw E.forbidden('The receiving employee must have Agent Inventory view and Stock Transfer receive access.');
   const linesIn = mergeLines(body.lines);
   const transferNumber = await nextNumber('agent-transfer', 'AFT', 6);
-  return withTx(async (session) => {
+  return withIdempotency({ scope: 'agent-stock-transfer:create', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { fromStaffId, body } }, async (session) => {
     const lines = [];
     for (const line of linesIn) {
       const stock = await AgentStock.findOne({ staffId: fromStaffId, itemKey: line.itemKey }).session(session);
@@ -519,7 +520,7 @@ async function listFranchises(ctx, query) {
   return { franchises: rows.map((f) => ({ ...f, id: f._id, agentName: f.agentStaffId?.name || '', agentStaffId: f.agentStaffId?._id || f.agentStaffId })), pagination: pageMeta(total, page, limit) };
 }
 
-async function createFranchiseSupply(ctx, body) {
+async function createFranchiseSupply(ctx, body, requestKey) {
   const agentStaffId = currentAgent(ctx);
   if (!agentStaffId) {
     throw E.forbidden('Link this account to an employee profile before creating a franchise supply.');
@@ -528,7 +529,7 @@ async function createFranchiseSupply(ctx, body) {
   const exposeProfit = canViewProfit(ctx.perms);
   const exposeCosts = canViewCosts(ctx.perms);
   const suppliedAt = body.suppliedAt || new Date();
-  return withTx(async (session) => {
+  return withIdempotency({ scope: 'franchise-supply:create', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { agentStaffId, body } }, async (session) => {
     await assertPeriodOpen(periodForDate(suppliedAt), session);
     const franchise = await Franchise.findOne({ _id: body.franchiseId, agentStaffId, isDeleted: false, status: 'Active' }).session(session);
     if (!franchise) throw E.notFound('Franchise not found in your network.');
@@ -603,8 +604,8 @@ async function listFranchiseSupplies(ctx, query) {
   };
 }
 
-async function addFranchisePayment(ctx, supplyId, body) {
-  return withTx(async (session) => {
+async function addFranchisePayment(ctx, supplyId, body, requestKey) {
+  return withIdempotency({ scope: 'franchise-payment:add', key: requestKey, actorId: ctx.user._id, storeId: ctx.user.storeId || 'main', payload: { supplyId, body } }, async (session) => {
     // Resolve edit scope through the shared helper so assigned grants fail closed
     // when the account is not linked to a Staff profile.
     const scopedStaffId = scopedAgent(ctx, null, 'franchiseSupplies', 'edit');
