@@ -100,6 +100,8 @@ export const employeeOpsApi = {
   messages: (id, query) => api(`/agent-operations/team/rooms/${id}/messages`, { query }),
   postMessage: (id, body) => api(`/agent-operations/team/rooms/${id}/messages`, { method: 'POST', body }),
   pinMessage: (id, pinned) => api(`/agent-operations/team/messages/${id}/pin`, { method: 'PATCH', body: { pinned } }),
+  closedPeriods: () => api('/agent-operations/periods'),
+  closePeriod: (period, body) => api(`/agent-operations/periods/${period}/close`, { method: 'POST', body }),
 };
 
 export const agentCommissionsApi = {
