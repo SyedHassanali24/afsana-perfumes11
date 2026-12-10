@@ -12,7 +12,13 @@ const state = { request: null, balances: [], approved: [], audits: [], leaveLock
 const id = (value) => String(value || '');
 const doc = (row) => ({
   ...row,
-  async save() { Object.assign(row, this); return this; },
+  async save() {
+    Object.assign(row, this);
+    if (this.status === 'Approved' && !state.approved.some((item) => id(item._id) === id(this._id))) {
+      state.approved.push({ ...this });
+    }
+    return this;
+  },
 });
 const query = (get) => ({
   session() { return this; },
@@ -118,6 +124,6 @@ test('leave balance configuration cannot reduce entitlement below already approv
     staffId: 'staff-1', year: 2026, leaveType: 'Annual',
     entitlementDays: 6, adjustmentDays: 1, note: 'Annual policy',
   });
-  assert.equal(saved.balance.remainingDays, 5);
+  assert.equal(saved.balance.remainingDays, 3);
   assert.equal(state.audits.at(-1).event.action, 'employee_leave.balance_updated');
 });
