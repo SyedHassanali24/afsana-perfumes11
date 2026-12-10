@@ -98,14 +98,23 @@ async function checkIn(ctx) {
   return withTx(async (session) => {
     let record = await EmployeeAttendance.findOne({ staffId, date }).session(session);
     if (record?.checkInAt) throw E.conflict('You have already checked in today.');
+    let assignedShift = null;
+    if (EmployeeShiftAssignment) {
+      const assignment = await EmployeeShiftAssignment.findOne({
+        staffId, effectiveFrom: { $lte: date },
+        $or: [{ effectiveTo: null }, { effectiveTo: { $gte: date } }],
+      }).populate('shiftId', 'daysOfWeek startTime endTime graceMinutes isActive').session(session).lean();
+      assignedShift = assignment?.shiftId || null;
+    }
+    const attendanceStatus = R.isLateCheckIn(now, date, assignedShift) ? 'Late' : 'Present';
     if (!record) {
       const [created] = await EmployeeAttendance.create([{
-        staffId, date, status: 'Present', checkInAt: now, workedMinutes: 0,
+        staffId, date, status: attendanceStatus, checkInAt: now, workedMinutes: 0,
         source: 'Self', createdBy: ctx.user._id, updatedBy: ctx.user._id,
       }], { session });
       record = created;
     } else {
-      record.status = 'Present';
+      record.status = attendanceStatus;
       record.checkInAt = now;
       record.source = 'Self';
       record.updatedBy = ctx.user._id;
@@ -113,7 +122,7 @@ async function checkIn(ctx) {
     }
     await audit(ctx, {
       action: 'employee_attendance.checked_in', module: 'employeeAttendance',
-      recordId: record._id, newValue: { staffId, date: R.pktDateKey(date), checkInAt: now },
+      recordId: record._id, newValue: { staffId, date: R.pktDateKey(date), checkInAt: now, status: attendanceStatus, shiftId: assignedShift?._id || null },
     }, session);
     return { attendance: shapeAttendance(record) };
   }).catch((error) => {
