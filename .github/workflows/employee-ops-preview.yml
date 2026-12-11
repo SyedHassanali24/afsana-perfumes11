@@ -58,7 +58,11 @@ jobs:
               status: response.status,
               success: body.success === true,
               connected: body.connected === true,
-              databaseMatchesStaging: correctDatabase
+              databaseMatchesStaging: correctDatabase,
+              diagnostic: body.diagnostic || null,
+              errorName: body.errorName || null,
+              errorCode: body.errorCode || null,
+              errorSyscall: body.errorSyscall || null
             });
             process.exit(1);
           }
