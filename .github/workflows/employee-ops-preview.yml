@@ -43,3 +43,24 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: eb104cb2498331e8ace489bbf746dc15
         run: ./node_modules/.bin/wrangler preview --config cloudflare/wrangler.toml --name afsana-employee-ops-verification
+
+      - name: Verify Preview MongoDB is connected to the isolated staging database
+        env:
+          PREVIEW_URL: https://afsana-employee-ops-verification-afsana-perfumes11.eastwala12.workers.dev
+        run: |
+          node --input-type=module <<'NODE'
+          const url = `${process.env.PREVIEW_URL}/api/health/mongodb`;
+          const response = await fetch(url, { headers: { accept: "application/json" } });
+          const body = await response.json().catch(() => ({}));
+          const correctDatabase = body.database === "afsana_preview_employee_ops";
+          if (!response.ok || body.success !== true || body.connected !== true || !correctDatabase) {
+            console.error("Preview MongoDB verification failed", {
+              status: response.status,
+              success: body.success === true,
+              connected: body.connected === true,
+              databaseMatchesStaging: correctDatabase
+            });
+            process.exit(1);
+          }
+          console.log("PASS: Preview MongoDB is connected to afsana_preview_employee_ops.");
+          NODE
