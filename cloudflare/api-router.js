@@ -1,3 +1,5 @@
+import { getMongoDatabaseConfig } from "./mongodb.js";
+
 const handlerLoaders = {
   account: () => import("./api/account/index.js"),
   "agent-operations": () => import("./api/agent-operations/index.js"),
@@ -138,10 +140,15 @@ function responseFromCloudflare(result) {
 export async function onRequest(context) {
   const { request, params, env } = context;
 
+  // Resolve the database credentials through the same fail-closed guard used by
+  // the MongoDB Durable Object health path. Preview API handlers must use only
+  // MONGODB_PREVIEW_URI and its isolated database, never the production fallback.
+  const mongoConfig = getMongoDatabaseConfig(env);
+
   // Populate Node-style environment before loading function modules. In production,
   // use the local isolate limiter only when no shared Redis credentials are configured.
-  process.env.MONGODB_URI = env.MONGODB_URI || "";
-  process.env.MONGODB_DB_NAME = env.MONGODB_DB_NAME || "afsana_live";
+  process.env.MONGODB_URI = mongoConfig.uri || "";
+  process.env.MONGODB_DB_NAME = mongoConfig.dbName;
   process.env.JWT_SECRET = env.JWT_SECRET || "";
   process.env.SITE_URL = env.SITE_URL || new URL(request.url).origin;
   process.env.ALLOWED_ORIGINS = env.ALLOWED_ORIGINS || new URL(request.url).origin;
