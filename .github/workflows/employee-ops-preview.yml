@@ -48,7 +48,7 @@ jobs:
           set -o pipefail
           LOG_FILE="$RUNNER_TEMP/wrangler-preview.log"
           ./node_modules/.bin/wrangler preview --config cloudflare/wrangler.toml --name afsana-employee-ops-verification 2>&1 | tee "$LOG_FILE"
-          UNIQUE_URL="$(node --input-type=module -e 'import fs from "node:fs"; const s = fs.readFileSync(process.argv[1], "utf8"); const m = s.match(/Unique Deployment URL:\\s*(https:\\/\\/[^\\s]+)/); if (m) process.stdout.write(m[1]);' "$LOG_FILE")"
+          UNIQUE_URL="$(awk -F': ' '/Unique Deployment URL:/ { print $2 }' "$LOG_FILE" | tail -n 1 | tr -d '\r')"
           if [ -z "$UNIQUE_URL" ]; then
             echo "Could not identify Wrangler's unique Preview deployment URL."
             exit 1
