@@ -29,10 +29,14 @@ function refreshRunTotals(run) {
   run.deductionTotal = roundMoney(run.items.reduce((sum, item) => sum + Number(item.deductions || 0), 0));
   run.netTotal = roundMoney(run.items.reduce((sum, item) => sum + Number(item.netPay || 0), 0));
   run.paidTotal = roundMoney(run.items.reduce((sum, item) => sum + Number(item.paidAmount || 0), 0));
-  const paidCount = run.items.filter((item) => item.paymentStatus === 'Paid').length;
-  const anyPaid = run.items.some((item) => Number(item.paidAmount || 0) > 0);
-  if (paidCount === run.items.length && run.items.length) run.status = 'Paid';
-  else if (anyPaid) run.status = 'Partially Paid';
+  // A zero-net draft line is marked Paid because nothing is payable, but that must
+  // never approve/close the payroll run before an authorized approval action.
+  if (run.status !== 'Draft') {
+    const paidCount = run.items.filter((item) => item.paymentStatus === 'Paid').length;
+    const anyPaid = run.items.some((item) => Number(item.paidAmount || 0) > 0);
+    if (paidCount === run.items.length && run.items.length) run.status = 'Paid';
+    else if (anyPaid) run.status = 'Partially Paid';
+  }
   return run;
 }
 
