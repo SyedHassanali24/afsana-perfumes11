@@ -1,0 +1,45 @@
+name: AFSANA Employee Operations Isolated Preview
+
+on:
+  push:
+    branches:
+      - feat/employee-business-operations
+
+permissions:
+  contents: read
+
+concurrency:
+  group: afsana-employee-ops-isolated-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview:
+    if: github.ref == 'refs/heads/feat/employee-business-operations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout employee operations branch
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --include=dev --ignore-scripts
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build static assets
+        run: npm run build
+
+      - name: Deploy a new isolated Cloudflare Worker Preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: eb104cb2498331e8ace489bbf746dc15
+        run: ./node_modules/.bin/wrangler preview --config cloudflare/wrangler.toml --name afsana-employee-ops-verification
