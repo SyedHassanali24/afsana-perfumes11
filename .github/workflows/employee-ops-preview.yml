@@ -102,3 +102,33 @@ jobs:
           });
           process.exit(1);
           NODE
+
+      - name: Smoke-test Employee Operations route and authentication guards
+        env:
+          PREVIEW_URL: ${{ steps.preview_deploy.outputs.preview_url }}
+        run: |
+          node --input-type=module <<'NODE'
+          const paths = [
+            "/api/agent-operations/stock",
+            "/api/employee-attendance/attendance",
+            "/api/employee-payroll/overview",
+            "/api/staff"
+          ];
+          const failures = [];
+          for (const path of paths) {
+            const response = await fetch(`${process.env.PREVIEW_URL}${path}`, {
+              headers: { accept: "application/json" }
+            });
+            const body = await response.json().catch(() => ({}));
+            if (![401, 403].includes(response.status)) {
+              failures.push({ path, status: response.status, code: body?.error?.code || body?.errors?.[0]?.code || null });
+              continue;
+            }
+            console.log(`PASS: ${path} rejects unauthenticated access (HTTP ${response.status}).`);
+          }
+          if (failures.length) {
+            console.error("Employee Operations route/auth smoke test failed:", failures);
+            process.exit(1);
+          }
+          console.log("PASS: all Employee Operations endpoints are routed and protected.");
+          NODE
