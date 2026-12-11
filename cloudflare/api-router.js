@@ -183,9 +183,10 @@ export async function onRequest(context) {
   process.env.WHATSAPP_ORDER_TEMPLATE_LANGUAGE = env.WHATSAPP_ORDER_TEMPLATE_LANGUAGE || "en_US";
 
   if (env.COOKIE_SAMESITE) process.env.COOKIE_SAMESITE = env.COOKIE_SAMESITE;
-  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
-    process.env.RATE_LIMIT_FAIL_OPEN = env.RATE_LIMIT_FAIL_OPEN || "true";
-  }
+  // Pass the explicit Preview/Production policy through even when Redis credentials
+  // exist: a configured but unavailable Redis must honor the environment's fallback
+  // setting rather than silently defaulting to fail-closed in the API middleware.
+  process.env.RATE_LIMIT_FAIL_OPEN = env.RATE_LIMIT_FAIL_OPEN || "true";
 
   const pathParts = Array.isArray(params.path) ? params.path : [params.path].filter(Boolean);
   const group = pathParts[0];
