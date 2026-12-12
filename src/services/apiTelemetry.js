@@ -22,7 +22,7 @@ export function safeApiPath(path) {
     if (previous === 'track') return ':ref';
     if (previous === 'products' && !['admin', 'featured', 'categories'].includes(segment)) return ':slug';
     if (previous === 'journal') return ':slug';
-    if (/^[a-f0-9]{24}$/i.test(segment) || /^\\d+$/.test(segment)) return ':id';
+    if (/^[a-f0-9]{24}$/i.test(segment) || /^\d+$/.test(segment)) return ':id';
     if (segment.includes('@') || /%40/i.test(segment)) return ':value';
     return /^[A-Za-z0-9_-]{1,64}$/.test(segment) ? segment : ':value';
   }).join('/').slice(0, 180) || '/';
