@@ -1,0 +1,207 @@
+/* Permission matrix: adapt each module card to its actual width, not the viewport.
+   This prevents action labels and switches from colliding in narrow drawers or columns. */
+.permission-matrix__section {
+  min-width: 0;
+  container: permission-section / inline-size;
+}
+
+.permission-matrix__section-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+}
+
+.permission-matrix__modules {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+}
+
+.permission-matrix__card {
+  min-width: 0;
+  container: permission-card / inline-size;
+  background: #fff;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.permission-matrix__card:hover {
+  border-color: rgba(113, 87, 201, 0.32);
+  box-shadow: 0 8px 22px rgba(37, 27, 63, 0.055);
+}
+
+.permission-matrix__card-head {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.permission-matrix__icon {
+  width: 3rem;
+  height: 3rem;
+}
+
+.permission-matrix__card-copy,
+.permission-matrix__title-row {
+  min-width: 0;
+}
+
+.permission-matrix__title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.55rem;
+}
+
+.permission-matrix__title {
+  min-width: 0;
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.permission-matrix__status {
+  display: inline-flex;
+  min-height: 1.45rem;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid #e6e2ec;
+  border-radius: 999px;
+  background: #f7f6f9;
+  color: #716b7c;
+  font-size: 0.68rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.permission-matrix__status.is-active {
+  border-color: rgba(113, 87, 201, 0.2);
+  background: #f2effb;
+  color: #684bb6;
+}
+
+.permission-matrix__actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.55rem;
+  margin-top: 1rem;
+}
+
+.permission-matrix__action {
+  display: flex;
+  min-width: 0;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #e9e6ee;
+  border-radius: 0.85rem;
+  background: #faf9fc;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.permission-matrix__action.is-checked {
+  border-color: rgba(113, 87, 201, 0.32);
+  background: #f6f3fd;
+}
+
+.permission-matrix__action-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.permission-matrix__action-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.permission-matrix__risk {
+  margin-top: 0.2rem;
+  color: #9a681d;
+  font-size: 0.67rem;
+  font-weight: 550;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.permission-matrix__switch {
+  position: relative;
+  display: inline-flex;
+  width: 2.75rem;
+  height: 1.6rem;
+  flex: 0 0 2.75rem;
+  align-items: center;
+  padding: 0.15rem;
+  border: 1px solid #aaa5b2;
+  border-radius: 999px;
+  background: #aaa5b2;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, opacity 160ms ease;
+}
+
+.permission-matrix__switch.is-on {
+  border-color: #7157c9;
+  background: #7157c9;
+}
+
+.permission-matrix__switch:focus-visible {
+  outline: 3px solid rgba(113, 87, 201, 0.28);
+  outline-offset: 2px;
+}
+
+.permission-matrix__switch:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.permission-matrix__switch-thumb {
+  display: block;
+  width: 1.2rem;
+  height: 1.2rem;
+  flex: 0 0 1.2rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(21, 15, 36, 0.22);
+  transform: translateX(0);
+  transition: transform 160ms ease;
+}
+
+.permission-matrix__switch.is-on .permission-matrix__switch-thumb {
+  transform: translateX(1.25rem);
+}
+
+@container permission-card (min-width: 25rem) {
+  .permission-matrix__actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container permission-card (min-width: 38rem) {
+  .permission-matrix__actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container permission-section (min-width: 58rem) {
+  .permission-matrix__modules {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .permission-matrix__card,
+  .permission-matrix__action,
+  .permission-matrix__switch,
+  .permission-matrix__switch-thumb {
+    transition: none;
+  }
+}
