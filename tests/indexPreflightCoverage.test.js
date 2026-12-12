@@ -32,10 +32,12 @@ test('customer sparse compound index preflight includes rows with either indexed
 test('sparse unique index preflight includes explicit null and empty values', () => {
   const source = fs.readFileSync(path.join(__dirname, '../database/indexes/preflight.js'), 'utf8');
   for (const label of ['users.email', 'users.username', 'users.phone', 'orders.idempotencyKey', 'carts.customerId']) {
-    const line = source.split('\\n').find((entry) => entry.includes(`'${label}'`));
+    const line = source.split('\n').find((entry) => entry.includes(`'${label}'`));
     assert.ok(line, 'missing sparse unique-index preflight: ' + label);
-    assert.match(line, /\\$exists: true/);
-    assert.doesNotMatch(line, /\\$type: 'string'|\\$ne: ''|\\$ne: null/);
+    assert.ok(line.includes('$exists: true'));
+    assert.ok(!line.includes("$type: 'string'"));
+    assert.ok(!line.includes("$ne: ''"));
+    assert.ok(!line.includes('$ne: null'));
   }
 });
 
