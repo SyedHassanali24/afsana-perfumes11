@@ -341,7 +341,8 @@ try {
     await editPassword.fill(ownerPassword);
     await confirmChanges.getByRole('button', { name: 'Save', exact: true }).click();
     await ownerPage.getByRole('status').filter({ hasText: 'Changes saved.' }).waitFor({ state: 'visible', timeout: 20000 });
-    await ownerPage.getByText(uiStaffName, { exact: true }).click();
+    await uiStaffRow.waitFor({ state: 'visible', timeout: 15000 });
+    await uiStaffRow.click();
     await ownerPage.getByRole('button', { name: 'Edit', exact: true }).click();
     const reloadedDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
     await reloadedDashboardView.waitFor({ state: 'visible', timeout: 15000 });
