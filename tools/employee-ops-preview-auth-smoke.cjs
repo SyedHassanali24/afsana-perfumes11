@@ -272,10 +272,9 @@ try {
     await ownerPage.goto(baseUrl + '/admin/staff', { waitUntil: 'domcontentloaded', timeout: 60000 });
     await ownerPage.getByRole('heading', { name: 'Staff & access', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
     await ownerPage.getByRole('button', { name: 'Add staff', exact: true }).click();
-    await ownerPage.locator('#staff-form input').nth(0).fill(uiStaffName);
-    assert.equal(await ownerPage.locator('#staff-form input').nth(0).inputValue(), uiStaffName, 'Full name input must retain the typed value');
-    await ownerPage.locator('#staff-form input').nth(1).fill(uiStaffUsername);
-    assert.equal(await ownerPage.locator('#staff-form input').nth(1).inputValue(), uiStaffUsername, 'Username input must retain the typed value');
+    const staffForm = ownerPage.locator('#staff-form');
+    await staffForm.waitFor({ state: 'visible', timeout: 15000 });
+    await staffForm.locator('select').first().locator('option').nth(1).waitFor({ state: 'attached', timeout: 15000 });
     const assignableRoles = await ownerPage.evaluate(async () => {
       const response = await fetch('/api/staff/assignable-roles', { credentials: 'include' });
       const payload = await response.json();
@@ -286,14 +285,20 @@ try {
       (role.grants || []).some((grant) => grant.module === 'dashboard' && (grant.actions || []).includes('view'))
     );
     assert.ok(dashboardRole, 'A selectable role with dashboard.view must exist for the staff-create UI test');
-    await ownerPage.locator('#staff-form select').first().selectOption(String(dashboardRole.id));
+    await staffForm.locator('select').first().selectOption(String(dashboardRole.id));
     const createDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
     await createDashboardView.waitFor({ state: 'visible', timeout: 15000 });
     assert.equal(await createDashboardView.getAttribute('aria-checked'), 'false', 'New UI staff permission starts OFF');
     await createDashboardView.click();
     assert.equal(await createDashboardView.getAttribute('aria-checked'), 'true', 'Dashboard View can be switched ON in the staff editor');
-    await ownerPage.locator('#staff-form input[type="password"]').fill(uiStaffPassword);
-    assert.equal(await ownerPage.locator('#staff-form input[type="password"]').inputValue(), uiStaffPassword, 'Password input must retain the typed value');
+    const staffInputs = staffForm.locator('input:not([type="checkbox"])');
+    assert.equal(await staffInputs.count(), 4, 'Staff create form must expose four text-like inputs');
+    await staffInputs.nth(0).fill(uiStaffName);
+    await staffInputs.nth(1).fill(uiStaffUsername);
+    await staffInputs.nth(3).fill(uiStaffPassword);
+    assert.equal(await staffInputs.nth(0).inputValue(), uiStaffName, 'Full name input must retain the typed value');
+    assert.equal(await staffInputs.nth(1).inputValue(), uiStaffUsername, 'Username input must retain the typed value');
+    assert.equal(await staffInputs.nth(3).inputValue(), uiStaffPassword, 'Password input must retain the typed value');
     const createButtons = ownerPage.getByRole('button', { name: 'Add staff', exact: true });
     assert.ok(await createButtons.count() >= 2, 'Staff list and drawer footer must both expose the Add staff action');
     await createButtons.last().click();
@@ -303,6 +308,7 @@ try {
     } catch (error) {
       const diagnostic = await ownerPage.locator('#staff-form').evaluate((form) => ({
         validity: form.checkValidity(),
+        fields: [...form.querySelectorAll('input,select')].map((el) => ({ tag: el.tagName, type: el.type, id: el.id, value: el.value })),
         invalid: [...form.querySelectorAll(':invalid')].map((el) => ({
           tag: el.tagName, type: el.type, name: el.name, value: el.value,
           validationMessage: el.validationMessage, ariaLabel: el.getAttribute('aria-label'),
@@ -318,7 +324,9 @@ try {
     await createPassword.fill(ownerPassword);
     await confirmCreate.getByRole('button', { name: 'Add staff', exact: true }).click();
     await ownerPage.getByRole('status').filter({ hasText: 'Staff member added.' }).waitFor({ state: 'visible', timeout: 20000 });
-    await ownerPage.getByText(uiStaffName, { exact: true }).click();
+    const uiStaffRow = ownerPage.locator('tbody tr').filter({ hasText: uiStaffName });
+    await uiStaffRow.waitFor({ state: 'visible', timeout: 15000 });
+    await uiStaffRow.click();
     await ownerPage.getByRole('button', { name: 'Edit', exact: true }).click();
     const editDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
     await editDashboardView.waitFor({ state: 'visible', timeout: 15000 });
