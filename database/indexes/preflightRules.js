@@ -16,10 +16,12 @@ function duplicateKeyPipeline(indexSpec, match, limit = 50) {
 function oauthProviderDuplicatePipeline(limit = 50) {
   return [
     { $unwind: '$oauthProviders' },
-    { $match: {
-      'oauthProviders.provider': { $exists: true, $type: 'string', $ne: '' },
-      'oauthProviders.providerUserId': { $exists: true, $type: 'string', $ne: '' },
-    } },
+    // Match every OAuth array row that the sparse compound index would include,
+    // including explicit null/empty values in legacy records.
+    { $match: { $or: [
+      { 'oauthProviders.provider': { $exists: true } },
+      { 'oauthProviders.providerUserId': { $exists: true } },
+    ] } },
     { $group: {
       _id: {
         provider: '$oauthProviders.provider',
