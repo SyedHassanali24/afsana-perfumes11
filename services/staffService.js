@@ -18,7 +18,7 @@ const shape = (s) => {
   const u = s.userId && (s.userId.email !== undefined || s.userId.username !== undefined || s.userId.phone !== undefined) ? s.userId : null; // populated user
   return {
     id: s._id, userId: u ? u._id : s.userId, name: s.name, username: u && u.username, avatarUrl: s.avatarUrl, phone: s.userId?.phone || s.phone, jobTitle: s.jobTitle, department: s.department, bio: s.bio, address: s.address, city: s.city, country: s.country, email: u && u.email, status: s.status,
-    role: roleShape(s.roleId && s.roleId.key ? s.roleId : null), workingHours: s.workingHours, deniedFields: s.deniedFields || [],
+    role: roleShape(s.roleId && s.roleId.key ? s.roleId : null), workingHours: s.workingHours, deniedFields: s.deniedFields || [], permissionGrants: s.permissionGrants === undefined ? undefined : s.permissionGrants,
     lastLoginAt: u && u.lastLoginAt, mustChangePassword: !!(u && u.mustChangePassword), createdAt: s.createdAt,
   };
 };
@@ -77,8 +77,22 @@ async function loadAssignableRole(ctx, roleId) {
   return role;
 }
 
+function validateStaffGrants(ctx, role, grants) {
+  const normalized = (grants || []).map((g) => ({
+    module: g.module,
+    actions: [...new Set(g.actions || [])],
+    scope: g.scope || { kind: 'all', values: [] },
+  })).filter((g) => g.actions.length);
+  for (const grant of normalized) {
+    if (!R.grantCovered(role.grants || [], grant)) throw E.forbidden('Individual permissions must stay within the assigned role.');
+  }
+  if (R.missingGrants(ctx.perms, normalized).length) throw E.forbidden("You can't grant permissions or scopes you don't hold yourself.");
+  return normalized;
+}
+
 async function createStaff(ctx, body) {
   const role = await loadAssignableRole(ctx, body.roleId);
+  const permissionGrants = body.permissionGrants === undefined ? undefined : validateStaffGrants(ctx, role, body.permissionGrants);
   const email = String(body.email || '').trim().toLowerCase();
   if (email && await User.exists({ email })) throw E.conflict('A user with this email already exists.');
   const baseUsername = String(body.username || body.name).toLowerCase().replace(/[^a-z0-9._-]+/g, '.').replace(/^[._-]+|[._-]+$/g, '').slice(0, 30);
@@ -91,7 +105,7 @@ async function createStaff(ctx, body) {
   const passwordHash = await hash(body.password || generated);
   const staffId = await withTx(async (session) => {
     const [user] = await User.create([{ kind: 'staff', ...(email ? { email } : {}), username, passwordHash, mustChangePassword: true, passwordChangedAt: new Date() }], { session });
-    const [staff] = await Staff.create([{ userId: user._id, name: body.name, roleId: role._id, workingHours: body.workingHours, deniedFields: body.deniedFields || [], createdBy: ctx.user._id }], { session });
+    const [staff] = await Staff.create([{ userId: user._id, name: body.name, roleId: role._id, workingHours: body.workingHours, deniedFields: body.deniedFields || [], ...(permissionGrants === undefined ? {} : { permissionGrants }), createdBy: ctx.user._id }], { session });
     await PermissionHistory.create([{ staffId: staff._id, roleId: role._id, changedBy: ctx.user._id, change: 'role_assigned', after: { role: role.key } }], { session });
     await audit(ctx, { action: 'staff.created', module: 'staff', recordId: staff._id, newValue: { email: email || null, username, name: body.name, role: role.key } }, session);
     return staff._id;
@@ -108,9 +122,11 @@ async function updateStaff(ctx, id, body) {
   const { staff, role, self } = await loadManageable(ctx, id, { allowSelf: true });
   const touchesAccess = ['roleId', 'status', 'workingHours', 'deniedFields'].some((k) => body[k] !== undefined);
   if (self && touchesAccess) throw E.forbidden("You can't change your own access. Ask another admin.");
-  const before = { name: staff.name, username: (await User.findById(staff.userId).select('username'))?.username, role: role.key, status: staff.status, workingHours: staff.toObject().workingHours, deniedFields: [...staff.deniedFields] };
+  const before = { permissionGrants: staff.permissionGrants === undefined ? null : staff.permissionGrants.map((g) => g.toObject ? g.toObject() : g), name: staff.name, username: (await User.findById(staff.userId).select('username'))?.username, role: role.key, status: staff.status, workingHours: staff.toObject().workingHours, deniedFields: [...staff.deniedFields] };
   let newRole = null;
   if (body.roleId && String(body.roleId) !== String(staff.roleId)) newRole = await loadAssignableRole(ctx, body.roleId);
+  const effectiveRole = newRole || role;
+  const nextPermissionGrants = body.permissionGrants === undefined ? undefined : validateStaffGrants(ctx, effectiveRole, body.permissionGrants);
 
   await withTx(async (session) => {
     const s = await Staff.findById(id).session(session);
@@ -124,6 +140,7 @@ async function updateStaff(ctx, id, body) {
     if (body.status !== undefined) s.status = body.status;
     if (body.workingHours !== undefined) s.workingHours = body.workingHours;
     if (body.deniedFields !== undefined) s.deniedFields = body.deniedFields;
+    if (nextPermissionGrants !== undefined) s.permissionGrants = nextPermissionGrants;
     await s.save({ session });
     if (body.status !== undefined && body.status !== 'Active') {
       await User.updateOne({ _id: s.userId }, { $set: { status: body.status } }, { session });
@@ -131,7 +148,7 @@ async function updateStaff(ctx, id, body) {
     } else if (body.status === 'Active') {
       await User.updateOne({ _id: s.userId }, { $set: { status: 'Active' } }, { session });
     }
-    const after = { name: s.name, username: body.username !== undefined ? body.username : before.username, role: newRole ? newRole.key : role.key, status: s.status, workingHours: s.toObject().workingHours, deniedFields: [...s.deniedFields] };
+    const after = { permissionGrants: s.permissionGrants === undefined ? null : s.permissionGrants.map((g) => g.toObject ? g.toObject() : g), name: s.name, username: body.username !== undefined ? body.username : before.username, role: newRole ? newRole.key : role.key, status: s.status, workingHours: s.toObject().workingHours, deniedFields: [...s.deniedFields] };
     if (touchesAccess) await PermissionHistory.create([{ staffId: s._id, roleId: s.roleId, changedBy: ctx.user._id, change: newRole ? 'role_changed' : 'access_updated', before, after }], { session });
     await audit(ctx, { action: 'staff.updated', module: 'staff', recordId: s._id, oldValue: before, newValue: after }, session);
   });
