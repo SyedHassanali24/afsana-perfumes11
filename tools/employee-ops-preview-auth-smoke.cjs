@@ -26,6 +26,8 @@ const email = `${username}@example.invalid`;
 const password = `Preview-${crypto.randomBytes(18).toString('base64url')}9A`;
 let userId;
 let staffId;
+let permissionTestUserId;
+let permissionTestStaffId;
 let cookie;
 
 async function request(path, { method = 'GET', body } = {}) {
@@ -47,6 +49,17 @@ function expectStatus(result, expected, label) {
 async function cleanup() {
   if (userId) {
     await models.Session.deleteMany({ userId });
+  }
+  if (permissionTestUserId) await models.Session.deleteMany({ userId: permissionTestUserId });
+  if (permissionTestStaffId) {
+    await models.EmployeeAttendance.deleteMany({ staffId: permissionTestStaffId });
+    await models.EmployeeLeaveRequest.deleteMany({ staffId: permissionTestStaffId });
+    await models.EmployeeLeaveBalance.deleteMany({ staffId: permissionTestStaffId });
+    await models.EmployeeShiftAssignment.deleteMany({ staffId: permissionTestStaffId });
+    await models.Staff.updateOne({ _id: permissionTestStaffId }, { $set: { status: 'Disabled' } });
+  }
+  if (permissionTestUserId) {
+    await models.User.updateOne({ _id: permissionTestUserId }, { $set: { status: 'Disabled' }, $inc: { authVersion: 1 } });
   }
   if (staffId) {
     await models.EmployeeAttendance.deleteMany({ staffId });
@@ -93,6 +106,48 @@ try {
   const me = await request('/api/auth/me');
   expectStatus(me, 200, 'Authenticated identity');
   assert.equal(me.data.user?.role?.key, 'manager');
+
+  // Verify the permanent per-staff allow-list can be saved and read back through
+  // the authenticated API. Use only a role/grant already assignable to this Manager.
+  const assignable = await request('/api/staff/assignable-roles');
+  expectStatus(assignable, 200, 'Assignable staff roles');
+  const targetRole = (assignable.data.roles || []).find((role) =>
+    (role.grants || []).some((grant) => grant.module === 'dashboard' && (grant.actions || []).includes('view'))
+  );
+  assert.ok(targetRole, 'An assignable subordinate role with dashboard.view must exist');
+  const dashboardGrant = (targetRole.grants || []).find((grant) =>
+    grant.module === 'dashboard' && (grant.actions || []).includes('view')
+  );
+  const permissionStaff = await request('/api/staff', {
+    method: 'POST',
+    body: {
+      name: 'AFSANA Preview Permission Test',
+      username: `preview.permission.${suffix}`,
+      roleId: targetRole.id,
+      permissionGrants: [{ module: 'dashboard', actions: ['view'], scope: dashboardGrant.scope || { kind: 'all', values: [] } }],
+      confirmPassword: password,
+    },
+  });
+  expectStatus(permissionStaff, 201, 'Create permission test staff');
+  permissionTestStaffId = permissionStaff.data.staff?.id;
+  permissionTestUserId = permissionStaff.data.staff?.userId;
+  assert.ok(permissionTestStaffId && permissionTestUserId, 'Created permission test staff must return staff and user IDs');
+  const savedPermission = await request(`/api/staff/${permissionTestStaffId}`);
+  expectStatus(savedPermission, 200, 'Read saved individual permission');
+  assert.deepEqual(
+    (savedPermission.data.staff.permissionGrants || []).map((grant) => ({ module: grant.module, actions: grant.actions })),
+    [{ module: 'dashboard', actions: ['view'] }],
+    'Individual allow-list must persist after create and reload',
+  );
+  const narrowed = await request(`/api/staff/${permissionTestStaffId}`, {
+    method: 'PATCH',
+    body: { permissionGrants: [], confirmPassword: password },
+  });
+  expectStatus(narrowed, 200, 'Save explicit empty permission allow-list');
+  const reloadedNarrowed = await request(`/api/staff/${permissionTestStaffId}`);
+  expectStatus(reloadedNarrowed, 200, 'Reload explicit empty permission allow-list');
+  assert.deepEqual(reloadedNarrowed.data.staff.permissionGrants, [], 'Explicit OFF state must persist after reload');
+  console.log('PASS: per-staff permission ON and explicit OFF states persist across API save/reload.');
 
   const checkIn = await request('/api/employee-attendance/attendance/check-in', { method: 'POST', body: {} });
   expectStatus(checkIn, 201, 'Attendance check-in');
