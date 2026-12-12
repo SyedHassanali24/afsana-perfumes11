@@ -7,6 +7,7 @@ import { connectMongo, dbHealth } from "./mongodb.js";
 import { corsHeaders, securityHeaders } from "./security.js";
 import { buildProductSitemapXml } from "./product-sitemap.js";
 import { getEdgePageMetadata } from "./seo-html.js";
+import { isCacheableMediaRequest, mediaCacheKeyUrl, makeCacheableMediaResponse } from "./media-edge-cache.js";
 
 const SITE_ORIGIN = "https://afsanaperfumes.store";
 const WORKER_ORIGIN = "https://afsana-perfumes11.eastwala12.workers.dev";
@@ -274,12 +275,52 @@ export default {
 
     if (u.pathname.startsWith("/api/")) {
       try {
+        // Uploaded product/editorial images are immutable by ID. Cache them at
+        // the Cloudflare edge so repeat visits do not reopen a MongoDB socket.
+        let mediaCache = null;
+        let mediaCacheKey = null;
+        let mediaCacheState = "BYPASS";
+        if (isCacheableMediaRequest(request) && typeof caches !== "undefined" && caches.default) {
+          try {
+            mediaCache = caches.default;
+            mediaCacheKey = new Request(mediaCacheKeyUrl(SITE_ORIGIN, u.pathname), { method: "GET" });
+            const cachedMedia = await mediaCache.match(mediaCacheKey);
+            mediaCacheState = cachedMedia ? "HIT" : "MISS";
+            if (cachedMedia) {
+              const cachedHeaders = new Headers(cachedMedia.headers);
+              cachedHeaders.set("X-Afsana-Edge-Cache", "HIT");
+              addCors(cachedHeaders, origin);
+              return new Response(cachedMedia.body, {
+                status: cachedMedia.status,
+                statusText: cachedMedia.statusText,
+                headers: securityHeaders(Object.fromEntries(cachedHeaders.entries())),
+              });
+            }
+          } catch (cacheError) {
+            mediaCache = null;
+            mediaCacheKey = null;
+            mediaCacheState = "BYPASS";
+            console.warn("[afsana-media-cache] edge read skipped:", cacheError?.message || cacheError);
+          }
+        }
+
         const apiRequest = u.pathname === "/api/analytics/events" && request.method === "POST" ? withAnalyticsGeo(request) : request;
         // Run API handlers in the stateless Worker with a short-lived MongoDB
         // connection. Cloudflare supports direct MongoDB TCP sockets and this
         // avoids exhausting the Durable Objects Free daily duration allowance.
         const response = await dispatchApiDirect(apiRequest, env);
+        if (mediaCache && mediaCacheKey) {
+          const cacheableMedia = makeCacheableMediaResponse(response);
+          if (cacheableMedia) {
+            const cacheWrite = mediaCache.put(mediaCacheKey, cacheableMedia).catch((cacheError) => {
+              console.warn("[afsana-media-cache] edge write skipped:", cacheError?.message || cacheError);
+            });
+            if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(cacheWrite);
+            else await cacheWrite;
+          }
+        }
         const headers = new Headers(response.headers);
+        if (isCacheableMediaRequest(request)) headers.set("X-Afsana-Edge-Cache", mediaCacheState);
         const policy = headers.get("Cache-Control") || "";
         const vary = headers.get("Vary") || "";
         const publicCacheable = request.method === "GET"
