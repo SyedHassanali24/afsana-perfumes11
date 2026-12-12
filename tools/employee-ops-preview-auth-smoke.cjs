@@ -274,7 +274,17 @@ try {
     await ownerPage.getByRole('button', { name: 'Add staff', exact: true }).click();
     await ownerPage.getByLabel('Full name').fill(uiStaffName);
     await ownerPage.locator('#staff-form').getByRole('textbox', { name: /Username This is the employee/ }).fill(uiStaffUsername);
-    await ownerPage.getByLabel('Role').selectOption({ index: 1 });
+    const assignableRoles = await ownerPage.evaluate(async () => {
+      const response = await fetch('/api/staff/assignable-roles', { credentials: 'include' });
+      const payload = await response.json();
+      if (!response.ok || !payload.success) throw new Error('Could not load assignable roles for staff-create smoke test.');
+      return payload.data?.roles || payload.roles || [];
+    });
+    const dashboardRole = assignableRoles.find((role) =>
+      (role.grants || []).some((grant) => grant.module === 'dashboard' && (grant.actions || []).includes('view'))
+    );
+    assert.ok(dashboardRole, 'A selectable role with dashboard.view must exist for the staff-create UI test');
+    await ownerPage.getByLabel('Role').selectOption(String(dashboardRole.id));
     const createDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
     await createDashboardView.waitFor({ state: 'visible', timeout: 15000 });
     assert.equal(await createDashboardView.getAttribute('aria-checked'), 'false', 'New UI staff permission starts OFF');
