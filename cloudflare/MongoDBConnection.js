@@ -206,6 +206,10 @@ export class MongoDBConnectionV2 extends DurableObject {
     if (range) headers.set("Content-Range", `bytes ${start}-${end}/${file.size}`);
     if (request.method === "HEAD") return new Response(null, { status: range ? 206 : 200, headers });
 
+    const readVideoChunk = (index) => this.withMongo(async () => {
+      const db = await connectMongo(this.env);
+      return db.collection(VIDEO_CHUNKS).findOne({ uploadId: videoId, index });
+    });
     let nextChunk = firstChunk;
     const body = new ReadableStream({
       async pull(controller) {
@@ -215,10 +219,7 @@ export class MongoDBConnectionV2 extends DurableObject {
             return;
           }
           const index = nextChunk;
-          const stored = await this.withMongo(async () => {
-            const db = await connectMongo(this.env);
-            return db.collection(VIDEO_CHUNKS).findOne({ uploadId: videoId, index });
-          });
+          const stored = await readVideoChunk(index);
           if (!stored) throw new Error("A stored video part is missing.");
           const bytes = videoChunkBuffer(stored.data);
           const expectedLength = Math.min(file.chunkSize, file.size - index * file.chunkSize);
