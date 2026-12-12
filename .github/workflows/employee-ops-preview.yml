@@ -52,7 +52,11 @@ jobs:
         run: |
           set -o pipefail
           LOG_FILE="$RUNNER_TEMP/wrangler-preview.log"
-          ./node_modules/.bin/wrangler preview --config cloudflare/wrangler.toml --name afsana-employee-ops-verification 2>&1 | tee "$LOG_FILE"
+          # Each isolated Preview gets a fresh, masked JWT signing secret. Never reuse production credentials.
+          PREVIEW_JWT_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$PREVIEW_JWT_SECRET"
+          ./node_modules/.bin/wrangler preview --config cloudflare/wrangler.toml --name afsana-employee-ops-verification --var "JWT_SECRET:$PREVIEW_JWT_SECRET" 2>&1 | tee "$LOG_FILE"
+          unset PREVIEW_JWT_SECRET
           UNIQUE_URL="$(awk -F': ' '/Unique Deployment URL:/ { print $2 }' "$LOG_FILE" | tail -n 1 | tr -d '\r')"
           if [ -z "$UNIQUE_URL" ]; then
             echo "Could not identify Wrangler's unique Preview deployment URL."
