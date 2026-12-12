@@ -1,4 +1,5 @@
 import { sendAnalyticsEvent } from '../shop/trafficTracking';
+import { safeApiPath, shouldCaptureApiError } from './apiTelemetry';
 // Single fetch wrapper for the whole frontend. Cookies carry the session (HTTP-only), never tokens in JS.
 export class ApiError extends Error {
   constructor(status, code, message, details) { super(message); this.status = status; this.code = code; this.details = details; }
@@ -239,7 +240,7 @@ async function executeRequest(url, path, options) {
         await wait(retryDelay(null, attempt));
         continue;
       }
-      if (!String(path || '').startsWith('/analytics/')) sendAnalyticsEvent('api_error', { errorType: 'NETWORK', errorMessage: 'A storefront API request could not connect.', status: '0' });
+      if (shouldCaptureApiError(path, 0)) sendAnalyticsEvent('api_error', { apiPath: safeApiPath(path), errorType: 'NETWORK', errorMessage: 'A storefront API request could not connect.', status: '0' });
       throw new ApiError(0, 'NETWORK', 'Network error. Please check your connection.', { attempts: maxAttempts });
     }
 
@@ -254,7 +255,7 @@ async function executeRequest(url, path, options) {
   try { data = await res.json(); } catch { /* non-JSON */ }
   if (!res.ok || !data || !data.success) {
     const e = (data && data.error) || {};
-    if (!String(path || '').startsWith('/analytics/')) sendAnalyticsEvent('api_error', { errorType: String(e.code || res.status), errorMessage: 'A storefront API request returned an error.', status: String(res.status) });
+    if (shouldCaptureApiError(path, res.status)) sendAnalyticsEvent('api_error', { apiPath: safeApiPath(path), errorType: String(e.code || res.status), errorMessage: 'A storefront API request returned an error.', status: String(res.status) });
     const staffPath = !/^\/(account|cart|wishlist|returns\/mine)(\/|$)/.test(path);
     if (staffPath && res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/me')) window.dispatchEvent(new Event('afsana:unauthorized'));
     if (staffPath && e.code === 'PASSWORD_CHANGE_REQUIRED') window.dispatchEvent(new Event('afsana:must-change-password'));
