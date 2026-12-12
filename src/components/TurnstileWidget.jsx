@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-const SITE_KEY = '0x4AAAAAAF06iSkhZh8g9mEb';
+const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '0x4AAAAAAF06iSkhZh8g9mEb';
 let scriptPromise;
 
 function loadTurnstile() {

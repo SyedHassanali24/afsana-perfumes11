@@ -36,6 +36,9 @@ jobs:
         run: npm test
 
       - name: Build static assets
+        env:
+          # Official Cloudflare Turnstile test sitekey; scoped to Preview build only.
+          VITE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
         run: npm run build
 
       - name: Deploy a new isolated Cloudflare Worker Preview

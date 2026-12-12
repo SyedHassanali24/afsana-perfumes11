@@ -11,11 +11,17 @@ const { verifyTurnstile } = require('../services/turnstile');
 
 const configuredOrigins = () => String(process.env.ALLOWED_ORIGINS || '').split(',').map((x) => x.trim()).filter(Boolean);
 
-function allowedOrigin(origin, context) {
+function allowedOrigin(origin, context, requestHost) {
   if (!origin) return false;
   const origins = new Set(configuredOrigins());
   const siteUrl = process.env.SITE_URL || context?.site?.url;
   if (siteUrl) origins.add(String(siteUrl).replace(/\/$/, ''));
+  // A unique Wrangler Preview hostname is accepted only in the isolated Preview
+  // environment; production continues to use its explicit origin allowlist.
+  const previewHost = String(requestHost || '').toLowerCase();
+  if (process.env.AFSANA_ENVIRONMENT === 'preview' && /^[a-f0-9]{8}-afsana-perfumes11\.eastwala12\.workers\.dev$/.test(previewHost)) {
+    origins.add(`https://${previewHost}`);
+  }
   return origins.has(origin);
 }
 
@@ -24,7 +30,7 @@ function createHandler(group, routes) {
   return async (event, context) => {
     const headers = lowerKeys(event.headers);
     const origin = headers.origin;
-    const corsOrigin = allowedOrigin(origin, context);
+    const corsOrigin = allowedOrigin(origin, context, headers.host);
     const cors = corsOrigin ? {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Credentials': 'true',
@@ -50,7 +56,13 @@ function createHandler(group, routes) {
       if (route.turnstileAction) {
         const siteUrl = process.env.SITE_URL || context?.site?.url;
         let hostname = headers.host || '';
-        try { if (siteUrl) hostname = new URL(siteUrl).hostname; } catch { /* invalid site URL will fail host validation */ }
+        // Wrangler gives each Preview deployment a unique workers.dev hostname.
+        // Validate that exact hostname instead of the static preview SITE_URL.
+        if (process.env.AFSANA_ENVIRONMENT !== 'preview') {
+          try { if (siteUrl) hostname = new URL(siteUrl).hostname; } catch { /* invalid site URL will fail host validation */ }
+        } else if (!/^[a-f0-9]{8}-afsana-perfumes11\.eastwala12\.workers\.dev$/i.test(hostname)) {
+          throw new ApiError(403, 'TURNSTILE_HOST_INVALID', 'Security verification host is not allowed.');
+        }
         await verifyTurnstile({ token: rawBody?.turnstileToken, action: route.turnstileAction, hostname, remoteIp: ip });
       }
       // Public OAuth readiness/start routes are configuration-only and must not wait on MongoDB.
