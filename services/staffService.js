@@ -120,7 +120,7 @@ async function createStaff(ctx, body) {
 
 async function updateStaff(ctx, id, body) {
   const { staff, role, self } = await loadManageable(ctx, id, { allowSelf: true });
-  const touchesAccess = ['roleId', 'status', 'workingHours', 'deniedFields'].some((k) => body[k] !== undefined);
+  const touchesAccess = ['roleId', 'status', 'workingHours', 'deniedFields', 'permissionGrants'].some((k) => body[k] !== undefined);
   if (self && touchesAccess) throw E.forbidden("You can't change your own access. Ask another admin.");
   const before = { permissionGrants: staff.permissionGrants === undefined ? null : staff.permissionGrants.map((g) => g.toObject ? g.toObject() : g), name: staff.name, username: (await User.findById(staff.userId).select('username'))?.username, role: role.key, status: staff.status, workingHours: staff.toObject().workingHours, deniedFields: [...staff.deniedFields] };
   let newRole = null;
