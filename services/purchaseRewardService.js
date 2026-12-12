@@ -343,4 +343,4 @@ async function revokeAdmin(ctx, rewardId, reason, scopes, uid) {
   });
 }
 
-module.exports = { requestActivation, verifyActivation, listAdmin, summaryAdmin, issueAdmin, revokeAdmin };
+module.exports = { requestActivation, verifyActivation, listAdmin, summaryAdmin, issueAdmin, revokeAdmin, expireActiveRewards };
