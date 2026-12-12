@@ -77,7 +77,7 @@ test("serializes a new request behind an in-progress connection close", async ()
   assert.equal(events.includes("second-start"), false);
   closeGate.resolve();
   await Promise.all([first, second, operationStarted.promise]);
-  assert.deepEqual(events, ["close-start", "close-end", "second-start", "close-start"]);
+  assert.deepEqual(events, ["close-start", "close-end", "second-start", "close-start", "close-end"]);
 });
 
 test("closes after a failed operation and preserves its original error", async () => {
