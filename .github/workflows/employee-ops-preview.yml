@@ -173,11 +173,6 @@ jobs:
           MONGODB_DB_NAME: afsana_preview_employee_ops
         run: node tools/employee-ops-preview-auth-smoke.cjs
 
-      - name: Install Chromium for isolated browser acceptance
-        run: |
-          npm install --no-save --ignore-scripts playwright
-          npx playwright install --with-deps chromium
-
       - name: Verify desktop and mobile Preview rendering
         env:
           PREVIEW_URL: ${{ steps.preview_deploy.outputs.preview_url }}
