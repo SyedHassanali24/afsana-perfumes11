@@ -24,6 +24,9 @@ const suffix = crypto.randomBytes(6).toString('hex');
 const username = `preview.manager.${suffix}`;
 const email = `${username}@example.invalid`;
 const password = `Preview-${crypto.randomBytes(18).toString('base64url')}9A`;
+const managerDeviceId = `preview-manager-device-${crypto.randomBytes(24).toString('hex')}`;
+const ownerDeviceId = `preview-owner-device-${crypto.randomBytes(24).toString('hex')}`;
+const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 let userId;
 let staffId;
 let permissionTestUserId;
@@ -102,7 +105,7 @@ try {
 
   const login = await request('/api/auth/login', {
     method: 'POST',
-    body: { email: username, password, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' },
+    body: { email: username, password, deviceId: managerDeviceId, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' },
   });
   expectStatus(login, 200, 'Manager login');
   const setCookie = login.headers.get('set-cookie') || '';
@@ -125,6 +128,7 @@ try {
     kind: 'staff', email: `${ownerUsername}@example.invalid`, username: ownerUsername,
     passwordHash: await bcrypt.hash(ownerPassword, 12), status: 'Active',
     mustChangePassword: false, storeId: 'main',
+    trustedDevices: [{ tokenHash: sha256(ownerDeviceId), expiresAt: new Date(Date.now() + 60 * 60 * 1000) }],
   });
   ownerUserId = owner._id;
   const ownerStaff = await models.Staff.create({
@@ -134,7 +138,7 @@ try {
   ownerStaffId = ownerStaff._id;
   const ownerLogin = await request('/api/auth/login', {
     method: 'POST',
-    body: { email: ownerUsername, password: ownerPassword, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' },
+    body: { email: ownerUsername, password: ownerPassword, deviceId: ownerDeviceId, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' },
   });
   expectStatus(ownerLogin, 200, 'Owner login for permission acceptance');
   cookie = (ownerLogin.headers.get('set-cookie') || '').split(';')[0];
