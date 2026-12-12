@@ -292,6 +292,9 @@ try {
     assert.equal(await createDashboardView.getAttribute('aria-checked'), 'true', 'Dashboard View can be switched ON in the staff editor');
     await ownerPage.locator('#staff-form').getByLabel('Password').fill(uiStaffPassword);
     await ownerPage.getByRole('button', { name: 'Add staff', exact: true }).last().click();
+    const confirmCreate = ownerPage.getByRole('dialog', { name: 'Confirm new staff member' });
+    await confirmCreate.getByLabel('Your password').fill(ownerPassword);
+    await confirmCreate.getByRole('button', { name: 'Add staff', exact: true }).click();
     await ownerPage.getByRole('status').filter({ hasText: 'Staff member added.' }).waitFor({ state: 'visible', timeout: 20000 });
     await ownerPage.getByText(uiStaffName, { exact: true }).click();
     await ownerPage.getByRole('button', { name: 'Edit', exact: true }).click();
