@@ -122,6 +122,8 @@ const workingHours = z.object({
 }).refine((w) => !w.enabled || (w.start && w.end && w.days && w.days.length), 'Choose days, start and end time');
 const staffQuery = z.object({ q: z.string().trim().max(80).optional(), status: z.enum(['Active', 'Suspended', 'Disabled']).optional(), roleId: objectId.optional(), ...paging });
 const staffUsername = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,30}$/, 'Use 3–30 letters, numbers, dots, underscores or hyphens');
+const scopeIn = z.object({ kind: z.enum(C.SCOPES).default('all'), values: z.array(z.string().max(80)).max(200).default([]) });
+const grantIn = z.object({ module: z.enum(C.MODULES), actions: z.array(z.enum(C.ACTIONS)).min(1).max(C.ACTIONS.length), scope: scopeIn.optional() });
 const staffCreate = z.object({
   name: z.string().trim().min(2).max(100), username: staffUsername.optional(), email: z.preprocess((v) => v === '' ? undefined : v, z.string().trim().email().max(200).optional()), roleId: objectId,
   password: passwordRule(10).optional(), workingHours: workingHours.optional(), deniedFields: deniedFields.optional(), permissionGrants: z.array(grantIn).max(C.MODULES.length * 2).optional(),
@@ -132,8 +134,6 @@ const staffPatch = z.object({
   workingHours, deniedFields, permissionGrants: z.array(grantIn).max(C.MODULES.length * 2),
 }).partial();
 const staffPasswordBody = z.object({ password: passwordRule(10).optional() });
-const scopeIn = z.object({ kind: z.enum(C.SCOPES).default('all'), values: z.array(z.string().max(80)).max(200).default([]) });
-const grantIn = z.object({ module: z.enum(C.MODULES), actions: z.array(z.enum(C.ACTIONS)).min(1).max(C.ACTIONS.length), scope: scopeIn.optional() });
 const overrideBody = z.object({
   effect: z.enum(['allow', 'deny']), module: z.enum(C.MODULES), actions: z.array(z.enum(C.ACTIONS)).min(1).max(C.ACTIONS.length),
   scope: scopeIn.optional(), startsAt: z.coerce.date().optional(), expiresAt: z.coerce.date().optional(), reason: z.string().trim().min(3).max(300),
