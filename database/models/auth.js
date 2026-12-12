@@ -120,6 +120,8 @@ const staffSchema = new Schema({
   country: { type: String, default: 'Pakistan' },
   roleId: { type: ObjectId, ref: 'Role', required: true, index: true },
   overrides: [overrideSchema],
+  // undefined preserves legacy role inheritance; [] explicitly grants no role permissions.
+  permissionGrants: { type: [grantSchema], default: undefined },
   deniedFields: [{ type: String, enum: C.RESTRICTABLE_FIELDS }], // added on top of role's
   workingHours: {
     enabled: { type: Boolean, default: false },
