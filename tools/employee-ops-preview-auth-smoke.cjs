@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
+const { chromium } = require('playwright');
 const models = require('../database/models');
 
 const baseUrl = String(process.env.PREVIEW_URL || '').replace(/\/$/, '');
@@ -109,6 +110,36 @@ try {
 
   const payroll = await request('/api/employee-payroll/overview');
   expectStatus(payroll, 403, 'Manager payroll access denial');
+
+  // Exercise the real authenticated React admin UI with the disposable Manager session.
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    await context.addCookies([{
+      name: 'afsana_staff',
+      value: cookie.slice('afsana_staff='.length),
+      url: baseUrl,
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Lax',
+    }]);
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const uiResponse = await page.goto(baseUrl + '/admin/agent-operations', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    assert.ok(uiResponse && uiResponse.status() < 400, 'Agent Operations UI must load successfully');
+    await page.getByRole('heading', { name: 'Employee Operations' }).waitFor({ state: 'visible', timeout: 20000 });
+    const attendanceTab = page.getByRole('button', { name: 'Attendance & leave', exact: true });
+    await attendanceTab.waitFor({ state: 'visible', timeout: 15000 });
+    await attendanceTab.click();
+    await page.getByRole('heading', { name: 'Attendance & leave', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(pageErrors.length, 0, 'Employee Operations UI must not produce uncaught browser errors');
+    await page.screenshot({ path: 'artifacts/employee-ops-authenticated-manager.png', fullPage: true });
+    await context.close();
+    console.log('PASS: authenticated Manager browser session renders Employee Operations and Attendance & leave UI.');
+  } finally {
+    await browser.close();
+  }
 
   console.log('PASS: isolated Manager login and /api/auth/me.');
   console.log('PASS: authenticated attendance check-in and check-out.');
