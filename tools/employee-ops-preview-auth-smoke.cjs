@@ -352,6 +352,9 @@ try {
     console.log('PASS: Owner browser UI creates staff and persists individual permission ON/OFF through save and reload.');
     await ownerPage.getByRole('button', { name: 'Close', exact: true }).click();
 
+    // The staff editor route is separate from the Agent Operations workspace.
+    await ownerPage.goto(baseUrl + '/admin/agent-operations', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await ownerPage.getByRole('heading', { name: 'Employee Operations' }).waitFor({ state: 'visible', timeout: 20000 });
     const payrollTab = ownerPage.getByRole('button', { name: 'Fixed salary payroll', exact: true });
     await payrollTab.waitFor({ state: 'visible', timeout: 15000 });
     await payrollTab.click();
