@@ -360,6 +360,7 @@ async function buildAnalyticsInsights(days = 30, now = new Date()) {
       { $project: { _id: 0, metric: '$_id.metric', path: '$_id.path', device: '$_id.device', average: 1, samples: 1, maximum: 1 } },
       { $sort: { metric: 1, average: -1 } },
     ]),
+    // Keep every grouped error for accurate totals; the UI limits only its visible top rows.
     AnalyticsEvent.aggregate([
       { $match: { at: { $gte: from, $lt: to }, event: { $in: ['js_error', 'api_error', 'image_error', 'checkout_error', 'not_found'] } } },
       { $group: { _id: { type: '$event', path: '$meta.path', message: '$meta.errorMessage', errorType: '$meta.errorType', status: '$meta.status' }, count: { $sum: 1 }, latest: { $max: '$at' } } },
