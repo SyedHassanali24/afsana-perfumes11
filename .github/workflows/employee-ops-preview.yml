@@ -103,6 +103,23 @@ jobs:
           process.exit(1);
           NODE
 
+      - name: Run read-only staging index and reference preflight
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_PREVIEW_URI }}
+          MONGODB_DB_NAME: afsana_preview_employee_ops
+        run: |
+          if [ -z "$MONGODB_URI" ]; then
+            echo "::error::Missing GitHub Actions secret MONGODB_PREVIEW_URI. Add staging-only Atlas credentials under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          npm run db:indexes:preflight
+
+      - name: Sync missing indexes in isolated staging only
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_PREVIEW_URI }}
+          MONGODB_DB_NAME: afsana_preview_employee_ops
+        run: npm run db:indexes
+
       - name: Smoke-test Employee Operations route and authentication guards
         env:
           PREVIEW_URL: ${{ steps.preview_deploy.outputs.preview_url }}
