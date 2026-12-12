@@ -17,7 +17,7 @@ export default function ChangePasswordForm({ onSubmit, onDone, min = 10, variant
   const submit = async (e) => {
     e.preventDefault();
     setError("");
-    if (v.next.length < min || !/[A-Za-z]/.test(v.next) || !/\\d/.test(v.next)) return setError(`New password needs at least ${min} characters, with letters and numbers.`);
+    if (v.next.length < min || !/[A-Za-z]/.test(v.next) || !/\d/.test(v.next)) return setError(`New password needs at least ${min} characters, with letters and numbers.`);
     if (v.next !== v.again) return setError("The two new passwords don't match.");
     setBusy(true);
     try { await onSubmit(v.current, v.next); setV({ current: "", next: "", again: "" }); onDone?.(); }
