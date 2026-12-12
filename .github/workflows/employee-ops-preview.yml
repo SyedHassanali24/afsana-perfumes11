@@ -1,9 +1,6 @@
 name: AFSANA Employee Operations Isolated Preview
 
 on:
-  push:
-    branches:
-      - feat/employee-business-operations
   pull_request:
     branches:
       - main
