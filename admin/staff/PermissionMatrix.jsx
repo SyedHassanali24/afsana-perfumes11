@@ -134,10 +134,19 @@ export default function PermissionMatrix({ catalog, grants, roleGrants, onChange
     workCalendar: [["all", "All calendar records"]],
     businessPeriods: [["all", "All business periods"]],
   };
-  const scopeOptionsFor = (module) => {\n    const ceiling = roleForModule(module)[0]?.scope;\n    if (ceiling && ceiling.kind !== "all") {\n      const available = (SCOPE_OPTIONS_BY_MODULE[module] || GENERAL_SCOPE_OPTIONS).filter(([key]) => key === ceiling.kind);\n      return available.length ? available : [[ceiling.kind, human(ceiling.kind)]];\n    }\n    return SCOPE_OPTIONS_BY_MODULE[module] || GENERAL_SCOPE_OPTIONS;\n  };
-  const scopeOf = (m) => forModule(m)[0]?.scope || {
-    kind: DEFAULT_ASSIGNED_SCOPE_MODULES.has(m) ? "assigned" : "all",
-    values: [],
+  const scopeOptionsFor = (module) => {
+    const ceiling = roleForModule(module)[0]?.scope;
+    if (ceiling && ceiling.kind !== "all") {
+      const available = (SCOPE_OPTIONS_BY_MODULE[module] || GENERAL_SCOPE_OPTIONS).filter(([key]) => key === ceiling.kind);
+      return available.length ? available : [[ceiling.kind, human(ceiling.kind)]];
+    }
+    return SCOPE_OPTIONS_BY_MODULE[module] || GENERAL_SCOPE_OPTIONS;
+  };
+  const scopeOf = (m) => {
+    const ceiling = roleForModule(m)[0]?.scope;
+    const current = forModule(m)[0]?.scope;
+    if (ceiling && ceiling.kind !== "all") return ceiling;
+    return current || ceiling || { kind: DEFAULT_ASSIGNED_SCOPE_MODULES.has(m) ? "assigned" : "all", values: [] };
   };
 
   const write = (m, actions, scope) => {
@@ -149,7 +158,11 @@ export default function PermissionMatrix({ catalog, grants, roleGrants, onChange
     if (on) next.add(a); else next.delete(a);
     write(m, [...next], scopeOf(m));
   };
-  const setScope = (m, kind) => {\n    const ceiling = roleForModule(m)[0]?.scope;\n    const safeKind = ceiling && ceiling.kind !== "all" ? ceiling.kind : kind;\n    write(m, [...actionsOf(m)], { kind: safeKind, values: safeKind === kind ? [] : (ceiling?.values || []) });\n  };
+  const setScope = (m, kind) => {
+    const ceiling = roleForModule(m)[0]?.scope;
+    const safeKind = ceiling && ceiling.kind !== "all" ? ceiling.kind : kind;
+    write(m, [...actionsOf(m)], { kind: safeKind, values: safeKind === kind ? [] : (ceiling?.values || []) });
+  };
   const highRisk = new Set(catalog?.highRisk || []);
   const allowedActions = (m) => {
     const existing = [...actionsOf(m)];
