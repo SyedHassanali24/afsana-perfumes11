@@ -8,7 +8,35 @@ const covers = (g, m, a) => !!g && g.module === m && (g.actions || []).includes(
 function resolve({ role, staff, now = new Date() }) {
   const unrestricted = !!(role && role.isUnrestricted);
   const deniedFields = new Set([...((role && role.deniedFields) || []), ...((staff && staff.deniedFields) || [])]);
-  const grants = [...((role && role.grants) || [])];
+  const roleGrants = [...((role && role.grants) || [])];
+  // A staff allow-list can only narrow the role. Missing field = legacy inheritance.
+  const staffAllowList = staff && Array.isArray(staff.permissionGrants) ? staff.permissionGrants : null;
+  const withinRole = (g) => roleGrants.some((r) => {
+    if (r.module !== g.module || !(g.actions || []).every((a) => (r.actions || []).includes(a))) return false;
+    const rk = (r.scope && r.scope.kind) || 'all';
+    const rv = (r.scope && r.scope.values) || [];
+    const sk = (g.scope && g.scope.kind) || 'all';
+    const sv = (g.scope && g.scope.values) || [];
+    if (rk === 'all') return true;
+    if (rk !== sk) return false;
+    if (rk === 'assigned' || rk === 'createdByMe') return true;
+    return sv.every((v) => rv.includes(v));
+  });
+  const grants = staffAllowList === null
+    ? roleGrants
+    : roleGrants.filter((r) => {
+      const allowed = staffAllowList.filter((g) => g.module === r.module && (g.actions || []).some((a) => (r.actions || []).includes(a)));
+      if (!allowed.length) return false;
+      return allowed.map((g) => ({ ...g, actions: (g.actions || []).filter((a) => (r.actions || []).includes(a)) }))
+        .filter((g) => withinRole(g));
+    }).flatMap((r) => {
+      const allowed = staffAllowList.filter((g) => g.module === r.module);
+      return allowed.map((g) => ({
+        module: g.module,
+        actions: (g.actions || []).filter((a) => (r.actions || []).includes(a)),
+        scope: g.scope || { kind: 'all', values: [] },
+      })).filter((g) => g.actions.length && withinRole(g));
+    });
   const denies = [];
   for (const o of (staff && staff.overrides) || []) {
     if (!isActive(o, now)) continue; // temporary access expires automatically

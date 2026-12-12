@@ -2,36 +2,77 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 const { connectDB } = require('../connection');
 const models = require('../models');
+const { duplicateKeyPipeline, oauthProviderDuplicatePipeline } = require('./preflightRules');
 
 const CHECKS = [
-  ['users.email', models.User, { email: 1 }, { email: { $exists: true, $type: 'string', $ne: '' } }],
-  ['users.phone', models.User, { phone: 1 }, { phone: { $exists: true, $type: 'string', $ne: '' } }],
-  ['customers.phone/storeId', models.Customer, { phone: 1, storeId: 1 }, { phone: { $exists: true, $type: 'string', $ne: '' } }],
-  ['products.slug', models.Product, { slug: 1 }, { slug: { $exists: true, $type: 'string', $ne: '' } }],
-  ['products.sku', models.Product, { sku: 1 }, { sku: { $exists: true, $type: 'string', $ne: '' } }],
-  ['variants.sku', models.ProductVariant, { sku: 1 }, { sku: { $exists: true, $type: 'string', $ne: '' } }],
-  ['bundles.productId', models.Bundle, { productId: 1 }, { productId: { $exists: true } }],
-  ['reviews.productId/customerId', models.Review, { productId: 1, customerId: 1 }, { productId: { $exists: true }, customerId: { $exists: true } }],
-  ['wishlists.customerId', models.Wishlist, { customerId: 1 }, { customerId: { $exists: true } }],
-  ['coupons.code/storeId', models.Coupon, { code: 1, storeId: 1 }, { code: { $exists: true, $type: 'string', $ne: '' } }],
-  ['giftCards.code', models.GiftCard, { code: 1 }, { code: { $exists: true, $type: 'string', $ne: '' } }],
-  ['settings.key/storeId', models.Setting, { key: 1, storeId: 1 }, { key: { $exists: true, $type: 'string', $ne: '' } }],
-  ['orders.orderNumber', models.Order, { orderNumber: 1 }, { orderNumber: { $exists: true, $type: 'string', $ne: '' } }],
-  ['orders.idempotencyKey', models.Order, { idempotencyKey: 1 }, { idempotencyKey: { $exists: true, $type: 'string', $ne: '' } }],
-  ['returns.returnNumber', models.Return, { returnNumber: 1 }, { returnNumber: { $exists: true, $type: 'string', $ne: '' } }],
-  ['inventory.variantId', models.Inventory, { variantId: 1 }, { variantId: { $exists: true } }],
-  ['carts.customerId', models.Cart, { customerId: 1 }, { customerId: { $exists: true, $ne: null } }],
-  ['purchaseOrders.poNumber', models.PurchaseOrder, { poNumber: 1 }, { poNumber: { $exists: true, $type: 'string', $ne: '' } }],
-];
+  // Non-sparse unique indexes must check every document: MongoDB indexes missing/null keys too.
+  ['users.email', models.User, { email: 1 }, { email: { $exists: true } }],
+  ['users.phone', models.User, { phone: 1 }, { phone: { $exists: true } }],
+  ['users.username', models.User, { username: 1 }, { username: { $exists: true } }],
+  ['sessions.tokenHash', models.Session, { tokenHash: 1 }, {}],
+  ['permissions.key', models.Permission, { key: 1 }, {}],
+  ['roles.key', models.Role, { key: 1 }, {}],
+  ['staff.userId', models.Staff, { userId: 1 }, {}],
+  ['categories.slug', models.Category, { slug: 1 }, {}],
+  ['collections.slug', models.Collection, { slug: 1 }, {}],
+  ['brands.slug', models.Brand, { slug: 1 }, {}],
+  ['fragranceFamilies.slug', models.FragranceFamily, { slug: 1 }, {}],
+  ['bundles.productId', models.Bundle, { productId: 1 }, {}],
+  ['shipments.orderId', models.Shipment, { orderId: 1 }, {}],
+  ['abandonedCarts.cartId', models.AbandonedCart, { cartId: 1 }, {}],
+  ['customerEmails.email/storeId', models.CustomerEmail, { email: 1, storeId: 1 }, {}],
+  ['whatsAppRecipients.campaignId/phone', models.WhatsAppCampaignRecipient, { campaignId: 1, phone: 1 }, {}],
+  ['offerLeads.email/storeId', models.OfferLead, { email: 1, storeId: 1 }, {}],
+  ['offerLeads.phone/storeId', models.OfferLead, { phone: 1, storeId: 1 }, {}],
+  ['giftCards.code', models.GiftCard, { code: 1 }, {}],
+  ['affiliatePartners.code/storeId', models.AffiliatePartner, { code: 1, storeId: 1 }, {}],
+  ['menus.key', models.Menu, { key: 1 }, {}],
+  ['pages.slug', models.Page, { slug: 1 }, {}],
+  ['emailTemplates.event', models.EmailTemplate, { event: 1 }, {}],
+  ['purchaseRewards.orderId/storeId', models.PurchaseReward, { orderId: 1, storeId: 1 }, {}],
+  // Sparse compound customer index includes a document if either indexed field exists.
+  ['customers.phone/storeId', models.Customer, { phone: 1, storeId: 1 }, { $or: [{ phone: { $exists: true } }, { storeId: { $exists: true } }] }],
+  ['products.slug', models.Product, { slug: 1 }, {}],
+  ['products.sku', models.Product, { sku: 1 }, {}],
+  ['variants.sku', models.ProductVariant, { sku: 1 }, {}],
+  ['variants.productId', models.ProductVariant, { productId: 1 }, {}],
+  ['reviews.productId/customerId', models.Review, { productId: 1, customerId: 1 }, {}],
+  ['wishlists.customerId', models.Wishlist, { customerId: 1 }, {}],
+  ['coupons.code/storeId', models.Coupon, { code: 1, storeId: 1 }, {}],
+  ['settings.key/storeId', models.Setting, { key: 1, storeId: 1 }, {}],
+  ['orders.orderNumber', models.Order, { orderNumber: 1 }, {}],
+  // Sparse unique keys check every document where the indexed field is explicitly present.
+  ['orders.idempotencyKey', models.Order, { idempotencyKey: 1 }, { idempotencyKey: { $exists: true } }],
+  ['returns.returnNumber', models.Return, { returnNumber: 1 }, {}],
+  ['payments.orderId', models.Payment, { orderId: 1 }, {}],
+  ['inventory.variantId', models.Inventory, { variantId: 1 }, {}],
+  ['carts.customerId', models.Cart, { customerId: 1 }, { customerId: { $exists: true } }],
+  ['purchaseOrders.poNumber', models.PurchaseOrder, { poNumber: 1 }, {}],
+  // Unique indexes introduced by Employee & Agent Operations.
+  ['employeeSalaryRules.store/staff/effectiveFrom', models.EmployeeSalaryRule, { storeId: 1, staffId: 1, effectiveFrom: 1 }, {}],
+  ['employeePayrollRuns.store/period', models.EmployeePayrollRun, { storeId: 1, period: 1 }, {}],
+  ['employeePayrollPayments.paymentNumber', models.EmployeePayrollPayment, { paymentNumber: 1 }, {}],
+  ['employeeAttendance.store/staff/date', models.EmployeeAttendance, { storeId: 1, staffId: 1, date: 1 }, {}],
+  ['employeeLeaveBalances.store/staff/year/type', models.EmployeeLeaveBalance, { storeId: 1, staffId: 1, year: 1, leaveType: 1 }, {}],
+  ['employeeHolidays.store/date', models.EmployeeHoliday, { storeId: 1, date: 1 }, {}],
+  ['employeeShifts.store/name', models.EmployeeShift, { storeId: 1, name: 1 }, {}],
+  ['agentOperationsPeriods.store/period', models.AgentOperationsPeriod, { storeId: 1, period: 1 }, {}],
+  ['agentCommissionRules.active.store/staff', models.AgentCommissionRule, { storeId: 1, staffId: 1 }, { isActive: true }],
+  ['agentCommissionEntries.store/sale', models.AgentCommissionEntry, { storeId: 1, saleId: 1 }, {}],
+  ['agentCommissionSettlements.settlementNumber', models.AgentCommissionSettlement, { settlementNumber: 1 }, {}],
+  ['agentStocks.store/staff/itemKey', models.AgentStock, { storeId: 1, staffId: 1, itemKey: 1 }, {}],
+  ['agentSales.saleNumber', models.AgentSale, { saleNumber: 1 }, {}],
+  ['idempotencyRecords.store/actor/scope/key', models.IdempotencyRecord, { storeId: 1, actorId: 1, scope: 1, key: 1 }, {}],
+  ['agentStockTransfers.transferNumber', models.AgentStockTransfer, { transferNumber: 1 }, {}],
+  ['franchises.franchiseNumber', models.Franchise, { franchiseNumber: 1 }, {}],
+  ['franchiseStocks.store/franchise/itemKey', models.FranchiseStock, { storeId: 1, franchiseId: 1, itemKey: 1 }, {}],
+  ['franchiseSupplies.supplyNumber', models.FranchiseSupply, { supplyNumber: 1 }, {}],
+  ['teamRooms.store/name', models.TeamRoom, { storeId: 1, name: 1 }, {}],
+  ['payrollExpenses.store/sourceType/sourceId', models.Expense, { storeId: 1, sourceType: 1, sourceId: 1 }, { sourceType: 'employee_payroll' }],
+];;
 
 async function duplicateKeys(model, key, match) {
-  return model.aggregate([
-    { $match: match },
-    { $group: { _id: key, count: { $sum: 1 } } },
-    { $match: { count: { $gt: 1 } } },
-    { $sort: { count: -1 } },
-    { $limit: 50 },
-  ]);
+  return model.aggregate(duplicateKeyPipeline(key, match));
 }
 
 async function referenceCheck(name, model, pipeline) {
@@ -39,6 +80,17 @@ async function referenceCheck(name, model, pipeline) {
   const count = rows[0]?.count || 0;
   if (count) console.error(`Reference integrity conflict(s) in ${name}: ${count}`);
   return count;
+}
+
+async function referenceTarget(name, model, field, targetModel, { unwind, match = {} } = {}) {
+  const pipeline = [];
+  if (unwind) pipeline.push({ $unwind: unwind });
+  pipeline.push(
+    { $match: { ...match, [field]: { $exists: true, $ne: null } } },
+    { $lookup: { from: targetModel.collection.name, localField: field, foreignField: '_id', as: '__reference' } },
+    { $match: { '__reference.0': { $exists: false } } },
+  );
+  return referenceCheck(name, model, pipeline);
 }
 
 async function main() {
@@ -50,7 +102,7 @@ async function main() {
     if (!rows.length) continue;
     failures += rows.length;
     console.error(`Duplicate unique-key conflict(s) in ${name}:`);
-    for (const row of rows) console.error(JSON.stringify({ key: row._id, count: row.count }));
+    for (const row of rows) console.error(JSON.stringify({ conflictingDocumentCount: row.count }));
   }
   failures += await referenceCheck('sessions.userId', models.Session, [
     { $lookup: { from: models.User.collection.name, localField: 'userId', foreignField: '_id', as: 'user' } },
@@ -468,6 +520,86 @@ async function main() {
     { $unwind: '$payments' },
     { $match: { $expr: { $ne: ['$paymentStatus', '$payments.status'] } } },
   ]);
+  // OAuth identities are an array-backed compound unique index. Unwind provider entries and
+  // count distinct users so repeated keys within one user document are not falsely reported.
+  const duplicateOAuthPairs = await models.User.aggregate(oauthProviderDuplicatePipeline());
+  if (duplicateOAuthPairs.length) {
+    failures += duplicateOAuthPairs.length;
+    console.error('Duplicate unique-key conflict(s) in users.oauthProviders.provider/providerUserId:');
+    for (const row of duplicateOAuthPairs) console.error(JSON.stringify({ conflictingUserDocumentCount: row.userIds.length }));
+  }
+
+  // Employee & agent operations references. These run read-only and report counts only.
+  const operationReferences = [
+    ['employeeSalaryRules.staffId', models.EmployeeSalaryRule, 'staffId', models.Staff],
+    ['employeeSalaryRules.createdBy', models.EmployeeSalaryRule, 'createdBy', models.User],
+    ['employeeSalaryRules.updatedBy', models.EmployeeSalaryRule, 'updatedBy', models.User],
+    ['employeePayrollRuns.createdBy', models.EmployeePayrollRun, 'createdBy', models.User],
+    ['employeePayrollRuns.approvedBy', models.EmployeePayrollRun, 'approvedBy', models.User],
+    ['employeePayrollRuns.items.staffId', models.EmployeePayrollRun, 'items.staffId', models.Staff, { unwind: '$items' }],
+    ['employeePayrollRuns.items.salaryRuleId', models.EmployeePayrollRun, 'items.salaryRuleId', models.EmployeeSalaryRule, { unwind: '$items' }],
+    ['employeePayrollPayments.runId', models.EmployeePayrollPayment, 'runId', models.EmployeePayrollRun],
+    ['employeePayrollPayments.staffId', models.EmployeePayrollPayment, 'staffId', models.Staff],
+    ['employeePayrollPayments.paidBy', models.EmployeePayrollPayment, 'paidBy', models.User],
+    ['employeeAttendance.staffId', models.EmployeeAttendance, 'staffId', models.Staff],
+    ['employeeAttendance.createdBy', models.EmployeeAttendance, 'createdBy', models.User],
+    ['employeeAttendance.updatedBy', models.EmployeeAttendance, 'updatedBy', models.User],
+    ['employeeLeaveRequests.staffId', models.EmployeeLeaveRequest, 'staffId', models.Staff],
+    ['employeeLeaveRequests.createdBy', models.EmployeeLeaveRequest, 'createdBy', models.User],
+    ['employeeLeaveRequests.reviewedBy', models.EmployeeLeaveRequest, 'reviewedBy', models.User],
+    ['employeeLeaveRequests.cancelledBy', models.EmployeeLeaveRequest, 'cancelledBy', models.User],
+    ['employeeLeaveBalances.staffId', models.EmployeeLeaveBalance, 'staffId', models.Staff],
+    ['employeeLeaveBalances.createdBy', models.EmployeeLeaveBalance, 'createdBy', models.User],
+    ['employeeLeaveBalances.updatedBy', models.EmployeeLeaveBalance, 'updatedBy', models.User],
+    ['employeeHolidays.createdBy', models.EmployeeHoliday, 'createdBy', models.User],
+    ['employeeHolidays.updatedBy', models.EmployeeHoliday, 'updatedBy', models.User],
+    ['employeeShifts.createdBy', models.EmployeeShift, 'createdBy', models.User],
+    ['employeeShifts.updatedBy', models.EmployeeShift, 'updatedBy', models.User],
+    ['employeeShiftAssignments.staffId', models.EmployeeShiftAssignment, 'staffId', models.Staff],
+    ['employeeShiftAssignments.shiftId', models.EmployeeShiftAssignment, 'shiftId', models.EmployeeShift],
+    ['employeeShiftAssignments.createdBy', models.EmployeeShiftAssignment, 'createdBy', models.User],
+    ['agentStocks.staffId', models.AgentStock, 'staffId', models.Staff],
+    ['agentStockRequests.staffId', models.AgentStockRequest, 'staffId', models.Staff],
+    ['agentStockRequests.reviewedBy', models.AgentStockRequest, 'reviewedBy', models.User],
+    ['agentStockRequests.createdBy', models.AgentStockRequest, 'createdBy', models.User],
+    ['agentStockMovements.staffId', models.AgentStockMovement, 'staffId', models.Staff],
+    ['agentStockMovements.by', models.AgentStockMovement, 'by', models.User],
+    ['agentSales.staffId', models.AgentSale, 'staffId', models.Staff],
+    ['agentSales.createdBy', models.AgentSale, 'createdBy', models.User],
+    ['agentStockTransfers.fromStaffId', models.AgentStockTransfer, 'fromStaffId', models.Staff],
+    ['agentStockTransfers.toStaffId', models.AgentStockTransfer, 'toStaffId', models.Staff],
+    ['agentStockTransfers.createdBy', models.AgentStockTransfer, 'createdBy', models.User],
+    ['agentStockTransfers.decidedBy', models.AgentStockTransfer, 'decidedBy', models.User],
+    ['franchises.agentStaffId', models.Franchise, 'agentStaffId', models.Staff],
+    ['franchises.createdBy', models.Franchise, 'createdBy', models.User],
+    ['franchiseStocks.franchiseId', models.FranchiseStock, 'franchiseId', models.Franchise],
+    ['franchiseStocks.agentStaffId', models.FranchiseStock, 'agentStaffId', models.Staff],
+    ['franchiseSupplies.franchiseId', models.FranchiseSupply, 'franchiseId', models.Franchise],
+    ['franchiseSupplies.agentStaffId', models.FranchiseSupply, 'agentStaffId', models.Staff],
+    ['franchiseSupplies.createdBy', models.FranchiseSupply, 'createdBy', models.User],
+    ['franchiseSupplies.payments.receivedBy', models.FranchiseSupply, 'payments.receivedBy', models.User, { unwind: '$payments' }],
+    ['teamRooms.createdBy', models.TeamRoom, 'createdBy', models.User],
+    ['teamRooms.members', models.TeamRoom, 'members', models.Staff, { unwind: '$members' }],
+    ['teamMessages.roomId', models.TeamMessage, 'roomId', models.TeamRoom],
+    ['teamMessages.authorStaffId', models.TeamMessage, 'authorStaffId', models.Staff],
+    ['teamMessages.pinnedBy', models.TeamMessage, 'pinnedBy', models.User],
+    ['agentCommissionRules.staffId', models.AgentCommissionRule, 'staffId', models.Staff],
+    ['agentCommissionRules.createdBy', models.AgentCommissionRule, 'createdBy', models.User],
+    ['agentCommissionRules.updatedBy', models.AgentCommissionRule, 'updatedBy', models.User],
+    ['agentCommissionEntries.saleId', models.AgentCommissionEntry, 'saleId', models.AgentSale],
+    ['agentCommissionEntries.staffId', models.AgentCommissionEntry, 'staffId', models.Staff],
+    ['agentCommissionEntries.ruleId', models.AgentCommissionEntry, 'ruleId', models.AgentCommissionRule],
+    ['agentCommissionEntries.settlementId', models.AgentCommissionEntry, 'settlementId', models.AgentCommissionSettlement],
+    ['agentCommissionSettlements.staffId', models.AgentCommissionSettlement, 'staffId', models.Staff],
+    ['agentCommissionSettlements.entryIds', models.AgentCommissionSettlement, 'entryIds', models.AgentCommissionEntry, { unwind: '$entryIds' }],
+    ['agentCommissionSettlements.settledBy', models.AgentCommissionSettlement, 'settledBy', models.User],
+    ['agentOperationsPeriods.closedBy', models.AgentOperationsPeriod, 'closedBy', models.User],
+    ['payrollExpenses.sourceId', models.Expense, 'sourceId', models.EmployeePayrollPayment, { match: { sourceType: 'employee_payroll' } }],
+  ];
+  for (const [name, model, field, target, options] of operationReferences) {
+    failures += await referenceTarget(name, model, field, target, options || {});
+  }
+
   if (failures) throw new Error(`Index/reference preflight failed: ${failures} conflict(s) detected. Resolve them before npm run db:indexes.`);
   console.log('Index preflight OK: no duplicate values for declared unique indexes.');
 }

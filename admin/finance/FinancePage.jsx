@@ -55,14 +55,16 @@ export default function FinancePage() {
 
   const columns = [
     { key: "date", header: "Date" },
-    { key: "category", header: "Category" },
+    { key: "category", header: "Category", render: (r) => <span>{r.category}{r.sourceType === "employee_payroll" && <span className="ml-2 text-[10px] uppercase tracking-wide text-[#8a6a22]">Payroll</span>}</span> },
     { key: "description", header: "Note", render: (r) => <span className="text-[#5f654f]">{r.description || "—"}</span> },
     { key: "amount", header: "Amount", align: "right", render: (r) => money(r.amount) },
     ...(can("expenses.edit") || can("expenses.delete") ? [{ key: "actions", header: "", align: "right", render: (r) => (
-      <span className="inline-flex gap-3">
-        {can("expenses.edit") && <button type="button" className="text-xs text-[var(--primary)] hover:underline" onClick={(ev) => { ev.stopPropagation(); open(r); }}>Edit</button>}
-        {can("expenses.delete") && <button type="button" className="text-xs text-[#9b3f3f] hover:underline" onClick={(ev) => { ev.stopPropagation(); setRemoving(r); }}>Delete</button>}
-      </span>) }] : []),
+      r.sourceType === "employee_payroll"
+        ? <span className="text-xs text-[#8a6a22]">Managed in payroll</span>
+        : <span className="inline-flex gap-3">
+            {can("expenses.edit") && <button type="button" className="text-xs text-[var(--primary)] hover:underline" onClick={(ev) => { ev.stopPropagation(); open(r); }}>Edit</button>}
+            {can("expenses.delete") && <button type="button" className="text-xs text-[#9b3f3f] hover:underline" onClick={(ev) => { ev.stopPropagation(); setRemoving(r); }}>Delete</button>}
+          </span>) }] : []),
   ];
 
   return (

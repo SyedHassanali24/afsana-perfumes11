@@ -13,14 +13,14 @@ const routes = [
   { method: 'POST', path: '/login', public: true, turnstileAction: 'staff_login', body: S.loginBody, rateLimit: { limit: 10, windowMs: 15 * 60000 },
     async handler({ body, ip, req }) {
       const result = await login({ ...body, ip, userAgent: req.headers['user-agent'] });
-      if (result.requiresTwoFactor) return res(200, { requiresTwoFactor: true, challengeId: result.challengeId });
+      if (result.requiresTwoFactor) return res(200, { requiresTwoFactor: true, challengeId: result.challengeId, email: result.email });
       const { cookie, user, staff } = result;
-      return res(200, { user: { id: user._id, email: user.email, name: staff.name }, mustChangePassword: !!user.mustChangePassword }, { 'Set-Cookie': cookie });
+      return res(200, { user: { id: user._id, staffId: staff._id, email: user.email, username: user.username, name: staff.name }, mustChangePassword: !!user.mustChangePassword }, { 'Set-Cookie': cookie });
     } },
   { method: 'POST', path: '/login/2fa/verify', public: true, turnstileAction: 'staff_2fa', body: S.loginTwoFactorVerifyBody, rateLimit: { limit: 8, windowMs: 15 * 60000 },
     async handler({ body, ip, req }) {
       const { cookie, user, staff } = await verifyAdminLoginOtp({ ...body, ip, userAgent: req.headers['user-agent'] });
-      return res(200, { user: { id: user._id, email: user.email, name: staff.name }, mustChangePassword: !!user.mustChangePassword }, { 'Set-Cookie': cookie });
+      return res(200, { user: { id: user._id, staffId: staff._id, email: user.email, username: user.username, name: staff.name }, mustChangePassword: !!user.mustChangePassword }, { 'Set-Cookie': cookie });
     } },
   { method: 'POST', path: '/logout', allowPasswordChange: true,
     async handler({ ctx }) {
@@ -34,7 +34,7 @@ const routes = [
     } },
   { method: 'GET', path: '/me', allowPasswordChange: true,
     async handler({ ctx }) {
-      return { user: { id: ctx.user._id, email: ctx.user.email, name: ctx.staff.name, avatarUrl: ctx.staff.avatarUrl, phone: ctx.user.phone, jobTitle: ctx.staff.jobTitle, department: ctx.staff.department, bio: ctx.staff.bio, address: ctx.staff.address, city: ctx.staff.city, country: ctx.staff.country, role: { key: ctx.role.key, name: ctx.role.name, level: ctx.role.level } }, permissions: ctx.perms.toClient(), mustChangePassword: !!ctx.user.mustChangePassword };
+      return { user: { id: ctx.user._id, staffId: ctx.staff._id, email: ctx.user.email, username: ctx.user.username, name: ctx.staff.name, avatarUrl: ctx.staff.avatarUrl, phone: ctx.user.phone, jobTitle: ctx.staff.jobTitle, department: ctx.staff.department, bio: ctx.staff.bio, address: ctx.staff.address, city: ctx.staff.city, country: ctx.staff.country, role: { key: ctx.role.key, name: ctx.role.name, level: ctx.role.level } }, permissions: ctx.perms.toClient(), mustChangePassword: !!ctx.user.mustChangePassword };
     } },
   { method: 'PATCH', path: '/profile', allowPasswordChange: true, body: S.staffProfile,
     handler: ({ ctx, body }) => updateOwnProfile(ctx, body) },

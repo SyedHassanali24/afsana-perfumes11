@@ -9,7 +9,7 @@ const videoUploadChunkBody = z.object({ data: z.string().min(4).max(5592408) });
 const { normalizePhone } = require('../services/phone');
 
 // ---------- auth ----------
-const loginBody = z.object({ email: z.string().email().max(200), password: z.string().min(1).max(200), deviceId: z.string().min(20).max(128).optional(), turnstileToken: z.string().max(2048).optional() });
+const loginBody = z.object({ email: z.string().trim().min(3).max(254), password: z.string().min(1).max(200), deviceId: z.string().min(20).max(128).optional(), turnstileToken: z.string().max(2048).optional() });
 
 // ---------- products ----------
 const variantBase = {
@@ -121,18 +121,19 @@ const workingHours = z.object({
   start: hhmm.optional(), end: hhmm.optional(), timezone: z.string().max(60).optional(),
 }).refine((w) => !w.enabled || (w.start && w.end && w.days && w.days.length), 'Choose days, start and end time');
 const staffQuery = z.object({ q: z.string().trim().max(80).optional(), status: z.enum(['Active', 'Suspended', 'Disabled']).optional(), roleId: objectId.optional(), ...paging });
+const staffUsername = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,30}$/, 'Use 3–30 letters, numbers, dots, underscores or hyphens');
+const scopeIn = z.object({ kind: z.enum(C.SCOPES).default('all'), values: z.array(z.string().max(80)).max(200).default([]) });
+const grantIn = z.object({ module: z.enum(C.MODULES), actions: z.array(z.enum(C.ACTIONS)).min(1).max(C.ACTIONS.length), scope: scopeIn.optional() });
 const staffCreate = z.object({
-  name: z.string().trim().min(2).max(100), email: z.string().trim().email().max(200), roleId: objectId,
-  password: passwordRule(10).optional(), workingHours: workingHours.optional(), deniedFields: deniedFields.optional(),
+  name: z.string().trim().min(2).max(100), username: staffUsername.optional(), email: z.preprocess((v) => v === '' ? undefined : v, z.string().trim().email().max(200).optional()), roleId: objectId,
+  password: passwordRule(10).optional(), workingHours: workingHours.optional(), deniedFields: deniedFields.optional(), permissionGrants: z.array(grantIn).max(C.MODULES.length * 2).optional(),
 });
 const staffProfile = z.object({ avatarUrl: imageAddress.optional(), phone: z.string().trim().max(30).optional(), jobTitle: z.string().trim().max(100).optional(), department: z.string().trim().max(100).optional(), bio: z.string().trim().max(1000).optional(), address: z.string().trim().max(250).optional(), city: z.string().trim().max(80).optional(), country: z.string().trim().max(80).optional() });
 const staffPatch = z.object({
-  name: z.string().trim().min(2).max(100), roleId: objectId, status: z.enum(['Active', 'Suspended', 'Disabled']),
-  workingHours, deniedFields,
+  name: z.string().trim().min(2).max(100), username: staffUsername.optional(), roleId: objectId, status: z.enum(['Active', 'Suspended', 'Disabled']),
+  workingHours, deniedFields, permissionGrants: z.array(grantIn).max(C.MODULES.length * 2),
 }).partial();
 const staffPasswordBody = z.object({ password: passwordRule(10).optional() });
-const scopeIn = z.object({ kind: z.enum(C.SCOPES).default('all'), values: z.array(z.string().max(80)).max(200).default([]) });
-const grantIn = z.object({ module: z.enum(C.MODULES), actions: z.array(z.enum(C.ACTIONS)).min(1).max(C.ACTIONS.length), scope: scopeIn.optional() });
 const overrideBody = z.object({
   effect: z.enum(['allow', 'deny']), module: z.enum(C.MODULES), actions: z.array(z.enum(C.ACTIONS)).min(1).max(C.ACTIONS.length),
   scope: scopeIn.optional(), startsAt: z.coerce.date().optional(), expiresAt: z.coerce.date().optional(), reason: z.string().trim().min(3).max(300),
@@ -474,10 +475,10 @@ module.exports = {
 };
 
 const turnstileTokenBody = { turnstileToken: z.string().max(2048).optional() };
-const loginTwoFactorVerifyBody = z.object({ email: z.string().email().max(254), challengeId: z.string().regex(/^[a-f\d]{64}$/i), otp: z.string().regex(/^\d{6}$/), deviceId: z.string().min(20).max(128), ...turnstileTokenBody });
-const forgotPasswordRequestBody = z.object({ email: z.string().email().max(254), ...turnstileTokenBody });
-const forgotPasswordVerifyBody = z.object({ email: z.string().email().max(254), otp: z.string().regex(/^\d{6}$/), ...turnstileTokenBody });
-const forgotPasswordResetBody = z.object({ email: z.string().email().max(254), resetToken: z.string().regex(/^[a-f\d]{64}$/i), password: z.string().min(8).max(128), ...turnstileTokenBody });
+const loginTwoFactorVerifyBody = z.object({ email: z.string().trim().min(3).max(254), challengeId: z.string().regex(/^[a-f\d]{64}$/i), otp: z.string().regex(/^\d{6}$/), deviceId: z.string().min(20).max(128), ...turnstileTokenBody });
+const forgotPasswordRequestBody = z.object({ email: z.string().trim().min(3).max(254), ...turnstileTokenBody });
+const forgotPasswordVerifyBody = z.object({ email: z.string().trim().min(3).max(254), otp: z.string().regex(/^\d{6}$/), ...turnstileTokenBody });
+const forgotPasswordResetBody = z.object({ email: z.string().trim().min(3).max(254), resetToken: z.string().regex(/^[a-f\d]{64}$/i), password: z.string().min(8).max(128), ...turnstileTokenBody });
 
 module.exports.loginTwoFactorVerifyBody = loginTwoFactorVerifyBody;
 module.exports.forgotPasswordRequestBody = forgotPasswordRequestBody;

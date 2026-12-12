@@ -7,10 +7,10 @@ import { Check, Field, Input, Select, Textarea } from "../components/FormFields"
 import { productsApi, mediaApi } from "../../src/services";
 import shrinkImage from "../../src/lib/shrinkImage";
 import { useAuth } from "../../src/auth/AuthContext";
-import { EMPTY_FORM, toForm, variantsToForm, toCreatePayload, toPatchPayload, toVariantPayload, changedVariants, badImage, fieldErrors } from "../../src/services/mappers/products";
+import { EMPTY_FORM, toForm, variantsToForm, toCreatePayload, toPatchPayload, toVariantPayload, changedVariants, changedBarcodeVariants, badImage, fieldErrors } from "../../src/services/mappers/products";
 
 const NO_OPTIONS = { categories: [], brands: [], collections: [], families: [] };
-const NEW_SIZE = { sizeMl: "", sku: "", price: "", salePrice: "", stock: "0" };
+const NEW_SIZE = { sizeMl: "", sku: "", barcode: "", price: "", salePrice: "", stock: "0" };
 const Section = ({ title, children }) => <div className="space-y-3 border-t border-[#263e0e]/10 pt-4"><p className="text-sm text-[#182308]">{title}</p>{children}</div>;
 
 /**
@@ -49,7 +49,7 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
   // Re-read sizes after adding/deleting one, keeping any price edits not yet saved.
   const refreshVariants = useCallback(async () => {
     const r = await productsApi.adminGet(productId);
-    setVariants((old) => variantsToForm(r.variants).map((nv) => { const o = old.find((x) => x.id === nv.id); return o ? { ...nv, price: o.price, salePrice: o.salePrice } : nv; }));
+    setVariants((old) => variantsToForm(r.variants).map((nv) => { const o = old.find((x) => x.id === nv.id); return o ? { ...nv, price: o.price, salePrice: o.salePrice, barcode: o.barcode } : nv; }));
   }, [productId]);
 
   // Picture upload: shrink in the browser, upload, add the returned address as a new picture row.
@@ -100,8 +100,18 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
   // Variant prices go first: a wrong password fails before anything is saved.
   const save = async (password) => {
     if (!isEdit) { await productsApi.create(toCreatePayload(values)); return; }
-    for (const v of changedVariants(variants)) {
-      await productsApi.updateVariant(productId, v.id, { price: Number(v.price), salePrice: Number(v.salePrice || 0), confirmPassword: password });
+    const priceChanges = changedVariants(variants);
+    const priceIds = new Set(priceChanges.map((v) => v.id));
+    for (const v of priceChanges) {
+      await productsApi.updateVariant(productId, v.id, {
+        price: Number(v.price),
+        salePrice: Number(v.salePrice || 0),
+        ...(String(v.barcode || '').trim() !== String(v.originalBarcode || '').trim() ? { barcode: String(v.barcode || '').trim() } : {}),
+        confirmPassword: password,
+      });
+    }
+    for (const v of changedBarcodeVariants(variants).filter((row) => !priceIds.has(row.id))) {
+      await productsApi.updateVariant(productId, v.id, { barcode: String(v.barcode || '').trim() });
     }
     await productsApi.update(productId, toPatchPayload(values, base));
   };
@@ -205,6 +215,7 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Field label="Size SKU" hint="Blank = SKU-size"><Input value={values.variantSku} onChange={setField("variantSku")} /></Field>
+                  <Field label="Barcode" hint="Optional EAN / UPC / Code 128"><Input value={values.variantBarcode} onChange={setField("variantBarcode")} placeholder="Scan or enter barcode"/></Field>
                   <Field label="Opening stock" error={errors.stock}><Input type="number" min="0" value={values.stock} error={!!errors.stock} onChange={setField("stock")} /></Field>
                 </div>
                 <p className="text-xs text-[#182308]-muted">More sizes can be added after the product is created.</p>
@@ -215,10 +226,11 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
               <Section title="Sizes & prices">
                 {!canPrice && <p className="text-xs text-[#182308]-muted">You don't have permission to change prices.</p>}
                 {variants.map((v) => (
-                  <div key={v.id} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_2rem] gap-3 items-start">
+                  <div key={v.id} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_1.4fr_2rem] gap-3 items-start">
                     <div className="text-sm text-[#182308] pt-7">{v.label}<span className="block text-xs text-[#182308]-muted">Stock {v.stock} · change in Inventory</span></div>
                     <Field label="Price" error={errors[`price_${v.id}`]}><Input type="number" min="0" disabled={!canPrice} value={v.price} onChange={setVariantField(v.id, "price")} /></Field>
                     <Field label="Sale price"><Input type="number" min="0" disabled={!canPrice} value={v.salePrice} onChange={setVariantField(v.id, "salePrice")} placeholder="—" /></Field>
+                    <Field label="Barcode"><Input value={v.barcode} onChange={setVariantField(v.id, "barcode")} placeholder={v.sku || "Scan or enter barcode"}/></Field>
                     {can("products.delete") && variants.length > 1 ? <button type="button" onClick={() => setDelVariant(v)} className="mt-7 p-1.5 text-[#182308]-muted hover:text-[#9b3f3f]" aria-label={`Delete ${v.label}`}><X className="w-4 h-4" /></button> : <span />}
                   </div>
                 ))}
@@ -226,10 +238,11 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
                 {can("products.edit") && (
                   <div className="border border-[#263e0e]/10 rounded-sm p-3 space-y-3">
                     <p className="text-sm text-[#182308]">Add another size</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                       <Field label="Size (ml)"><Input type="number" min="1" value={newSize.sizeMl} onChange={(e) => setNewSize({ ...newSize, sizeMl: e.target.value })} /></Field>
                       <Field label="Price"><Input type="number" min="0" value={newSize.price} onChange={(e) => setNewSize({ ...newSize, price: e.target.value })} /></Field>
                       <Field label="Sale price"><Input type="number" min="0" value={newSize.salePrice} onChange={(e) => setNewSize({ ...newSize, salePrice: e.target.value })} /></Field>
+                      <Field label="Barcode"><Input value={newSize.barcode} onChange={(e) => setNewSize({ ...newSize, barcode: e.target.value })} placeholder="Scan or enter barcode"/></Field>
                       <Field label="Opening stock"><Input type="number" min="0" value={newSize.stock} onChange={(e) => setNewSize({ ...newSize, stock: e.target.value })} /></Field>
                     </div>
                     <Button type="button" variant="secondary" size="sm" icon={Plus} onClick={addSize}>Add size</Button>

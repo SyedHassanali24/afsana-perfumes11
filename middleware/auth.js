@@ -7,6 +7,7 @@ const { parseCookies, serializeCookie } = require('./http');
 const { resolve, withinWorkingHours } = require('./permissions');
 const { sendOtpWithFallback } = require('../services/otpMailer');
 const { isSessionCurrent } = require('./sessionVersion');
+const { staffIdentifierFilter } = require('../services/staffIdentifier');
 
 const COOKIE = 'afsana_staff';
 const SESSION_DAYS = 7;
@@ -55,7 +56,7 @@ async function sendOwnerOtp(otp, purpose) {
 
 async function requestPasswordReset(email) {
   const normalized = String(email || '').trim().toLowerCase();
-  const user = await User.findOne({ email: normalized, kind: 'staff', status: 'Active' });
+  const user = await User.findOne({ kind: 'staff', status: 'Active', ...staffIdentifierFilter(normalized) });
   if (!user) return { sent: true };
   const staff = await Staff.findOne({ userId: user._id, isDeleted: false, status: 'Active' });
   if (!staff) return { sent: true };
@@ -102,7 +103,7 @@ async function requestPasswordReset(email) {
 async function verifyPasswordResetOtp(email, otp) {
   const normalized = String(email || '').trim().toLowerCase();
   const now = new Date();
-  const user = await User.findOne({ email: normalized, kind: 'staff', status: 'Active' }).select('+resetOtpHash');
+  const user = await User.findOne({ kind: 'staff', status: 'Active', ...staffIdentifierFilter(normalized) }).select('+resetOtpHash');
   if (!user || !user.resetOtpHash || !user.resetOtpExpires || user.resetOtpExpires < now) throw new ApiError(400, 'INVALID_OTP', 'Invalid or expired OTP.');
   if ((user.resetOtpAttempts || 0) >= OTP_MAX_ATTEMPTS) throw new ApiError(429, 'OTP_LOCKED', 'Too many OTP attempts. Request a new code.');
 
@@ -161,9 +162,9 @@ async function resetPasswordWithToken(email, resetToken, newPassword) {
   // the same staff account with the same single-use token.
   const user = await User.findOneAndUpdate(
     {
-      email: normalized,
       kind: 'staff',
       status: 'Active',
+      ...staffIdentifierFilter(normalized),
       resetOtpVerifiedHash: sha256(String(resetToken)),
       resetOtpVerifiedExpires: { $gt: now },
     },
@@ -240,8 +241,9 @@ function clearLoginChallenge(user) {
 }
 
 async function login({ email, password, ip, userAgent, deviceId }) {
-  const generic = new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
-  const user = await User.findOne({ email: String(email).toLowerCase(), kind: 'staff' }).select('+passwordHash');
+  const identifier = String(email || '').trim().toLowerCase();
+  const generic = new ApiError(401, 'INVALID_CREDENTIALS', 'Invalid username/email or password.');
+  const user = await User.findOne({ kind: 'staff', ...staffIdentifierFilter(identifier) }).select('+passwordHash');
   if (!user) {
     dummyHash = dummyHash || bcrypt.hashSync('not-a-real-password', 12);
     await bcrypt.compare(password, dummyHash);
@@ -303,7 +305,7 @@ async function login({ email, password, ip, userAgent, deviceId }) {
         await user.save();
         throw error;
       }
-      return { requiresTwoFactor: true, challengeId };
+      return { requiresTwoFactor: true, challengeId, email: user.email || user.username };
     }
   }
 
@@ -313,7 +315,7 @@ async function login({ email, password, ip, userAgent, deviceId }) {
 async function verifyAdminLoginOtp({ email, challengeId, otp, deviceId, ip, userAgent }) {
   const normalized = String(email || '').trim().toLowerCase();
   const now = new Date();
-  const user = await User.findOne({ email: normalized, kind: 'staff', status: 'Active' })
+  const user = await User.findOne({ kind: 'staff', status: 'Active', ...staffIdentifierFilter(normalized) })
     .select('+loginOtpChallengeHash +loginOtpHash +loginOtpDeviceHash');
   if (!user || !user.loginOtpChallengeHash || !user.loginOtpHash || !user.loginOtpExpires || user.loginOtpExpires < now ||
       sha256(String(challengeId || '')) !== user.loginOtpChallengeHash ||

@@ -6,11 +6,12 @@ import { Check, Field, Input, Select } from "../components/FormFields";
 import { staffApi } from "../../src/services";
 import { useAuth } from "../../src/auth/AuthContext";
 import { DAYS, FIELD_LABELS } from "../../src/auth/fieldLabels";
+import PermissionMatrix from "./PermissionMatrix";
 
-const EMPTY = { name: "", email: "", roleId: "", status: "Active", password: "", deniedFields: [], wh: { enabled: false, days: [1, 2, 3, 4, 5, 6], start: "09:00", end: "18:00", timezone: "Asia/Karachi" } };
+const EMPTY = { name: "", username: "", email: "", roleId: "", status: "Active", password: "", deniedFields: [], permissionGrants: [], permissionGrantsDirty: false, wh: { enabled: false, days: [1, 2, 3, 4, 5, 6], start: "09:00", end: "18:00", timezone: "Asia/Karachi" } };
 
 /** staffId = edit, null = create. Calls onSaved(result) where result.tempPassword is set when one was generated. */
-export default function StaffFormDrawer({ open, staffId, roles, restrictableFields, onClose, onSaved }) {
+export default function StaffFormDrawer({ open, staffId, roles, catalog, restrictableFields, onClose, onSaved }) {
   const { user } = useAuth();
   const isEdit = Boolean(staffId);
   const [v, setV] = useState(EMPTY);
@@ -23,19 +24,22 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
   useEffect(() => {
     if (!open) return;
     setError(""); setErrors({}); setAsk(false); setMeta({ locked: false, reason: "" });
-    if (!staffId) { setV({ ...EMPTY, roleId: roles[0]?.id || "" }); return; }
+    if (!staffId) { setV({ ...EMPTY, roleId: roles[0]?.id || "", permissionGrants: [] }); return; }
     let live = true; setLoading(true);
     staffApi.get(staffId).then(({ staff: s }) => {
       if (!live) return;
       const self = String(s.userId) === String(user?.id);
       setMeta(s.role?.isUnrestricted ? { locked: true, reason: "The Owner account can't be changed here." } : self ? { locked: true, reason: "You can't change your own role or access. Ask another admin." } : { locked: false, reason: "" });
-      setV({ ...EMPTY, name: s.name, email: s.email, roleId: s.role?.id || "", status: s.status, deniedFields: s.deniedFields || [], wh: { ...EMPTY.wh, ...(s.workingHours || {}), days: s.workingHours?.days?.length ? s.workingHours.days : EMPTY.wh.days } });
+      const suggestedUsername = String(s.username || s.name || s.email?.split("@")[0] || "afsana.user").toLowerCase().replace(/[^a-z0-9._-]+/g, ".").replace(/^[._-]+|[._-]+$/g, "").slice(0, 30);
+      setV({ ...EMPTY, name: s.name, username: suggestedUsername.length >= 3 ? suggestedUsername : `afsana.${suggestedUsername}`, email: s.email, roleId: s.role?.id || "", status: s.status, deniedFields: s.deniedFields || [], permissionGrants: s.permissionGrants === undefined ? (roles.find((r) => r.id === s.role?.id)?.grants || []) : s.permissionGrants, permissionGrantsDirty: false, wh: { ...EMPTY.wh, ...(s.workingHours || {}), days: s.workingHours?.days?.length ? s.workingHours.days : EMPTY.wh.days } });
     }).catch((e) => live && setError(e.message)).finally(() => live && setLoading(false));
     return () => { live = false; };
   }, [open, staffId, roles, user]);
 
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }));
   const setWh = (k, val) => setV((x) => ({ ...x, wh: { ...x.wh, [k]: val } }));
+  const setPermissionGrants = (grants) => setV((x) => ({ ...x, permissionGrants: grants, permissionGrantsDirty: true }));
+  const changeRole = (e) => { const roleId = e.target.value; const nextRole = roles.find((r) => r.id === roleId); setV((x) => ({ ...x, roleId, permissionGrants: (x.permissionGrants || []).filter((g) => (nextRole?.grants || []).some((r) => r.module === g.module && (g.actions || []).every((a) => (r.actions || []).includes(a)))), permissionGrantsDirty: x.permissionGrantsDirty })); };
   const toggle = (arr, item, on) => (on ? [...arr, item] : arr.filter((y) => y !== item));
   const accessLocked = meta.locked;
 
@@ -43,7 +47,8 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
     e.preventDefault(); setError("");
     const er = {};
     if (v.name.trim().length < 2) er.name = "Name is required.";
-    if (!isEdit && !/^\S+@\S+\.\S+$/.test(v.email)) er.email = "Enter a valid email.";
+    if (!/^[a-z0-9._-]{3,30}$/i.test(v.username.trim())) er.username = "Use 3–30 letters, numbers, dots, underscores or hyphens.";
+    if (!isEdit && v.email.trim() && !/^\S+@\S+\.\S+$/.test(v.email)) er.email = "Enter a valid email.";
     if (!isEdit && !v.roleId) er.roleId = "Choose a role.";
     if (!isEdit && v.password && (v.password.length < 10 || !/[A-Za-z]/.test(v.password) || !/\d/.test(v.password))) er.password = "At least 10 characters with letters and numbers, or leave blank.";
     if (v.wh.enabled && (!v.wh.days.length || !v.wh.start || !v.wh.end)) er.wh = "Choose days and hours.";
@@ -55,11 +60,11 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
     try {
       let result;
       if (isEdit) {
-        const body = { name: v.name.trim(), confirmPassword: pw };
-        if (!accessLocked) Object.assign(body, { roleId: v.roleId, status: v.status, deniedFields: v.deniedFields, workingHours: v.wh.enabled ? v.wh : { enabled: false } });
+        const body = { name: v.name.trim(), username: v.username.trim().toLowerCase(), confirmPassword: pw };
+        if (!accessLocked) Object.assign(body, { roleId: v.roleId, status: v.status, deniedFields: v.deniedFields, workingHours: v.wh.enabled ? v.wh : { enabled: false }, ...(v.permissionGrantsDirty ? { permissionGrants: v.permissionGrants } : {}) });
         result = await staffApi.update(staffId, body);
       } else {
-        result = await staffApi.create({ name: v.name.trim(), email: v.email.trim(), roleId: v.roleId, ...(v.password ? { password: v.password } : {}), deniedFields: v.deniedFields, ...(v.wh.enabled ? { workingHours: v.wh } : {}), confirmPassword: pw });
+        result = await staffApi.create({ name: v.name.trim(), username: v.username.trim().toLowerCase(), email: v.email.trim() || undefined, roleId: v.roleId, ...(v.password ? { password: v.password } : {}), deniedFields: v.deniedFields, ...(v.wh.enabled ? { workingHours: v.wh } : {}), ...(v.permissionGrantsDirty ? { permissionGrants: v.permissionGrants } : {}), confirmPassword: pw });
       }
       onSaved(result);
     } catch (err) {
@@ -80,10 +85,11 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
             {error && <p role="alert" className="text-sm text-danger bg-danger-soft rounded-sm px-3 py-2">{error}</p>}
             {meta.reason && <p className="text-sm text-ink-muted bg-bg rounded-sm px-3 py-2">{meta.reason}</p>}
             <Field label="Full name" error={errors.name}><Input value={v.name} error={!!errors.name} onChange={set("name")} /></Field>
-            <Field label="Email" error={errors.email} hint={isEdit ? "Email can't be changed" : "Used to sign in"}><Input type="email" value={v.email} disabled={isEdit} error={!!errors.email} onChange={set("email")} /></Field>
+            <Field label="Username" error={errors.username} hint="This is the employee login ID"><Input value={v.username} disabled={false} error={!!errors.username} onChange={(e) => setV((x) => ({ ...x, username: e.target.value.toLowerCase().replace(/\s+/g, "") }))} /></Field>
+            <Field label="Email" error={errors.email} hint={isEdit ? "Email cannot be changed" : "Optional. Username is used to sign in."}><Input type="email" value={v.email} disabled={isEdit} error={!!errors.email} onChange={set("email")} /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Role" error={errors.roleId}>
-                <Select value={v.roleId} disabled={accessLocked} error={!!errors.roleId} onChange={set("roleId")}>
+                <Select value={v.roleId} disabled={accessLocked} error={!!errors.roleId} onChange={changeRole}>
                   <option value="" disabled>Select…</option>
                   {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                   {isEdit && !roles.some((r) => r.id === v.roleId) && <option value={v.roleId}>Current role</option>}
@@ -93,7 +99,7 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
             </div>
             {!isEdit && (
               <Field label="Password" error={errors.password} hint="Leave blank to generate a one-time password. They must change it at first sign-in.">
-                <Input type="text" autoComplete="off" value={v.password} error={!!errors.password} onChange={set("password")} />
+                <Input type="password" autoComplete="new-password" value={v.password} error={!!errors.password} onChange={set("password")} />
               </Field>
             )}
             <div className="border-t border-border pt-4 space-y-3">
@@ -108,6 +114,11 @@ export default function StaffFormDrawer({ open, staffId, roles, restrictableFiel
                   <p className="text-xs text-ink-muted">Pakistan time. Signed-in sessions are blocked outside these hours.</p>
                 </div>
               )}
+            </div>
+            <div className="border-t border-border pt-4 space-y-3">
+              <p className="text-sm font-semibold text-ink">Individual permissions</p>
+              <p className="text-xs text-ink-muted">Selected permissions can only narrow the role. Role limits always apply.</p>
+              <PermissionMatrix catalog={catalog} grants={v.permissionGrants} onChange={setPermissionGrants} readOnly={accessLocked} />
             </div>
             <div className="border-t border-border pt-4">
               <p className="text-sm text-ink mb-2">Hide these details from this person</p>
