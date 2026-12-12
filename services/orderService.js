@@ -495,7 +495,7 @@ async function changeStatus(ctx, id, status, note, scopes) {
         const liveReturn = await Return.exists({ orderId: order._id, status: { $in: ['Pending', 'Approved', 'Received', 'Refunded'] } }).session(session);
         if (!liveReturn) {
           await PurchaseReward.updateOne(
-            { orderId: order._id },
+            { orderId: order._id, storeId: order.storeId || 'main' },
             { $setOnInsert: { customerId: order.customerId, orderId: order._id, orderNumber: order.orderNumber, storeId: order.storeId || 'main', status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'purchase_delivery' } },
             { upsert: true, session, setDefaultsOnInsert: true },
           );
@@ -530,7 +530,7 @@ async function setPayment(ctx, id, { paymentStatus, reference }, scopes) {
       const liveReturn = await Return.exists({ orderId: o._id, status: { $in: ['Pending', 'Approved', 'Received', 'Refunded'] } }).session(session);
       if (!liveReturn) {
         await PurchaseReward.updateOne(
-          { orderId: o._id },
+          { orderId: o._id, storeId: o.storeId || 'main' },
           { $setOnInsert: { customerId: o.customerId, orderId: o._id, orderNumber: o.orderNumber, storeId: o.storeId || 'main', status: 'Unclaimed', issuedAt: new Date(), issuedBy: 'purchase_delivery' } },
           { upsert: true, session, setDefaultsOnInsert: true },
         );
