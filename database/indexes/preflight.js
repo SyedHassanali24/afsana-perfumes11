@@ -2,7 +2,7 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 const { connectDB } = require('../connection');
 const models = require('../models');
-const { duplicateKeyPipeline } = require('./preflightRules');
+const { duplicateKeyPipeline, oauthProviderDuplicatePipeline } = require('./preflightRules');
 
 const CHECKS = [
   // Non-sparse unique indexes must check every document: MongoDB indexes missing/null keys too.
