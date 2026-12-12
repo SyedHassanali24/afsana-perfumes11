@@ -10,7 +10,7 @@ function actionsFor(module) {
   return manager.grants.find((grant) => grant.module === module)?.actions || [];
 }
 
-test('manager can manage attendance but cannot manually alter attendance records', () => {
+test('manager can view, create and edit attendance records', () => {
   assert.deepEqual(actionsFor('employeeAttendance').sort(), ['create', 'edit', 'view']);
 });
 
