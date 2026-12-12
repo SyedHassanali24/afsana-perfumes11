@@ -44,7 +44,13 @@ function expectStatus(result, expected, label) {
 }
 
 async function cleanup() {
-  if (userId) await models.Session.deleteMany({ userId });
+  if (userId) {
+    await models.Session.deleteMany({ userId });
+    // Audit records are generated during the smoke test and must be removed
+    // with the disposable identity so the next read-only reference preflight
+    // does not report intentionally retained test-user history as an orphan.
+    await models.AuditLog.deleteMany({ userId });
+  }
   if (staffId) {
     await models.EmployeeAttendance.deleteMany({ staffId });
     await models.EmployeeLeaveRequest.deleteMany({ staffId });
