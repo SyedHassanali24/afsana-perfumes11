@@ -5,9 +5,9 @@ const models = require('../models');
 const { duplicateKeyPipeline } = require('./preflightRules');
 
 const CHECKS = [
-  ['users.email', models.User, { email: 1 }, { email: { $exists: true, $type: 'string', $ne: '' } }],
-  ['users.phone', models.User, { phone: 1 }, { phone: { $exists: true, $type: 'string', $ne: '' } }],
-  ['users.username', models.User, { username: 1 }, { username: { $exists: true, $type: 'string', $ne: '' } }],
+  ['users.email', models.User, { email: 1 }, { email: { $exists: true } }],
+  ['users.phone', models.User, { phone: 1 }, { phone: { $exists: true } }],
+  ['users.username', models.User, { username: 1 }, { username: { $exists: true } }],
   ['sessions.tokenHash', models.Session, { tokenHash: 1 }, { tokenHash: { $exists: true, $type: 'string', $ne: '' } }],
   ['permissions.key', models.Permission, { key: 1 }, { key: { $exists: true, $type: 'string', $ne: '' } }],
   ['roles.key', models.Role, { key: 1 }, { key: { $exists: true, $type: 'string', $ne: '' } }],
@@ -41,11 +41,11 @@ const CHECKS = [
   ['giftCards.code', models.GiftCard, { code: 1 }, { code: { $exists: true, $type: 'string', $ne: '' } }],
   ['settings.key/storeId', models.Setting, { key: 1, storeId: 1 }, { key: { $exists: true, $type: 'string', $ne: '' } }],
   ['orders.orderNumber', models.Order, { orderNumber: 1 }, { orderNumber: { $exists: true, $type: 'string', $ne: '' } }],
-  ['orders.idempotencyKey', models.Order, { idempotencyKey: 1 }, { idempotencyKey: { $exists: true, $type: 'string', $ne: '' } }],
+  ['orders.idempotencyKey', models.Order, { idempotencyKey: 1 }, { idempotencyKey: { $exists: true } }],
   ['returns.returnNumber', models.Return, { returnNumber: 1 }, { returnNumber: { $exists: true, $type: 'string', $ne: '' } }],
   ['payments.orderId', models.Payment, { orderId: 1 }, { orderId: { $exists: true, $ne: null } }],
   ['inventory.variantId', models.Inventory, { variantId: 1 }, { variantId: { $exists: true } }],
-  ['carts.customerId', models.Cart, { customerId: 1 }, { customerId: { $exists: true, $ne: null } }],
+  ['carts.customerId', models.Cart, { customerId: 1 }, { customerId: { $exists: true } }],
   ['purchaseOrders.poNumber', models.PurchaseOrder, { poNumber: 1 }, { poNumber: { $exists: true, $type: 'string', $ne: '' } }],
   // Unique indexes introduced by Employee & Agent Operations.
   ['employeeSalaryRules.store/staff/effectiveFrom', models.EmployeeSalaryRule, { storeId: 1, staffId: 1, effectiveFrom: 1 }, { staffId: { $exists: true, $ne: null }, effectiveFrom: { $exists: true } }],
