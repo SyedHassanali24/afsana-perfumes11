@@ -49,6 +49,7 @@ export default function StaffFormDrawer({ open, staffId, roles, catalog, restric
   const changeRole = (e) => { const roleId = e.target.value; const nextRole = roles.find((r) => r.id === roleId); setV((x) => ({ ...x, roleId, permissionGrants: (x.permissionGrants || []).filter((g) => (nextRole?.grants || []).some((r) => r.module === g.module && (g.actions || []).every((a) => (r.actions || []).includes(a)))), permissionGrantsDirty: x.permissionGrantsDirty })); };
   const toggle = (arr, item, on) => (on ? [...arr, item] : arr.filter((y) => y !== item));
   const accessLocked = meta.locked;
+  const selectedRoleGrants = roles?.find((r) => r.id === v.roleId)?.grants || [];
 
   const submit = (e) => {
     e.preventDefault(); setError("");
@@ -125,7 +126,7 @@ export default function StaffFormDrawer({ open, staffId, roles, catalog, restric
             <div className="border-t border-border pt-4 space-y-3">
               <p className="text-sm font-semibold text-ink">Individual permissions</p>
               <p className="text-xs text-ink-muted">Selected permissions can only narrow the role. Role limits always apply.</p>
-              <PermissionMatrix catalog={catalog} grants={v.permissionGrants} onChange={setPermissionGrants} readOnly={accessLocked} />
+              <PermissionMatrix catalog={catalog} grants={v.permissionGrants} roleGrants={selectedRoleGrants} onChange={setPermissionGrants} readOnly={accessLocked} />
             </div>
             <div className="border-t border-border pt-4">
               <p className="text-sm text-ink mb-2">Hide these details from this person</p>
