@@ -165,7 +165,7 @@ try {
       username: `preview.permission.${suffix}`,
       roleId: targetRole.id,
       permissionGrants: [{ module: 'dashboard', actions: ['view'], scope: dashboardGrant.scope || { kind: 'all', values: [] } }],
-      confirmPassword: password,
+      confirmPassword: ownerPassword,
     },
   });
   expectStatus(permissionStaff, 201, 'Create permission test staff');
