@@ -27,6 +27,6 @@ export function securityHeaders(headers = {}) {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    "Permissions-Policy": "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
   };
 }
