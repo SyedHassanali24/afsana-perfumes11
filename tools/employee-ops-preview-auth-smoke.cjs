@@ -291,7 +291,9 @@ try {
     await createDashboardView.click();
     assert.equal(await createDashboardView.getAttribute('aria-checked'), 'true', 'Dashboard View can be switched ON in the staff editor');
     await ownerPage.locator('#staff-form').getByLabel('Password').fill(uiStaffPassword);
-    await ownerPage.locator('#staff-form').getByRole('button', { name: 'Add staff', exact: true }).click();
+    const createButtons = ownerPage.getByRole('button', { name: 'Add staff', exact: true });
+    assert.ok(await createButtons.count() >= 2, 'Staff list and drawer footer must both expose the Add staff action');
+    await createButtons.last().click();
     const confirmCreate = ownerPage.locator('form[role="dialog"][aria-label="Confirm new staff member"]');
     try {
       await confirmCreate.waitFor({ state: 'visible', timeout: 8000 });
