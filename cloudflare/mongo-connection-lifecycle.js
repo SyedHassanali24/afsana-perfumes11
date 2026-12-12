@@ -33,12 +33,14 @@ export class MongoConnectionLifecycle {
     if (this.closing) return this.closing;
 
     // Publish the promise before yielding so another request waits for close.
-    const closing = Promise.resolve().then(() => this.closeConnection());
+    const closing = Promise.resolve()
+      .then(() => this.closeConnection())
+      .catch((error) => {
+        this.onCloseError(error);
+      });
     this.closing = closing;
     try {
       await closing;
-    } catch (error) {
-      this.onCloseError(error);
     } finally {
       if (this.closing === closing) this.closing = null;
     }
