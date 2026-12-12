@@ -8,7 +8,7 @@ test('database index preflight covers the project unique indexes and employee op
   const required = [
     'users.username', 'sessions.tokenHash', 'permissions.key', 'roles.key', 'staff.userId',
     'categories.slug', 'collections.slug', 'brands.slug', 'fragranceFamilies.slug',
-    'bundles.productId', 'shipments.orderId', 'abandonedCarts.cartId',
+    'bundles.productId', 'shipments.orderId', 'abandonedCarts.cartId', 'variants.productId', 'payments.orderId',
     'customerEmails.email/storeId', 'whatsAppRecipients.campaignId/phone',
     'offerLeads.email/storeId', 'offerLeads.phone/storeId', 'giftCards.code',
     'affiliatePartners.code/storeId', 'menus.key', 'pages.slug', 'emailTemplates.event',
