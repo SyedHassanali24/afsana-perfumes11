@@ -284,7 +284,7 @@ try {
       (role.grants || []).some((grant) => grant.module === 'dashboard' && (grant.actions || []).includes('view'))
     );
     assert.ok(dashboardRole, 'A selectable role with dashboard.view must exist for the staff-create UI test');
-    await ownerPage.locator('#staff-form').getByLabel('Role').selectOption(String(dashboardRole.id));
+    await ownerPage.locator('#staff-form select').first().selectOption(String(dashboardRole.id));
     const createDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
     await createDashboardView.waitFor({ state: 'visible', timeout: 15000 });
     assert.equal(await createDashboardView.getAttribute('aria-checked'), 'false', 'New UI staff permission starts OFF');
