@@ -272,8 +272,10 @@ try {
     await ownerPage.goto(baseUrl + '/admin/staff', { waitUntil: 'domcontentloaded', timeout: 60000 });
     await ownerPage.getByRole('heading', { name: 'Staff & access', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
     await ownerPage.getByRole('button', { name: 'Add staff', exact: true }).click();
-    await ownerPage.getByLabel('Full name').fill(uiStaffName);
-    await ownerPage.locator('#staff-form').getByRole('textbox', { name: /Username This is the employee/ }).fill(uiStaffUsername);
+    await ownerPage.locator('#staff-form input').nth(0).fill(uiStaffName);
+    assert.equal(await ownerPage.locator('#staff-form input').nth(0).inputValue(), uiStaffName, 'Full name input must retain the typed value');
+    await ownerPage.locator('#staff-form input').nth(1).fill(uiStaffUsername);
+    assert.equal(await ownerPage.locator('#staff-form input').nth(1).inputValue(), uiStaffUsername, 'Username input must retain the typed value');
     const assignableRoles = await ownerPage.evaluate(async () => {
       const response = await fetch('/api/staff/assignable-roles', { credentials: 'include' });
       const payload = await response.json();
@@ -290,7 +292,8 @@ try {
     assert.equal(await createDashboardView.getAttribute('aria-checked'), 'false', 'New UI staff permission starts OFF');
     await createDashboardView.click();
     assert.equal(await createDashboardView.getAttribute('aria-checked'), 'true', 'Dashboard View can be switched ON in the staff editor');
-    await ownerPage.locator('#staff-form').getByLabel('Password').fill(uiStaffPassword);
+    await ownerPage.locator('#staff-form input[type="password"]').fill(uiStaffPassword);
+    assert.equal(await ownerPage.locator('#staff-form input[type="password"]').inputValue(), uiStaffPassword, 'Password input must retain the typed value');
     const createButtons = ownerPage.getByRole('button', { name: 'Add staff', exact: true });
     assert.ok(await createButtons.count() >= 2, 'Staff list and drawer footer must both expose the Add staff action');
     await createButtons.last().click();
