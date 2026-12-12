@@ -33,6 +33,16 @@ test('escalation guard: you cannot hand out access you do not hold', () => {
   assert.equal(R.missingGrants(me, [g('products', ['view']), g('roles', ['edit'])]).length, 1);
 });
 
+test('individual permissions may narrow a role scope but may not widen it', () => {
+  const role = [g('customers', ['view'], 'cities', ['Karachi', 'Lahore'])];
+  assert.equal(R.grantCovered(role, g('customers', ['view'], 'cities', ['Karachi'])), true);
+  assert.equal(R.grantCovered(role, g('customers', ['view'], 'cities', ['Lahore', 'Karachi'])), true, 'scope value order must not matter');
+  assert.equal(R.grantCovered(role, g('customers', ['view'], 'cities', ['Karachi', 'Islamabad'])), false);
+  assert.equal(R.grantCovered(role, g('customers', ['view'], 'all')), false);
+  assert.equal(R.grantCovered([g('customers', ['view'])], g('customers', ['view'], 'assigned')), true, 'all role scope can be narrowed');
+  assert.equal(R.grantCovered(role, g('customers', ['edit'], 'cities', ['Karachi'])), false, 'role actions remain the ceiling');
+});
+
 test('editing a role: keeping existing access is not an escalation, adding new access is', () => {
   const old = [g('products', ['view', 'edit', 'delete']), g('orders', ['view'])];
   const next = [g('products', ['view', 'edit']), g('orders', ['view', 'changeStatus']), g('reviews', ['view'])];
