@@ -31,6 +31,10 @@ test('OAuth provider preflight checks cross-user duplicates without flagging sam
   const { oauthProviderDuplicatePipeline } = require('../database/indexes/preflightRules');
   const pipeline = oauthProviderDuplicatePipeline();
   assert.deepEqual(pipeline[0], { $unwind: '$oauthProviders' });
+  assert.deepEqual(pipeline[1].$match.$or, [
+    { 'oauthProviders.provider': { $exists: true } },
+    { 'oauthProviders.providerUserId': { $exists: true } },
+  ]);
   assert.deepEqual(pipeline[2].$group._id, {
     provider: '$oauthProviders.provider',
     providerUserId: '$oauthProviders.providerUserId',
