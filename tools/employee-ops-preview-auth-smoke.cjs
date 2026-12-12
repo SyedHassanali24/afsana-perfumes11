@@ -35,6 +35,7 @@ let ownerUserId;
 let ownerStaffId;
 let cookie;
 let managerCookie;
+let ownerCookie;
 
 async function request(path, { method = 'GET', body } = {}) {
   const headers = { accept: 'application/json' };
@@ -142,6 +143,7 @@ try {
   });
   expectStatus(ownerLogin, 200, 'Owner login for permission acceptance');
   cookie = (ownerLogin.headers.get('set-cookie') || '').split(';')[0];
+  ownerCookie = cookie;
   assert.match(cookie, /^afsana_staff=/, 'Owner login must issue the staff session cookie');
   const ownerMe = await request('/api/auth/me');
   expectStatus(ownerMe, 200, 'Authenticated Owner identity');
@@ -234,6 +236,36 @@ try {
     await page.screenshot({ path: 'artifacts/employee-ops-authenticated-manager.png', fullPage: true });
     await context.close();
     console.log('PASS: authenticated Manager browser session renders Employee Operations and Attendance & leave UI.');
+
+    await context.close();
+
+    // Exercise privileged payroll and commissions screens with the disposable Owner.
+    const ownerContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+    await ownerContext.addCookies([{
+      name: 'afsana_staff',
+      value: ownerCookie.slice('afsana_staff='.length),
+      url: baseUrl,
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Lax',
+    }]);
+    const ownerPage = await ownerContext.newPage();
+    ownerPage.on('pageerror', (error) => pageErrors.push({ role: 'owner', message: error.message }));
+    const ownerUiResponse = await ownerPage.goto(baseUrl + '/admin/agent-operations', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    assert.ok(ownerUiResponse && ownerUiResponse.status() < 400, 'Owner Agent Operations UI must load successfully');
+    await ownerPage.getByRole('heading', { name: 'Employee Operations' }).waitFor({ state: 'visible', timeout: 20000 });
+    const payrollTab = ownerPage.getByRole('button', { name: 'Fixed salary payroll', exact: true });
+    await payrollTab.waitFor({ state: 'visible', timeout: 15000 });
+    await payrollTab.click();
+    await ownerPage.getByRole('heading', { name: 'Fixed salary payroll', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+    const commissionsTab = ownerPage.getByRole('button', { name: 'Commissions & payroll', exact: true });
+    await commissionsTab.waitFor({ state: 'visible', timeout: 15000 });
+    await commissionsTab.click();
+    await ownerPage.getByRole('heading', { name: 'Commissions & payroll', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(pageErrors.length, 0, 'Manager and Owner Employee Operations UI must not produce uncaught browser errors');
+    await ownerPage.screenshot({ path: 'artifacts/employee-ops-authenticated-owner-payroll.png', fullPage: true });
+    await ownerContext.close();
+    console.log('PASS: authenticated Owner browser session renders Fixed salary payroll and Commissions & payroll UI.');
   } finally {
     await browser.close();
   }
