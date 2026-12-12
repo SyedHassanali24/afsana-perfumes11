@@ -19,7 +19,7 @@ const timelineSchema = new Schema({
 
 const orderSchema = new Schema({
   orderNumber: { type: String, required: true, unique: true },
-  customerId: { type: ObjectId, ref: 'Customer', index: true }, // null allowed for guest checkout
+  customerId: { type: ObjectId, ref: 'Customer' }, // null allowed for guest checkout
   customer: { name: String, phone: String, email: String },       // snapshot at purchase time
   whatsappOrderUpdatesOptIn: { type: Boolean, default: false },
   whatsappOrderUpdatesConsentAt: Date,
