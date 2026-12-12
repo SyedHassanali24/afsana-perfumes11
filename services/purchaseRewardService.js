@@ -196,7 +196,7 @@ async function verifyActivation({ orderNumber, email, otp }) {
     const [coupon30, coupon15] = await Coupon.create([
       { code: 'AF30-' + suffix(), type: 'percentage', value: 30, minOrder: 0, usageLimit: 1, perCustomerLimit: 1, customerIds: [order.customerId], startsAt: now, expiresAt: day30, isActive: true, storeId: current.storeId || 'main' },
       { code: 'AF15-' + suffix(), type: 'percentage', value: 15, minOrder: 0, usageLimit: 1, perCustomerLimit: 1, customerIds: [order.customerId], startsAt: day30, expiresAt, isActive: true, storeId: current.storeId || 'main' },
-    ], { session });
+    ], { session, ordered: true });
 
     current.status = 'Active';
     current.activatedAt = now;
