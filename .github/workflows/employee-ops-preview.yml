@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   deploy-preview:
-    if: github.ref == 'refs/heads/feat/employee-business-operations'
+    if: (github.event_name == 'pull_request' && github.head_ref == 'feat/employee-business-operations') || github.ref == 'refs/heads/feat/employee-business-operations'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
