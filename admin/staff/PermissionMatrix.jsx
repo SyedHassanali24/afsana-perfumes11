@@ -99,9 +99,11 @@ const TONES = {
  * Visual permission cards with one accessible on/off switch per action.
  * Server authorization remains authoritative; the client only controls the editor UX.
  */
-export default function PermissionMatrix({ catalog, grants, onChange, readOnly }) {
+export default function PermissionMatrix({ catalog, grants, roleGrants, onChange, readOnly }) {
   const { can } = useAuth();
   const forModule = (m) => grants.filter((g) => g.module === m);
+  const roleForModule = (m) => (roleGrants || []).filter((g) => g.module === m);
+  const roleAllowsAction = (m, action) => !Array.isArray(roleGrants) || roleForModule(m).some((g) => (g.actions || []).includes(action));
   const actionsOf = (m) => new Set(forModule(m).flatMap((g) => g.actions));
   const DEFAULT_ASSIGNED_SCOPE_MODULES = new Set([
     "agentInventory", "agentSales", "stockTransfers", "franchises", "franchiseSupplies",
@@ -132,7 +134,7 @@ export default function PermissionMatrix({ catalog, grants, onChange, readOnly }
     workCalendar: [["all", "All calendar records"]],
     businessPeriods: [["all", "All business periods"]],
   };
-  const scopeOptionsFor = (module) => SCOPE_OPTIONS_BY_MODULE[module] || GENERAL_SCOPE_OPTIONS;
+  const scopeOptionsFor = (module) => {\n    const ceiling = roleForModule(module)[0]?.scope;\n    if (ceiling && ceiling.kind !== "all") {\n      const available = (SCOPE_OPTIONS_BY_MODULE[module] || GENERAL_SCOPE_OPTIONS).filter(([key]) => key === ceiling.kind);\n      return available.length ? available : [[ceiling.kind, human(ceiling.kind)]];\n    }\n    return SCOPE_OPTIONS_BY_MODULE[module] || GENERAL_SCOPE_OPTIONS;\n  };
   const scopeOf = (m) => forModule(m)[0]?.scope || {
     kind: DEFAULT_ASSIGNED_SCOPE_MODULES.has(m) ? "assigned" : "all",
     values: [],
@@ -147,12 +149,12 @@ export default function PermissionMatrix({ catalog, grants, onChange, readOnly }
     if (on) next.add(a); else next.delete(a);
     write(m, [...next], scopeOf(m));
   };
-  const setScope = (m, kind) => write(m, [...actionsOf(m)], { kind, values: [] });
+  const setScope = (m, kind) => {\n    const ceiling = roleForModule(m)[0]?.scope;\n    const safeKind = ceiling && ceiling.kind !== "all" ? ceiling.kind : kind;\n    write(m, [...actionsOf(m)], { kind: safeKind, values: safeKind === kind ? [] : (ceiling?.values || []) });\n  };
   const highRisk = new Set(catalog?.highRisk || []);
   const allowedActions = (m) => {
     const existing = [...actionsOf(m)];
     const base = ACTIONS_BY_MODULE[m] || ["view", "create", "edit", "delete", "export"];
-    return [...new Set([...base, ...existing])].filter((a) => (catalog?.actions || []).includes(a));
+    return [...new Set([...base, ...existing])].filter((a) => (catalog?.actions || []).includes(a) && roleAllowsAction(m, a));
   };
   const isChecked = (m, a) => actionsOf(m).has(a);
   const hasAny = (m) => actionsOf(m).size > 0;
