@@ -26,6 +26,9 @@ const email = `${username}@example.invalid`;
 const password = `Preview-${crypto.randomBytes(18).toString('base64url')}9A`;
 const managerDeviceId = `preview-manager-device-${crypto.randomBytes(24).toString('hex')}`;
 const ownerDeviceId = `preview-owner-device-${crypto.randomBytes(24).toString('hex')}`;
+const uiStaffUsername = `preview.ui.${suffix}`;
+const uiStaffName = `AFSANA Preview UI Staff ${suffix}`;
+const uiStaffPassword = `Preview-UI-${crypto.randomBytes(18).toString('base64url')}9A`;
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 let userId;
 let staffId;
@@ -54,6 +57,19 @@ function expectStatus(result, expected, label) {
 }
 
 async function cleanup() {
+  const uiStaffUser = await models.User.findOne({ username: uiStaffUsername }).select('_id');
+  if (uiStaffUser) {
+    const uiStaff = await models.Staff.findOne({ userId: uiStaffUser._id }).select('_id');
+    await models.Session.deleteMany({ userId: uiStaffUser._id });
+    if (uiStaff) {
+      await models.EmployeeAttendance.deleteMany({ staffId: uiStaff._id });
+      await models.EmployeeLeaveRequest.deleteMany({ staffId: uiStaff._id });
+      await models.EmployeeLeaveBalance.deleteMany({ staffId: uiStaff._id });
+      await models.EmployeeShiftAssignment.deleteMany({ staffId: uiStaff._id });
+      await models.Staff.updateOne({ _id: uiStaff._id }, { $set: { status: 'Disabled' } });
+    }
+    await models.User.updateOne({ _id: uiStaffUser._id }, { $set: { status: 'Disabled' }, $inc: { authVersion: 1 } });
+  }
   if (userId) {
     await models.Session.deleteMany({ userId });
   }
@@ -237,8 +253,6 @@ try {
     await context.close();
     console.log('PASS: authenticated Manager browser session renders Employee Operations and Attendance & leave UI.');
 
-    await context.close();
-
     // Exercise privileged payroll and commissions screens with the disposable Owner.
     const ownerContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     await ownerContext.addCookies([{
@@ -254,6 +268,42 @@ try {
     const ownerUiResponse = await ownerPage.goto(baseUrl + '/admin/agent-operations', { waitUntil: 'domcontentloaded', timeout: 60000 });
     assert.ok(ownerUiResponse && ownerUiResponse.status() < 400, 'Owner Agent Operations UI must load successfully');
     await ownerPage.getByRole('heading', { name: 'Employee Operations' }).waitFor({ state: 'visible', timeout: 20000 });
+    // Exercise the real staff creation and permission-toggle UI with Owner access.
+    await ownerPage.goto(baseUrl + '/admin/staff', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await ownerPage.getByRole('heading', { name: 'Staff & access', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await ownerPage.getByRole('button', { name: 'Add staff', exact: true }).click();
+    await ownerPage.getByLabel('Full name').fill(uiStaffName);
+    await ownerPage.getByLabel('Username').fill(uiStaffUsername);
+    await ownerPage.getByLabel('Role').selectOption({ index: 1 });
+    const createDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
+    await createDashboardView.waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(await createDashboardView.getAttribute('aria-checked'), 'false', 'New UI staff permission starts OFF');
+    await createDashboardView.click();
+    assert.equal(await createDashboardView.getAttribute('aria-checked'), 'true', 'Dashboard View can be switched ON in the staff editor');
+    await ownerPage.locator('#staff-form').getByLabel('Password').fill(uiStaffPassword);
+    await ownerPage.getByRole('button', { name: 'Add staff', exact: true }).last().click();
+    await ownerPage.getByRole('status').filter({ hasText: 'Staff member added.' }).waitFor({ state: 'visible', timeout: 20000 });
+    await ownerPage.getByText(uiStaffName, { exact: true }).click();
+    await ownerPage.getByRole('button', { name: 'Edit', exact: true }).click();
+    const editDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
+    await editDashboardView.waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(await editDashboardView.getAttribute('aria-checked'), 'true', 'Saved ON permission reloads in the staff editor');
+    await editDashboardView.click();
+    assert.equal(await editDashboardView.getAttribute('aria-checked'), 'false', 'Dashboard View can be switched OFF in the staff editor');
+    await ownerPage.getByRole('button', { name: 'Save changes', exact: true }).click();
+    const confirmChanges = ownerPage.getByRole('dialog', { name: 'Confirm changes' });
+    await confirmChanges.getByLabel('Your password').fill(ownerPassword);
+    await confirmChanges.getByRole('button', { name: 'Save', exact: true }).click();
+    await ownerPage.getByRole('status').filter({ hasText: 'Changes saved.' }).waitFor({ state: 'visible', timeout: 20000 });
+    await ownerPage.getByText(uiStaffName, { exact: true }).click();
+    await ownerPage.getByRole('button', { name: 'Edit', exact: true }).click();
+    const reloadedDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
+    await reloadedDashboardView.waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(await reloadedDashboardView.getAttribute('aria-checked'), 'false', 'Saved OFF permission persists after closing and reopening the editor');
+    await ownerPage.screenshot({ path: 'artifacts/employee-ops-staff-permissions-ui.png', fullPage: true });
+    console.log('PASS: Owner browser UI creates staff and persists individual permission ON/OFF through save and reload.');
+    await ownerPage.getByRole('button', { name: 'Close', exact: true }).click();
+
     const payrollTab = ownerPage.getByRole('button', { name: 'Fixed salary payroll', exact: true });
     await payrollTab.waitFor({ state: 'visible', timeout: 15000 });
     await payrollTab.click();
