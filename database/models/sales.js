@@ -125,7 +125,7 @@ refundSchema.index({ createdAt: -1 });
 storeScoped(refundSchema);
 
 const cartSchema = new Schema({
-  customerId: { type: ObjectId, ref: 'Customer', index: true },
+  customerId: { type: ObjectId, ref: 'Customer' },
   guestToken: { type: String, index: true },
   items: [{ productId: ObjectId, variantId: ObjectId, quantity: { type: Number, min: 1 } }],
   couponCode: String,
