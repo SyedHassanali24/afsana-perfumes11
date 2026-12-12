@@ -162,7 +162,7 @@ try {
     method: 'POST',
     body: {
       name: 'AFSANA Preview Permission Test',
-      username: `preview.permission.${suffix}`,
+      username: `preview.perm.${suffix}`,
       roleId: targetRole.id,
       permissionGrants: [{ module: 'dashboard', actions: ['view'], scope: dashboardGrant.scope || { kind: 'all', values: [] } }],
       confirmPassword: ownerPassword,
