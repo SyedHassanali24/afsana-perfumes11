@@ -72,6 +72,77 @@ export const analyticsApi = {
   security: () => api('/analytics/security'), // -> { security: { activeSessions, lockedAccounts, failedAccounts, recentSessions } }
 };
 
+
+export const employeeOpsApi = {
+  catalog: () => api('/agent-operations/catalog'),
+  stock: (query) => api('/agent-operations/stock', { query }),
+  stockMovements: (query) => api('/agent-operations/stock/movements', { query }),
+  reconcileStock: (body) => api('/agent-operations/stock/reconcile', { method: 'POST', body }),
+  stockRequests: (query) => api('/agent-operations/stock-requests', { query }),
+  requestStock: (body) => api('/agent-operations/stock-requests', { method: 'POST', body }),
+  reviewStockRequest: (id, body) => api(`/agent-operations/stock-requests/${id}/review`, { method: 'PATCH', body }),
+  sales: (query) => api('/agent-operations/sales', { query }),
+  createSale: (body) => api('/agent-operations/sales', { method: 'POST', body }),
+  monthlyReport: (query) => api('/agent-operations/reports/monthly', { query }),
+  employees: () => api('/agent-operations/directory'),
+  transfers: (query) => api('/agent-operations/transfers', { query }),
+  createTransfer: (body) => api('/agent-operations/transfers', { method: 'POST', body }),
+  decideTransfer: (id, body) => api(`/agent-operations/transfers/${id}/decision`, { method: 'PATCH', body }),
+  receiveTransfer: (id, body) => api(`/agent-operations/transfers/${id}/receive`, { method: 'PATCH', body }),
+  franchises: (query) => api('/agent-operations/franchises', { query }),
+  createFranchise: (body) => api('/agent-operations/franchises', { method: 'POST', body }),
+  franchiseSupplies: (query) => api('/agent-operations/franchise-supplies', { query }),
+  createFranchiseSupply: (body) => api('/agent-operations/franchise-supplies', { method: 'POST', body }),
+  addFranchisePayment: (id, body) => api(`/agent-operations/franchise-supplies/${id}/payments`, { method: 'POST', body }),
+  rooms: () => api('/agent-operations/team/rooms'),
+  teamDirectory: () => api('/agent-operations/team/directory'),
+  createRoom: (body) => api('/agent-operations/team/rooms', { method: 'POST', body }),
+  messages: (id, query) => api(`/agent-operations/team/rooms/${id}/messages`, { query }),
+  postMessage: (id, body) => api(`/agent-operations/team/rooms/${id}/messages`, { method: 'POST', body }),
+  pinMessage: (id, pinned) => api(`/agent-operations/team/messages/${id}/pin`, { method: 'PATCH', body: { pinned } }),
+  closedPeriods: () => api('/agent-operations/periods'),
+  closePeriod: (period, body) => api(`/agent-operations/periods/${period}/close`, { method: 'POST', body }),
+};
+
+export const employeePayrollApi = {
+  overview: () => api('/employee-payroll/overview'),
+  payments: (period) => api('/employee-payroll/payments', { query: period ? { period } : {} }),
+  createSalaryRule: (body) => api('/employee-payroll/rules', { method: 'POST', body }),
+  generateRun: (period, body) => api(`/employee-payroll/runs/${period}/generate`, { method: 'POST', body }),
+  updateAdjustment: (period, staffId, body) => api(`/employee-payroll/runs/${period}/items/${staffId}`, { method: 'PATCH', body }),
+  approveRun: (period, body) => api(`/employee-payroll/runs/${period}/approve`, { method: 'POST', body }),
+  recordPayment: (period, body) => api(`/employee-payroll/runs/${period}/payments`, { method: 'POST', body }),
+};
+
+export const employeeAttendanceApi = {
+  attendance: (query) => api('/employee-attendance/attendance', { query }),
+  checkIn: () => api('/employee-attendance/attendance/check-in', { method: 'POST', body: {} }),
+  checkOut: () => api('/employee-attendance/attendance/check-out', { method: 'POST', body: {} }),
+  recordAttendance: (body) => api('/employee-attendance/attendance/records', { method: 'POST', body }),
+  leaves: (query) => api('/employee-attendance/leave', { query }),
+  requestLeave: (body) => api('/employee-attendance/leave', { method: 'POST', body }),
+  reviewLeave: (id, body) => api(`/employee-attendance/leave/${id}/review`, { method: 'PATCH', body }),
+  cancelLeave: (id) => api(`/employee-attendance/leave/${id}/cancel`, { method: 'POST', body: {} }),
+  balances: (query) => api('/employee-attendance/leave/balances', { query }),
+  saveBalance: (body) => api('/employee-attendance/leave/balances', { method: 'PUT', body }),
+  holidays: (query) => api('/employee-attendance/holidays', { query }),
+  createHoliday: (body) => api('/employee-attendance/holidays', { method: 'POST', body }),
+  updateHoliday: (id, body) => api(`/employee-attendance/holidays/${id}`, { method: 'PATCH', body }),
+  shifts: (query) => api('/employee-attendance/shifts', { query }),
+  createShift: (body) => api('/employee-attendance/shifts', { method: 'POST', body }),
+  assignShift: (body) => api('/employee-attendance/shifts/assign', { method: 'POST', body }),
+  endShiftAssignment: (id, body) => api(`/employee-attendance/shifts/assignments/${id}`, { method: 'PATCH', body }),
+};
+
+export const agentCommissionsApi = {
+  rules: () => api('/agent-commissions/rules'),
+  createRule: (body) => api('/agent-commissions/rules', { method: 'POST', body }),
+  updateRule: (id, body) => api(`/agent-commissions/rules/${id}`, { method: 'PATCH', body }),
+  ledger: (query) => api('/agent-commissions/ledger', { query }),
+  settlements: (query) => api('/agent-commissions/settlements', { query }),
+  settle: (body) => api('/agent-commissions/settlements', { method: 'POST', body }),
+};
+
 // ---- Phase 4: team & access (all writes need confirmPassword) ----
 export const staffApi = {
   list: (query) => api('/staff', { query }),

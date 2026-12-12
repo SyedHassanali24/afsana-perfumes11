@@ -18,18 +18,7 @@ async function seedAccess() {
   await M.Permission.bulkWrite(perms);
 
   // 2) system roles (grants are editable later from Roles UI, except Owner)
-  const all = (actions = C.ACTIONS, mods = C.MODULES) => mods.map((module) => ({ module, actions, scope: { kind: 'all' } }));
-  const sensitive = ['roles', 'permissions', 'security', 'backup', 'accessScope', 'temporaryAccess', 'settings', 'payments'];
-  const ops = ['dashboard','products','inventory','orders','shipping','returns','customers','reviews','coupons','notifications'];
-  const roles = [
-    { key: 'owner', name: 'Owner', level: C.ROLE_LEVEL.owner, isUnrestricted: true, grants: [] },
-    { key: 'super_admin', name: 'Super Admin', level: C.ROLE_LEVEL.superAdmin, grants: all() },
-    { key: 'admin', name: 'Admin', level: C.ROLE_LEVEL.admin, grants: all(C.ACTIONS, C.MODULES.filter((x) => !sensitive.includes(x))) },
-    { key: 'manager', name: 'Manager', level: C.ROLE_LEVEL.manager, deniedFields: ['product.costPrice', 'order.profit'],
-      grants: all(['view', 'create', 'edit', 'changeStatus'], ops) },
-    { key: 'staff', name: 'Staff', level: C.ROLE_LEVEL.staff, deniedFields: ['product.costPrice', 'order.profit', 'customer.address'],
-      grants: all(['view'], ['dashboard', 'orders', 'products']) },
-  ];
+  const roles = require('./roleDefaults')(C);
   for (const r of roles) await M.Role.updateOne({ key: r.key }, { $set: { ...r, isSystem: true } }, { upsert: true });
 
   // 3) owner account

@@ -1,0 +1,190 @@
+name: AFSANA Employee Operations Isolated Preview
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: afsana-employee-ops-isolated-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    if: (github.event_name == 'pull_request' && github.head_ref == 'feat/employee-business-operations') || github.ref == 'refs/heads/feat/employee-business-operations'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout employee operations branch
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --include=dev --ignore-scripts
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build static assets
+        env:
+          # Official Cloudflare Turnstile test sitekey; scoped to Preview build only.
+          VITE_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+        run: npm run build
+
+      - name: Deploy a new isolated Cloudflare Worker Preview
+        id: preview_deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: eb104cb2498331e8ace489bbf746dc15
+        shell: bash
+        run: |
+          set -o pipefail
+          LOG_FILE="$RUNNER_TEMP/wrangler-preview.log"
+          # Each isolated Preview gets a fresh, masked JWT signing secret. Never reuse production credentials.
+          PREVIEW_JWT_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$PREVIEW_JWT_SECRET"
+          ./node_modules/.bin/wrangler preview --config cloudflare/wrangler.toml --name afsana-employee-ops-verification --var "JWT_SECRET:$PREVIEW_JWT_SECRET" 2>&1 | tee "$LOG_FILE"
+          unset PREVIEW_JWT_SECRET
+          UNIQUE_URL="$(awk -F': ' '/Unique Deployment URL:/ { print $2 }' "$LOG_FILE" | tail -n 1 | tr -d '\r')"
+          if [ -z "$UNIQUE_URL" ]; then
+            echo "Could not identify Wrangler's unique Preview deployment URL."
+            exit 1
+          fi
+          echo "preview_url=$UNIQUE_URL" >> "$GITHUB_OUTPUT"
+          echo "Using exact Preview deployment URL: $UNIQUE_URL"
+
+      - name: Verify Preview MongoDB is connected to the isolated staging database
+        env:
+          PREVIEW_URL: ${{ steps.preview_deploy.outputs.preview_url }}
+        run: |
+          node --input-type=module <<'NODE'
+          const url = `${process.env.PREVIEW_URL}/api/health/mongodb`;
+          let last = { status: 0, body: {} };
+          for (let attempt = 1; attempt <= 6; attempt += 1) {
+            try {
+              const response = await fetch(url, { headers: { accept: "application/json" } });
+              const body = await response.json().catch(() => ({}));
+              last = { status: response.status, body };
+              const correctDatabase = body.database === "afsana_preview_employee_ops";
+              if (response.ok && body.success === true && body.connected === true && correctDatabase) {
+                console.log("PASS: Preview MongoDB is connected to afsana_preview_employee_ops.");
+                process.exit(0);
+              }
+              // A fresh unique Preview hostname can take a short time to propagate.
+              if (attempt < 6 && (response.status === 404 || response.status >= 500)) {
+                console.log(`Preview endpoint not ready yet (HTTP ${response.status}); retry ${attempt}/6.`);
+                await new Promise(resolve => setTimeout(resolve, 5000));
+                continue;
+              }
+            } catch (error) {
+              last = { status: 0, body: { errorName: error?.name || "FetchError" } };
+              if (attempt < 6) {
+                console.log(`Preview request not ready yet; retry ${attempt}/6.`);
+                await new Promise(resolve => setTimeout(resolve, 5000));
+                continue;
+              }
+            }
+            break;
+          }
+          const body = last.body || {};
+          console.error("Preview MongoDB verification failed", {
+            status: last.status,
+            success: body.success === true,
+            connected: body.connected === true,
+            databaseMatchesStaging: body.database === "afsana_preview_employee_ops",
+            diagnostic: body.diagnostic || null,
+            errorName: body.errorName || null,
+            errorCode: body.errorCode || null,
+            errorSyscall: body.errorSyscall || null
+          });
+          process.exit(1);
+          NODE
+
+      - name: Run read-only staging index and reference preflight
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_PREVIEW_URI }}
+          MONGODB_DB_NAME: afsana_preview_employee_ops
+        run: |
+          if [ -z "$MONGODB_URI" ]; then
+            echo "::error::Missing GitHub Actions secret MONGODB_PREVIEW_URI. Add staging-only Atlas credentials under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          npm run db:indexes:preflight
+
+      - name: Sync missing indexes in isolated staging only
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_PREVIEW_URI }}
+          MONGODB_DB_NAME: afsana_preview_employee_ops
+        run: npm run db:indexes
+
+      - name: Smoke-test Employee Operations route and authentication guards
+        env:
+          PREVIEW_URL: ${{ steps.preview_deploy.outputs.preview_url }}
+        run: |
+          node --input-type=module <<'NODE'
+          const paths = [
+            "/api/agent-operations/stock",
+            "/api/employee-attendance/attendance",
+            "/api/employee-payroll/overview",
+            "/api/staff"
+          ];
+          const failures = [];
+          for (const path of paths) {
+            const response = await fetch(`${process.env.PREVIEW_URL}${path}`, {
+              headers: { accept: "application/json" }
+            });
+            const body = await response.json().catch(() => ({}));
+            const code = body?.error?.code || body?.errors?.[0]?.code || null;
+            if ([401, 403].includes(response.status)) {
+              console.log(`PASS: ${path} rejects unauthenticated access (HTTP ${response.status}).`);
+              continue;
+            }
+            failures.push({ path, status: response.status, code });
+          }
+          if (failures.length) {
+            console.error("Employee Operations authentication guard verification failed:", failures);
+            console.error("Only HTTP 401/403 counts as verified. Rate limiting (429) is not an auth pass.");
+            process.exit(1);
+          }
+          console.log(`PASS: independently verified unauthenticated rejection on all ${paths.length} Employee Operations routes.`);
+          NODE
+
+      - name: Install Chromium for isolated browser acceptance
+        run: |
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install --with-deps chromium
+
+      - name: Run authenticated Manager acceptance smoke test and clean up test data
+        env:
+          PREVIEW_URL: ${{ steps.preview_deploy.outputs.preview_url }}
+          MONGODB_URI: ${{ secrets.MONGODB_PREVIEW_URI }}
+          MONGODB_DB_NAME: afsana_preview_employee_ops
+        run: node tools/employee-ops-preview-auth-smoke.cjs
+
+      - name: Verify desktop and mobile Preview rendering
+        env:
+          PREVIEW_URL: ${{ steps.preview_deploy.outputs.preview_url }}
+        run: |
+          mkdir -p artifacts
+          node tools/employee-ops-preview-browser.cjs
+
+      - name: Upload isolated Preview browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: afsana-employee-ops-preview-browser-screenshots
+          path: artifacts/*.png
+          if-no-files-found: ignore
+          retention-days: 7

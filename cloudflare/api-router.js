@@ -1,5 +1,11 @@
+import { getMongoDatabaseConfig } from "./mongodb.js";
+
 const handlerLoaders = {
   account: () => import("./api/account/index.js"),
+  "agent-operations": () => import("./api/agent-operations/index.js"),
+  "agent-commissions": () => import("./api/agent-commissions/index.js"),
+  "employee-payroll": () => import("./api/employee-payroll/index.js"),
+  "employee-attendance": () => import("./api/employee-attendance/index.js"),
   ai: () => import("./api/ai/index.js"),
   analytics: () => import("./api/analytics/index.js"),
   audit: () => import("./api/audit/index.js"),
@@ -134,10 +140,15 @@ function responseFromCloudflare(result) {
 export async function onRequest(context) {
   const { request, params, env } = context;
 
+  // Resolve the database credentials through the same fail-closed guard used by
+  // the MongoDB Durable Object health path. Preview API handlers must use only
+  // MONGODB_PREVIEW_URI and its isolated database, never the production fallback.
+  const mongoConfig = getMongoDatabaseConfig(env);
+
   // Populate Node-style environment before loading function modules. In production,
   // use the local isolate limiter only when no shared Redis credentials are configured.
-  process.env.MONGODB_URI = env.MONGODB_URI || "";
-  process.env.MONGODB_DB_NAME = env.MONGODB_DB_NAME || "afsana_live";
+  process.env.MONGODB_URI = mongoConfig.uri || "";
+  process.env.MONGODB_DB_NAME = mongoConfig.dbName;
   process.env.JWT_SECRET = env.JWT_SECRET || "";
   process.env.SITE_URL = env.SITE_URL || new URL(request.url).origin;
   process.env.ALLOWED_ORIGINS = env.ALLOWED_ORIGINS || new URL(request.url).origin;
@@ -172,9 +183,10 @@ export async function onRequest(context) {
   process.env.WHATSAPP_ORDER_TEMPLATE_LANGUAGE = env.WHATSAPP_ORDER_TEMPLATE_LANGUAGE || "en_US";
 
   if (env.COOKIE_SAMESITE) process.env.COOKIE_SAMESITE = env.COOKIE_SAMESITE;
-  if (!process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
-    process.env.RATE_LIMIT_FAIL_OPEN = env.RATE_LIMIT_FAIL_OPEN || "true";
-  }
+  // Pass the explicit Preview/Production policy through even when Redis credentials
+  // exist: a configured but unavailable Redis must honor the environment's fallback
+  // setting rather than silently defaulting to fail-closed in the API middleware.
+  process.env.RATE_LIMIT_FAIL_OPEN = env.RATE_LIMIT_FAIL_OPEN || "true";
 
   const pathParts = Array.isArray(params.path) ? params.path : [params.path].filter(Boolean);
   const group = pathParts[0];

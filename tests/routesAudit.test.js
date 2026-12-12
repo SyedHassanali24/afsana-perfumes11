@@ -38,6 +38,7 @@ for (const d of dirs) {
 const STAFF_NO_PERMISSION = new Set([
   'notifications GET /admin', 'notifications POST /admin/read-all', 'notifications POST /admin/:id/read',
   'permissions GET /catalog',   // static labels only
+  'analytics GET /insights',   // handler enforces one of the four analytics-specific view permissions
   'media POST /admin',          // checks "can upload for any content module" inside the handler
   'media POST /profile',        // signed-in staff may upload their own avatar only
 ]);
@@ -114,4 +115,48 @@ test('public checkout requires server-side Turnstile verification', () => {
   const checkout = (groups.orders?.routes || []).find((route) => route.method === 'POST' && route.path === '/');
   assert.ok(checkout, 'public checkout route must exist');
   assert.equal(checkout.turnstileAction, 'checkout');
+});
+
+test('agent stock reconciliation requires manageStock permission and reauthentication', () => {
+  const route = (groups['agent-operations']?.routes || []).find((item) => item.method === 'POST' && item.path === '/stock/reconcile');
+  assert.ok(route);
+  assert.deepEqual(route.permission, ['agentInventory', 'manageStock']);
+  assert.equal(route.reauth, true);
+  assert.ok(route.body);
+});
+
+test('incoming stock receipt uses its own receive permission', () => {
+  const route = (groups['agent-operations']?.routes || []).find((item) => item.method === 'PATCH' && item.path === '/transfers/:id/receive');
+  assert.ok(route);
+  assert.deepEqual(route.permission, ['stockTransfers', 'receive']);
+});
+
+test('stock movement history is protected by agent inventory view access', () => {
+  const route = (groups['agent-operations']?.routes || []).find((item) => item.method === 'GET' && item.path === '/stock/movements');
+  assert.ok(route);
+  assert.deepEqual(route.permission, ['agentInventory', 'view']);
+  assert.ok(route.query);
+});
+
+test('HR balance, holiday and shift write routes require the correct permissions and password reauthentication', () => {
+  const routes = groups['employee-attendance']?.routes || [];
+  const by = (method, path) => routes.find((route) => route.method === method && route.path === path);
+  const cases = [
+    ['PUT', '/leave/balances', ['leaveBalances', 'edit']],
+    ['POST', '/holidays', ['workCalendar', 'create']],
+    ['PATCH', '/holidays/:id', ['workCalendar', 'edit']],
+    ['POST', '/shifts', ['shiftSchedules', 'create']],
+    ['POST', '/shifts/assign', ['shiftSchedules', 'edit']],
+    ['PATCH', '/shifts/assignments/:id', ['shiftSchedules', 'edit']],
+  ];
+  for (const [method, path, permission] of cases) {
+    const route = by(method, path);
+    assert.ok(route, `missing HR route: ${method} ${path}`);
+    assert.deepEqual(route.permission, permission);
+    assert.equal(route.reauth, true);
+    assert.ok(route.body);
+  }
+  assert.ok(by('GET', '/leave/balances')?.query);
+  assert.ok(by('GET', '/holidays')?.query);
+  assert.ok(by('GET', '/shifts')?.query);
 });

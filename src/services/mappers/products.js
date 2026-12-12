@@ -14,11 +14,11 @@ export const EMPTY_FORM = {
   familyId: '', gender: '', concentration: '', notesTop: '', notesHeart: '', notesBase: '',
   collectionIds: [], images: [], // images: [{ url, alt, kind }]  (first = main picture)
   // create-only: first size
-  sizeMl: '50', variantSku: '', price: '', salePrice: '', stock: '0',
+  sizeMl: '50', variantSku: '', variantBarcode: '', price: '', salePrice: '', stock: '0',
 };
 
 const variantsToForm = (variants) => variants.map((v) => ({
-  id: v._id, label: v.label, sizeMl: v.sizeMl, sku: v.sku,
+  id: v._id, label: v.label, sizeMl: v.sizeMl, sku: v.sku, barcode: v.barcode || '', originalBarcode: v.barcode || '',
   price: String(v.price ?? ''), salePrice: v.salePrice ? String(v.salePrice) : '',
   stock: v.stock?.current ?? 0, reserved: v.stock?.reserved ?? 0,
   original: { price: v.price ?? 0, salePrice: v.salePrice || 0 },
@@ -65,6 +65,7 @@ export const toCreatePayload = (f) => ({
   content: { shortDescription: f.shortDescription.trim() },
   variants: [{
     sku: (f.variantSku.trim() || `${f.sku.trim()}-${f.sizeMl}`),
+    ...(f.variantBarcode.trim() ? { barcode: f.variantBarcode.trim() } : {}),
     sizeMl: Number(f.sizeMl), price: Number(f.price),
     ...(optNum(f.salePrice) ? { salePrice: Number(f.salePrice) } : {}),
     stock: Number(f.stock || 0),
@@ -82,13 +83,16 @@ export const toPatchPayload = (f, base) => ({
 
 // form -> POST /products/admin/:id/variants
 export const toVariantPayload = (v, productSku) => ({
-  sku: (v.sku.trim() || `${productSku}-${v.sizeMl}`), sizeMl: Number(v.sizeMl), price: Number(v.price),
+  sku: (v.sku.trim() || `${productSku}-${v.sizeMl}`), ...(v.barcode?.trim() ? { barcode: v.barcode.trim() } : {}), sizeMl: Number(v.sizeMl), price: Number(v.price),
   ...(optNum(v.salePrice) ? { salePrice: Number(v.salePrice) } : {}), stock: Number(v.stock || 0),
 });
 
 // variants whose price/salePrice changed (server needs confirmPassword for these). salePrice 0 = no sale.
 export const changedVariants = (variants) =>
   variants.filter((v) => Number(v.price) !== v.original.price || Number(v.salePrice || 0) !== v.original.salePrice);
+
+export const changedBarcodeVariants = (variants) =>
+  variants.filter((v) => String(v.barcode || '').trim() !== String(v.originalBarcode || '').trim());
 
 const isUrl = (s) => { if (/^\/api\/media\/[0-9a-f]{24}$/.test(s)) return true; try { const u = new URL(s); return u.protocol === 'http:' || u.protocol === 'https:'; } catch { return false; } };
 export const badImage = (images) => images.findIndex((i) => i.url.trim() && !isUrl(i.url.trim()));

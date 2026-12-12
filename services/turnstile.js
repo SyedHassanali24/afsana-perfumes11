@@ -44,10 +44,15 @@ async function verifyTurnstile({ token, action, hostname, remoteIp, secret = pro
   if (errorCodes.includes('invalid-input-secret') || errorCodes.includes('missing-input-secret')) {
     throw new ApiError(503, 'TURNSTILE_CONFIG_INVALID', 'Security verification is misconfigured. Please contact support.');
   }
+  // Cloudflare's official dummy secret is restricted to the isolated Preview environment.
+  // Its Siteverify response intentionally omits action and reports example.com as hostname;
+  // the dummy secret accepts only the documented dummy token, never real visitor tokens.
+  const previewTestKey = process.env.AFSANA_ENVIRONMENT === 'preview' &&
+    configured === '1x0000000000000000000000000000000AA';
   const validHost = String(hostname || '').toLowerCase().replace(/\.$/, '');
   const returnedHost = String(result?.hostname || '').toLowerCase().replace(/\.$/, '');
-  const validAction = !action || result?.action === action;
-  const hostMatches = !validHost || returnedHost === validHost;
+  const validAction = previewTestKey || !action || result?.action === action;
+  const hostMatches = previewTestKey || !validHost || returnedHost === validHost;
 
   if (result?.success !== true || !validAction || !hostMatches) {
     throw new ApiError(403, 'TURNSTILE_FAILED', 'Security check failed or expired. Please try again.');

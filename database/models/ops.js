@@ -24,8 +24,15 @@ const expenseSchema = new Schema({
   category: { type: String, enum: ['Shipping', 'Packaging', 'Advertising', 'Salaries', 'Rent', 'Utilities', 'Other'], required: true },
   amount: { type: Number, required: true }, date: { type: Date, required: true, index: true }, description: String,
   createdBy: { type: ObjectId, ref: 'User' },
+  sourceType: { type: String, enum: ['manual', 'employee_payroll'], default: 'manual', required: true },
+  sourceId: { type: ObjectId, ref: 'EmployeePayrollPayment', default: null, required: function () { return this.sourceType === 'employee_payroll'; } },
 }, { timestamps: true });
 storeScoped(expenseSchema);
+// Payroll-origin expenses are unique per payroll payment, preventing duplicate finance postings on retries.
+expenseSchema.index(
+  { storeId: 1, sourceType: 1, sourceId: 1 },
+  { unique: true, partialFilterExpression: { sourceType: 'employee_payroll' } },
+);
 
 const manualJournalLineSchema = new Schema({
   account: { type: String, required: true, trim: true, maxlength: 100 },

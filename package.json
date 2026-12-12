@@ -17,7 +17,8 @@
     "admin:reset": "node database/seed/resetAdminPassword.js",
     "db:restore": "node database/seed/restoreBackup.js",
     "e2e": "node tools/e2e-smoke.cjs",
-    "test:inventory-concurrency": "node tools/inventory-concurrency.cjs"
+    "test:inventory-concurrency": "node tools/inventory-concurrency.cjs",
+    "db:upgrade-employee-roles": "node database/seed/upgradeEmployeeRoleGrants.cjs"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -27,16 +28,17 @@
     "mongoose": "^9.4.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.26.0",
+    "react-router-dom": "^7.18.7",
     "recharts": "^2.12.7",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.1",
+    "@vitejs/plugin-react": "^6.0.1",
     "autoprefixer": "^10.4.19",
     "postcss": "^8.4.38",
     "tailwindcss": "^3.4.4",
-    "vite": "^5.3.1"
+    "vite": "^8.4.2",
+    "wrangler": "4.173.1"
   },
   "overrides": {
     "csstype": "3.2.3"

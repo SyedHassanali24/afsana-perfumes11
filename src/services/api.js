@@ -111,6 +111,98 @@ function notifyCmsContentChanged() {
 const RETRYABLE_HTTP_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504, 520, 522, 523, 524]);
 const RETRY_DELAYS_MS = [250, 750];
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const PENDING_IDEMPOTENCY_PREFIX = 'afsana-pending-idempotency:';
+const pendingIdempotencyKeys = new Map();
+
+function needsIdempotencyKey(method, path) {
+  if (method !== 'POST') return false;
+  const clean = String(path || '').split('?')[0];
+  return clean === '/agent-operations/sales' ||
+    clean === '/agent-operations/transfers' ||
+    clean === '/agent-operations/franchise-supplies' ||
+    /^\/agent-operations\/franchise-supplies\/[^/]+\/payments$/.test(clean) ||
+    clean === '/agent-commissions/settlements' ||
+    /^\/employee-payroll\/runs\/[^/]+\/payments$/.test(clean);
+}
+
+function fallbackFingerprint(value) {
+  let first = 2166136261;
+  let second = 2246822519;
+  for (let i = 0; i < value.length; i += 1) {
+    const code = value.charCodeAt(i);
+    first = Math.imul(first ^ code, 16777619);
+    second = Math.imul(second ^ code, 3266489917);
+  }
+  return (first >>> 0).toString(16) + (second >>> 0).toString(16);
+}
+
+function fingerprintSafeValue(value) {
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(fingerprintSafeValue);
+  if (value && typeof value === 'object') {
+    return Object.keys(value).sort().reduce((out, key) => {
+      if (!/(password|token|secret|otp|authorization)/i.test(key) && value[key] !== undefined) {
+        out[key] = fingerprintSafeValue(value[key]);
+      }
+      return out;
+    }, {});
+  }
+  return value;
+}
+
+async function fingerprintRequest(path, body) {
+  // Secret-bearing fields are deliberately excluded; only non-sensitive request
+  // content is hashed to recover a pending key after a network interruption.
+  const serialized = JSON.stringify({ path, body: fingerprintSafeValue(body ?? null) });
+  try {
+    const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(serialized));
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return fallbackFingerprint(serialized);
+  }
+}
+
+function newIdempotencyKey() {
+  try {
+    if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    window.crypto.getRandomValues(bytes);
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return 'afsana-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 18);
+  }
+}
+
+async function pendingIdempotencyKey(path, body) {
+  const signature = await fingerprintRequest(path, body);
+  const storageKey = PENDING_IDEMPOTENCY_PREFIX + path + ':' + signature;
+  const memoryKey = storageKey;
+  const inFlight = pendingIdempotencyKeys.get(memoryKey);
+  if (inFlight) return inFlight;
+
+  let key = '';
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+    if (saved?.signature === signature && /^[A-Za-z0-9._:-]{8,128}$/.test(saved.key || '')) {
+      key = saved.key;
+    }
+  } catch { /* start a fresh request key if session storage is unavailable */ }
+  if (!key) key = newIdempotencyKey();
+
+  const pending = { key, storageKey, memoryKey };
+  pendingIdempotencyKeys.set(memoryKey, pending);
+  try { sessionStorage.setItem(storageKey, JSON.stringify({ signature, key })); } catch {}
+  return pending;
+}
+
+function clearPendingIdempotencyKey(pending) {
+  if (!pending?.storageKey) return;
+  if (pending.memoryKey) pendingIdempotencyKeys.delete(pending.memoryKey);
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(pending.storageKey) || 'null');
+    if (saved?.key === pending.key) sessionStorage.removeItem(pending.storageKey);
+  } catch {}
+}
 
 function retryDelay(response, attempt) {
   const retryAfter = response?.headers?.get('Retry-After');
@@ -200,7 +292,15 @@ export async function api(path, { method = 'GET', body, query, idempotencyKey, c
     return request;
   }
 
-  const result = await executeRequest(url, path, { method, body, idempotencyKey, retryable: retryable ?? method === 'GET' });
+  const pending = !idempotencyKey && needsIdempotencyKey(method, path)
+    ? await pendingIdempotencyKey(path, body)
+    : null;
+  const effectiveIdempotencyKey = idempotencyKey || pending?.key;
+  const result = await executeRequest(url, path, {
+    method, body, idempotencyKey: effectiveIdempotencyKey,
+    retryable: retryable ?? (Boolean(effectiveIdempotencyKey) || method === 'GET'),
+  });
+  clearPendingIdempotencyKey(pending);
   // Mutations can make cached GET data stale. Keep the UI correct and still fast.
   clearApiCache();
   if (String(path || '').split('?')[0].startsWith('/cms/')) notifyCmsContentChanged();

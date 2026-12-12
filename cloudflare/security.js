@@ -5,8 +5,12 @@ export function corsHeaders(origin, siteOrigin = "https://afsanaperfumes.store")
     "https://www.afsanaperfumes.store",
     "https://afsana-perfumes11.eastwala12.workers.dev"
   ]);
+  // Cloudflare assigns each Git-integrated Preview an eight-hex deployment
+  // hostname. Permit only this Worker's Preview host pattern, never arbitrary
+  // workers.dev origins. Keep the stable branch alias for manual preview use.
+  const isAfsanaPreviewOrigin = /^https:\/\/(?:[a-f0-9]{8}-afsana-perfumes11|feat-employee-business-operations-afsana-perfumes11)\.eastwala12\.workers\.dev$/i.test(origin || "");
   const headers = { Vary: "Origin" };
-  if (!origin || !allowed.has(origin)) return headers;
+  if (!origin || (!allowed.has(origin) && !isAfsanaPreviewOrigin)) return headers;
   return {
     ...headers,
     "Access-Control-Allow-Origin": origin,
@@ -23,6 +27,6 @@ export function securityHeaders(headers = {}) {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
-    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    "Permissions-Policy": "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
   };
 }

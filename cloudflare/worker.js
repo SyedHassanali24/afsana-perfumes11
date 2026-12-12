@@ -143,9 +143,41 @@ export default {
       try {
         return json({ success: true, service: "mongodb", ...(await health(env)) }, 200,
           { ...cors(origin), "Cache-Control": "no-store", "X-Afsana-Backend": "cloudflare-mongodb" });
-      } catch {
-        return json({ success: false, service: "mongodb", connected: false }, 503,
-          { ...cors(origin), "Cache-Control": "no-store", "X-Afsana-Backend": "cloudflare-mongodb" });
+      } catch (error) {
+        const isPreview = String(env.AFSANA_ENVIRONMENT || "").toLowerCase() === "preview";
+        const raw = [
+          error?.message,
+          error?.cause?.message,
+          error?.code,
+          error?.cause?.code,
+          error?.name,
+          error?.cause?.name
+        ].filter(Boolean).join(" ").toLowerCase();
+        let diagnostic = "UNKNOWN";
+        if (/authentication failed|bad auth|auth failed|not authorized|scram/.test(raw)) diagnostic = "AUTH";
+        else if (/invalid scheme|invalid connection string|uri must|invalid.*url|illegal character|percent/.test(raw)) diagnostic = "URI_FORMAT";
+        else if (/enotfound|querysrv|getaddrinfo|dns|eservfail/.test(raw)) diagnostic = "DNS";
+        else if (/server selection|timed out|timeout|econnrefused|econnreset|ssl|tls|whitelist|not in the ip|reachable/.test(raw)) diagnostic = "NETWORK";
+        else if (/preview database blocked|dedicated mongodb_preview_uri|preview database unavailable/.test(raw)) diagnostic = "PREVIEW_CONFIG";
+        if (isPreview) {
+          console.error("[preview-mongodb-health]", {
+            diagnostic,
+            errorName: String(error?.name || error?.cause?.name || "").slice(0, 60),
+            errorCode: String(error?.code || error?.cause?.code || "").slice(0, 40),
+            errorSyscall: String(error?.syscall || error?.cause?.syscall || "").slice(0, 40)
+          });
+        }
+        return json({
+          success: false,
+          service: "mongodb",
+          connected: false,
+          ...(isPreview ? {
+            diagnostic,
+            errorName: String(error?.name || error?.cause?.name || "").slice(0, 60),
+            errorCode: String(error?.code || error?.cause?.code || "").slice(0, 40),
+            errorSyscall: String(error?.syscall || error?.cause?.syscall || "").slice(0, 40)
+          } : {})
+        }, 503, { ...cors(origin), "Cache-Control": "no-store", "X-Afsana-Backend": "cloudflare-mongodb" });
       }
     }
 

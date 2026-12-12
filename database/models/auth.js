@@ -9,6 +9,7 @@ const model = (n, s) => m(mongoose, n, s);
 const userSchema = new Schema({
   kind: { type: String, enum: ['staff', 'customer'], required: true, index: true },
   email: { type: String, lowercase: true, trim: true },
+  username: { type: String, lowercase: true, trim: true },
   phone: { type: String, trim: true },
   passwordHash: { type: String, required: true, select: false },
   emailVerifiedAt: Date,
@@ -46,6 +47,7 @@ const userSchema = new Schema({
   loginOtpAttempts: { type: Number, default: 0 },
 }, { timestamps: true });
 userSchema.index({ email: 1 }, { unique: true, sparse: true });
+userSchema.index({ username: 1 }, { unique: true, sparse: true });
 userSchema.index({ phone: 1 }, { unique: true, sparse: true });
 userSchema.index({ 'oauthProviders.provider': 1, 'oauthProviders.providerUserId': 1 }, { unique: true, sparse: true });
 storeScoped(userSchema);
@@ -118,6 +120,8 @@ const staffSchema = new Schema({
   country: { type: String, default: 'Pakistan' },
   roleId: { type: ObjectId, ref: 'Role', required: true, index: true },
   overrides: [overrideSchema],
+  // undefined preserves legacy role inheritance; [] explicitly grants no role permissions.
+  permissionGrants: { type: [grantSchema], default: undefined },
   deniedFields: [{ type: String, enum: C.RESTRICTABLE_FIELDS }], // added on top of role's
   workingHours: {
     enabled: { type: Boolean, default: false },
@@ -126,6 +130,7 @@ const staffSchema = new Schema({
     end: String,   // "18:00"
     timezone: { type: String, default: 'Asia/Karachi' },
   },
+  leaveApprovalVersion: { type: Number, default: 0 },
   status: { type: String, enum: ['Active', 'Suspended', 'Disabled'], default: 'Active', index: true },
   createdBy: { type: ObjectId, ref: 'User' },
 }, { timestamps: true });

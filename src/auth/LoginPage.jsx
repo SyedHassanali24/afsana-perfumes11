@@ -43,8 +43,8 @@ function ResetPasswordDialog({ reset, setReset, error, setError, busy, onForgot,
 
         {reset.step === 1 && (
           <label className="mt-6 block text-xs font-semibold text-[#514765]">
-            Staff email address
-            <input className={inputClass} type="email" autoComplete="email" required autoFocus value={reset.email} onChange={e => setReset(v => ({ ...v, email: e.target.value }))} placeholder="you@afsana.com" />
+            Account username or email
+            <input className={inputClass} type="text" autoComplete="username" required autoFocus value={reset.email} onChange={e => setReset(v => ({ ...v, email: e.target.value }))} placeholder="Enter username or email" />
           </label>
         )}
         {reset.step === 2 && (
@@ -139,7 +139,7 @@ export default function LoginPage() {
     try {
       const result = await login(form.email.trim(), form.password, turnstileToken);
       if (result?.requiresTwoFactor) {
-        setTwoFactor({ email: form.email.trim(), challengeId: result.challengeId, otp: '' });
+        setTwoFactor({ email: result.email || form.email.trim(), challengeId: result.challengeId, otp: '' });
         return;
       }
       navigate(from, { replace: true });
@@ -220,10 +220,10 @@ export default function LoginPage() {
             {!twoFactor && (
               <form onSubmit={submit} className="space-y-5">
                             <label className="block text-xs font-semibold text-[#4c4261]">
-                              Email address
+                              Username or email
                               <span className="relative mt-2 block">
                                 <Mail className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#9a8fb0]" size={17} />
-                                <input type="email" name="email" autoComplete="username" required autoFocus value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="name@afsana.com" className={inputClass + ' pl-11'} />
+                                <input type="text" name="email" autoComplete="username" required autoFocus value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="Enter username or email" className={inputClass + ' pl-11'} />
                               </span>
                             </label>
               
