@@ -27,11 +27,11 @@ const missingGrants = (perms, grants) => grants.filter((g) => !holdsGrant(perms,
 
 const kindOf = (g) => (g.scope && g.scope.kind) || 'all';
 const valuesOf = (g) => (g.scope && g.scope.values) || [];
-const sameValues = (a, b) => a.length === b.length && a.every((v) => b.includes(v));
+const valuesAreSubset = (candidate, allowed) => candidate.every((v) => allowed.includes(v));
 // Is `g` already fully covered by one of the existing grants? (so keeping it is not an escalation)
 const grantCovered = (existing, g) => (existing || []).some((o) => o.module === g.module
   && (g.actions || []).every((a) => (o.actions || []).includes(a))
-  && (kindOf(o) === 'all' || (kindOf(o) === kindOf(g) && sameValues(valuesOf(o), valuesOf(g)))));
+  && (kindOf(o) === 'all' || (kindOf(o) === kindOf(g) && valuesAreSubset(valuesOf(g), valuesOf(o)))));
 const addedGrants = (oldGrants, newGrants) => newGrants.filter((g) => !grantCovered(oldGrants, g));
 
 // Temporary access rules. Returns an error message, or null when OK.
