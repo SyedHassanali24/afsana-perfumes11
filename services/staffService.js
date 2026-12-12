@@ -13,7 +13,7 @@ const revokeSessions = (userId, reason, session, exceptId) => Session.updateMany
   { userId, revokedAt: { $exists: false }, ...(exceptId ? { _id: { $ne: exceptId } } : {}) },
   { $set: { revokedAt: new Date(), revokedReason: reason } }, session ? { session } : {});
 
-const roleShape = (r) => r && ({ id: r._id, key: r.key, name: r.name, level: r.level, isUnrestricted: r.isUnrestricted });
+const roleShape = (r) => r && ({ id: r._id, key: r.key, name: r.name, level: r.level, isUnrestricted: r.isUnrestricted, grants: r.grants || [] });
 const shape = (s) => {
   const u = s.userId && (s.userId.email !== undefined || s.userId.username !== undefined || s.userId.phone !== undefined) ? s.userId : null; // populated user
   return {
@@ -22,7 +22,7 @@ const shape = (s) => {
     lastLoginAt: u && u.lastLoginAt, mustChangePassword: !!(u && u.mustChangePassword), createdAt: s.createdAt,
   };
 };
-const populate = (q) => q.populate('userId', 'email username phone lastLoginAt mustChangePassword').populate('roleId', 'key name level isUnrestricted');
+const populate = (q) => q.populate('userId', 'email username phone lastLoginAt mustChangePassword').populate('roleId', 'key name level isUnrestricted grants');
 
 async function listStaff(q) {
   const { page, limit, skip } = paging(q);
@@ -51,8 +51,8 @@ async function getStaff(id) {
 
 async function assignableRoles(ctx) {
   const level = ctx.role.isUnrestricted ? { $lt: 100 } : { $lt: ctx.role.level };
-  const rows = await Role.find({ isDeleted: false, isUnrestricted: false, level }).sort({ level: -1 }).select('key name level').lean();
-  return { roles: rows.map((r) => ({ id: r._id, key: r.key, name: r.name, level: r.level })) };
+  const rows = await Role.find({ isDeleted: false, isUnrestricted: false, level }).sort({ level: -1 }).select('key name level grants').lean();
+  return { roles: rows.map((r) => ({ id: r._id, key: r.key, name: r.name, level: r.level, grants: r.grants || [] })) };
 }
 
 // The one guard every staff-changing action goes through.
