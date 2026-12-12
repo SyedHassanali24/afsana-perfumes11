@@ -1,5 +1,9 @@
 // Hassan storefront visual baseline redeploy sync
 import { MongoDBConnectionV2 } from "./MongoDBConnection.js";
+import mongoose from "mongoose";
+import { onRequest as handleApiRequest } from "./api-router.js";
+import { MongoConnectionLifecycle } from "./mongo-connection-lifecycle.js";
+import { connectMongo, dbHealth } from "./mongodb.js";
 import { corsHeaders, securityHeaders } from "./security.js";
 import { buildProductSitemapXml } from "./product-sitemap.js";
 import { getEdgePageMetadata } from "./seo-html.js";
@@ -7,6 +11,14 @@ import { getEdgePageMetadata } from "./seo-html.js";
 const SITE_ORIGIN = "https://afsanaperfumes.store";
 const WORKER_ORIGIN = "https://afsana-perfumes11.eastwala12.workers.dev";
 const PRODUCT_SITEMAP_PATH = "/api/seo/products-sitemap.xml";
+
+// Direct MongoDB access keeps production API availability independent of the
+// Durable Objects Free daily duration ceiling. Connections are shared only by
+// concurrent requests in this isolate and closed as soon as that request wave ends.
+const directMongoLifecycle = new MongoConnectionLifecycle({
+  closeConnection: () => mongoose.disconnect(),
+  onCloseError: (error) => console.error("[afsana-mongodb] direct connection close failed:", error?.message || error)
+});
 
 function cors(origin) {
   return corsHeaders(origin, SITE_ORIGIN);
@@ -34,7 +46,16 @@ function mongoStub(env) {
 }
 
 async function health(env) {
-  return mongoStub(env).health();
+  return directMongoLifecycle.run(() => dbHealth(env));
+}
+
+async function dispatchApiDirect(request, env) {
+  const path = new URL(request.url).pathname.slice("/api/".length).split("/").filter(Boolean);
+  return directMongoLifecycle.run(() => handleApiRequest({
+    request,
+    params: { path },
+    env
+  }));
 }
 
 function addCors(headers, origin) {
@@ -56,7 +77,17 @@ async function productSitemapResponse(env, ctx) {
     // A cache miss or cache API issue must not prevent the public sitemap from being served.
   }
 
-  const products = await mongoStub(env).publicProductSitemapEntries();
+  const products = await directMongoLifecycle.run(async () => {
+    const db = await connectMongo(env);
+    return db.collection("products")
+      .find(
+        { status: "Active", isDeleted: false },
+        { projection: { _id: 0, slug: 1, updatedAt: 1 } }
+      )
+      .sort({ slug: 1 })
+      .limit(50000)
+      .toArray();
+  });
   const xml = buildProductSitemapXml(products);
   const response = new Response(xml, {
     status: 200,
@@ -102,7 +133,6 @@ async function runAvailabilityCheck(env) {
   const started = Date.now();
   let assetOk = false;
   let assetStatus = 0;
-  let databaseOk = false;
   try {
     const response = await env.ASSETS.fetch(new Request(SITE_ORIGIN + "/", { method: "HEAD" }));
     assetStatus = response.status;
@@ -110,20 +140,26 @@ async function runAvailabilityCheck(env) {
   } catch {
     assetOk = false;
   }
-  try {
-    await mongoStub(env).health();
-    databaseOk = true;
-  } catch {
-    databaseOk = false;
-  }
-  const responseMs = Date.now() - started;
-  await mongoStub(env).recordAvailabilityCheck({
-    ok: assetOk && databaseOk,
-    assetOk,
-    assetStatus,
-    databaseOk,
-    responseMs,
-    at: new Date().toISOString()
+
+  // Keep the scheduled diagnostic on the direct MongoDB path as well, so it
+  // does not consume Durable Object duration or keep the actor alive.
+  await directMongoLifecycle.run(async () => {
+    const db = await connectMongo(env);
+    await db.command({ ping: 1 });
+    const responseMs = Date.now() - started;
+    await db.collection("analyticsevents").insertOne({
+      event: "availability_check",
+      sessionRef: "__uptime_monitor__",
+      visitorRef: "__uptime_monitor__",
+      meta: {
+        ok: assetOk,
+        assetOk,
+        assetStatus: Number(assetStatus) || 0,
+        databaseOk: true,
+        responseMs: Math.max(0, Math.min(120000, Number(responseMs) || 0))
+      },
+      at: new Date()
+    });
   });
 }
 
@@ -238,10 +274,11 @@ export default {
 
     if (u.pathname.startsWith("/api/")) {
       try {
-        // Run every API route inside the MongoDB Durable Object. Cloudflare Workers
-        // cannot safely reuse a MongoDB TCP socket across unrelated request contexts.
         const apiRequest = u.pathname === "/api/analytics/events" && request.method === "POST" ? withAnalyticsGeo(request) : request;
-        const response = await mongoStub(env).fetch(apiRequest);
+        // Run API handlers in the stateless Worker with a short-lived MongoDB
+        // connection. Cloudflare supports direct MongoDB TCP sockets and this
+        // avoids exhausting the Durable Objects Free daily duration allowance.
+        const response = await dispatchApiDirect(apiRequest, env);
         const headers = new Headers(response.headers);
         const policy = headers.get("Cache-Control") || "";
         const vary = headers.get("Vary") || "";
