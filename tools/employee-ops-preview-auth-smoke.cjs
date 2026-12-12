@@ -1,5 +1,7 @@
 'use strict';
 
+(async () => {
+
 // Creates one disposable Manager identity in the isolated Preview database,
 // exercises authenticated routes, and removes every test record in finally.
 const assert = require('node:assert/strict');
@@ -107,3 +109,8 @@ try {
   try { await cleanup(); }
   finally { await mongoose.disconnect().catch(() => {}); }
 }
+
+})().catch((error) => {
+  console.error('Authenticated Preview smoke test failed:', error?.message || error);
+  process.exitCode = 1;
+});
