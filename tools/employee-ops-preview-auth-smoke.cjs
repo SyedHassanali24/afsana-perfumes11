@@ -181,7 +181,7 @@ try {
   );
   const narrowed = await request(`/api/staff/${permissionTestStaffId}`, {
     method: 'PATCH',
-    body: { permissionGrants: [], confirmPassword: password },
+    body: { permissionGrants: [], confirmPassword: ownerPassword },
   });
   expectStatus(narrowed, 200, 'Save explicit empty permission allow-list');
   const reloadedNarrowed = await request(`/api/staff/${permissionTestStaffId}`);
