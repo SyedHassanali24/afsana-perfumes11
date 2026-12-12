@@ -124,12 +124,12 @@ const staffQuery = z.object({ q: z.string().trim().max(80).optional(), status: z
 const staffUsername = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,30}$/, 'Use 3–30 letters, numbers, dots, underscores or hyphens');
 const staffCreate = z.object({
   name: z.string().trim().min(2).max(100), username: staffUsername.optional(), email: z.preprocess((v) => v === '' ? undefined : v, z.string().trim().email().max(200).optional()), roleId: objectId,
-  password: passwordRule(10).optional(), workingHours: workingHours.optional(), deniedFields: deniedFields.optional(),
+  password: passwordRule(10).optional(), workingHours: workingHours.optional(), deniedFields: deniedFields.optional(), permissionGrants: z.array(grantIn).max(C.MODULES.length * 2).optional(),
 });
 const staffProfile = z.object({ avatarUrl: imageAddress.optional(), phone: z.string().trim().max(30).optional(), jobTitle: z.string().trim().max(100).optional(), department: z.string().trim().max(100).optional(), bio: z.string().trim().max(1000).optional(), address: z.string().trim().max(250).optional(), city: z.string().trim().max(80).optional(), country: z.string().trim().max(80).optional() });
 const staffPatch = z.object({
   name: z.string().trim().min(2).max(100), username: staffUsername.optional(), roleId: objectId, status: z.enum(['Active', 'Suspended', 'Disabled']),
-  workingHours, deniedFields,
+  workingHours, deniedFields, permissionGrants: z.array(grantIn).max(C.MODULES.length * 2),
 }).partial();
 const staffPasswordBody = z.object({ password: passwordRule(10).optional() });
 const scopeIn = z.object({ kind: z.enum(C.SCOPES).default('all'), values: z.array(z.string().max(80)).max(200).default([]) });
