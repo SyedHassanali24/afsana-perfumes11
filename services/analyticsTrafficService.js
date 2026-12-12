@@ -30,7 +30,7 @@ const safeApiPath = (value) => {
     .replace(/\/orders\/track\/[^/]+/gi, '/orders/track/:ref')
     .replace(/\/products\/(?!admin(?:\/|$)|featured(?:\/|$))[^/]+/gi, '/products/:slug')
     .replace(/\/journal\/[^/]+/gi, '/journal/:slug')
-    .replace(/(^|\/)([a-f0-9]{24}|\\d+)(?=\/|$)/gi, '$1:id')
+    .replace(/(^|\/)([a-f0-9]{24}|\d+)(?=\/|$)/gi, '$1:id')
     .replace(/\/[^/]*[@%][^/]*(?=\/|$)/g, '/:value')
     .slice(0, 180) || '/';
 };
