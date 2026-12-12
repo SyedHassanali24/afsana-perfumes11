@@ -27,11 +27,25 @@ export default function AfsanaStopwatch({
     setTarget(resolveTarget(endAt, dailyReset, Date.now()));
   }, [endAt, dailyReset]);
 
-  // Smooth tenth-second movement gives the dial a live stopwatch feel.
-  // The deadline itself remains real-time and is never accelerated.
+  // A storefront countdown only needs whole-second precision. Pause updates
+  // while the tab is hidden so idle tabs do not keep repainting the page.
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 100);
-    return () => window.clearInterval(id);
+    let id = null;
+    const syncVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (id !== null) window.clearInterval(id);
+        id = null;
+        return;
+      }
+      setNow(Date.now());
+      if (id === null) id = window.setInterval(() => setNow(Date.now()), 1000);
+    };
+    syncVisibility();
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => {
+      if (id !== null) window.clearInterval(id);
+      document.removeEventListener('visibilitychange', syncVisibility);
+    };
   }, []);
 
   useEffect(() => {
@@ -42,7 +56,6 @@ export default function AfsanaStopwatch({
   if (!target || (hideOnExpire && remaining <= 0)) return null;
 
   const wholeSeconds = Math.floor(remaining / 1000);
-  const tenths = Math.floor((remaining % 1000) / 100);
   const days = Math.floor(wholeSeconds / 86400);
   const hours = Math.floor((wholeSeconds % 86400) / 3600);
   const minutes = Math.floor((wholeSeconds % 3600) / 60);
@@ -71,7 +84,6 @@ export default function AfsanaStopwatch({
             {index < parts.length - 1 && <i>:</i>}
             <small>{label}</small>
           </span>)}
-          <span className="afsana-stopwatch-tenths">.{tenths}</span>
         </div>
         <div className="afsana-stopwatch-sweep" aria-hidden="true"/>
         <div className="afsana-stopwatch-status"><span/> LIVE COUNTDOWN <span/></div>

@@ -185,11 +185,11 @@ exports.handler = async (event) => {
   if (method === 'GET' && /^[0-9a-f]{24}$/.test(id)) {
     try {
       await connectDB();
-      const doc = await Media.findById(id).select('contentType data').lean();
+      const doc = await Media.findById(id).select('contentType data size').lean();
       if (!doc) return json(404, { success: false, error: { code: 'NOT_FOUND', message: 'Picture not found.' } });
       return {
         statusCode: 200, isBase64Encoded: true, body: Buffer.from(doc.data.buffer ? doc.data.buffer : doc.data).toString('base64'),
-        headers: { 'Content-Type': doc.contentType, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" },
+        headers: { 'Content-Type': doc.contentType, 'Content-Length': String(doc.size || doc.data.length || 0), 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; sandbox" },
       };
     } catch (e) {
       console.error('[media] read failed:', e && e.name);

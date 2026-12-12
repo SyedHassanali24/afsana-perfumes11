@@ -111,7 +111,7 @@ async function cloudflareEvent(request, path) {
   };
 }
 
-function responseFromCloudflare(result) {
+export function responseFromCloudflare(result) {
   const responseHeaders = new Headers(result?.headers || {});
   const multi = result?.multiValueHeaders || {};
   for (const [key, values] of Object.entries(multi)) {
@@ -127,7 +127,9 @@ function responseFromCloudflare(result) {
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     responseBody = bytes;
-    responseHeaders.delete("content-length");
+    // The decoded binary length is authoritative. Preserve a known payload
+    // length for browser image downloads instead of forcing chunked transfer.
+    responseHeaders.set("content-length", String(bytes.byteLength));
     responseHeaders.delete("content-encoding");
   }
 
