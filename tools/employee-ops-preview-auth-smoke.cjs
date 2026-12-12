@@ -324,6 +324,9 @@ try {
     await createPassword.fill(ownerPassword);
     await confirmCreate.getByRole('button', { name: 'Add staff', exact: true }).click();
     await ownerPage.getByRole('status').filter({ hasText: 'Staff member added.' }).waitFor({ state: 'visible', timeout: 20000 });
+    // The staff table is paginated oldest-first; search for the newly created
+    // employee instead of assuming the newest row is on page one.
+    await ownerPage.getByPlaceholder('Search name, username or email…').fill(uiStaffName);
     const uiStaffRow = ownerPage.locator('tbody tr').filter({ hasText: uiStaffName });
     await uiStaffRow.waitFor({ state: 'visible', timeout: 15000 });
     await uiStaffRow.click();
