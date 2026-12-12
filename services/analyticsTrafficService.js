@@ -360,11 +360,12 @@ async function buildAnalyticsInsights(days = 30, now = new Date()) {
       { $project: { _id: 0, metric: '$_id.metric', path: '$_id.path', device: '$_id.device', average: 1, samples: 1, maximum: 1 } },
       { $sort: { metric: 1, average: -1 } },
     ]),
+    // Keep every grouped error for accurate totals; the UI limits only its visible top rows.
     AnalyticsEvent.aggregate([
       { $match: { at: { $gte: from, $lt: to }, event: { $in: ['js_error', 'api_error', 'image_error', 'checkout_error', 'not_found'] } } },
       { $group: { _id: { type: '$event', path: '$meta.path', message: '$meta.errorMessage', errorType: '$meta.errorType', status: '$meta.status' }, count: { $sum: 1 }, latest: { $max: '$at' } } },
       { $project: { _id: 0, type: '$_id.type', path: '$_id.path', message: '$_id.message', errorType: '$_id.errorType', status: '$_id.status', count: 1, latest: 1 } },
-      { $sort: { count: -1 } }, { $limit: 30 },
+      { $sort: { count: -1 } },
     ]),
     AnalyticsEvent.aggregate([
       { $match: { at: { $gte: from, $lt: to }, event: 'scent_finder_result' } },
