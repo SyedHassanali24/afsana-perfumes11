@@ -291,9 +291,23 @@ try {
     await createDashboardView.click();
     assert.equal(await createDashboardView.getAttribute('aria-checked'), 'true', 'Dashboard View can be switched ON in the staff editor');
     await ownerPage.locator('#staff-form').getByLabel('Password').fill(uiStaffPassword);
-    await ownerPage.getByRole('button', { name: 'Add staff', exact: true }).last().click();
+    await ownerPage.locator('#staff-form').getByRole('button', { name: 'Add staff', exact: true }).click();
     const confirmCreate = ownerPage.locator('form[role="dialog"][aria-label="Confirm new staff member"]');
-    await confirmCreate.waitFor({ state: 'visible', timeout: 15000 });
+    try {
+      await confirmCreate.waitFor({ state: 'visible', timeout: 8000 });
+    } catch (error) {
+      const diagnostic = await ownerPage.locator('#staff-form').evaluate((form) => ({
+        validity: form.checkValidity(),
+        invalid: [...form.querySelectorAll(':invalid')].map((el) => ({
+          tag: el.tagName, type: el.type, name: el.name, value: el.value,
+          validationMessage: el.validationMessage, ariaLabel: el.getAttribute('aria-label'),
+        })),
+        visibleErrors: [...form.querySelectorAll('[role="alert"], .text-danger')].map((el) => el.innerText).filter(Boolean),
+        formText: form.innerText.slice(0, 2500),
+      }));
+      await ownerPage.screenshot({ path: 'artifacts/employee-ops-staff-create-validation-failure.png', fullPage: true });
+      throw new Error(`Staff create confirmation did not open. Form diagnostic: ${JSON.stringify(diagnostic)}. Original: ${error.message}`);
+    }
     const createPassword = confirmCreate.locator('input[autocomplete="current-password"]');
     await createPassword.waitFor({ state: 'visible', timeout: 10000 });
     await createPassword.fill(ownerPassword);
