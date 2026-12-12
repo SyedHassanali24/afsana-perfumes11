@@ -23,6 +23,17 @@ const pct = (part, total) => total > 0 ? rounded((part / total) * 100) : 0;
 const safeTargetPath = (value) => clean(value, 220).split(/[?#]/, 1)[0]
   .replace(/^\/order-success\/[^/]+\/?$/i, '/order-success/:orderNumber')
   .replace(/^\/account\/orders\/[^/]+\/?$/i, '/account/orders/:orderNumber');
+const safeApiPath = (value) => {
+  const path = clean(value, 220).split(/[?#]/, 1)[0] || '/';
+  return path
+    .replace(/\/orders\/(?!admin(?:\/|$)|track(?:\/|$))[^/]+/gi, '/orders/:ref')
+    .replace(/\/orders\/track\/[^/]+/gi, '/orders/track/:ref')
+    .replace(/\/products\/(?!admin(?:\/|$)|featured(?:\/|$))[^/]+/gi, '/products/:slug')
+    .replace(/\/journal\/[^/]+/gi, '/journal/:slug')
+    .replace(/(^|\/)([a-f0-9]{24}|\\d+)(?=\/|$)/gi, '$1:id')
+    .replace(/\/[^/]*[@%][^/]*(?=\/|$)/g, '/:value')
+    .slice(0, 180) || '/';
+};
 const dateKey = (value) => value instanceof Date ? value.toISOString().slice(0, 10) : String(value || '').slice(0, 10);
 
 function sourceIdentity(value) {
@@ -75,7 +86,7 @@ async function recordEvent(input = {}, geo = {}, userAgent = '') {
     'query','resultsCount','bannerId','bannerTitle','buttonLabel','targetPath',
     'metric','value','errorType','errorMessage','status','orderValue','couponCode','checkoutCity',
     'products','scentFamily','scentNotes','pageLoadMs','responseMs','httpStatus',
-    'durationMs','campaignContent','affiliateCode',
+    'durationMs','campaignContent','affiliateCode','apiPath',
   ];
   for (const key of allowedFields) {
     const value = input[key];
@@ -91,7 +102,7 @@ async function recordEvent(input = {}, geo = {}, userAgent = '') {
     } else if (['productPrice','orderValue','value','pageLoadMs','responseMs','httpStatus','durationMs','quantity','resultsCount'].includes(key)) {
       meta[key] = Math.max(0, Math.min(100000000, number(value)));
     } else {
-      meta[key] = key === 'targetPath' ? safeTargetPath(value) : ['query','errorMessage','buttonLabel','bannerTitle'].includes(key) ? redactText(value, key === 'errorMessage' ? 180 : 120) : clean(value, 160);
+      meta[key] = key === 'targetPath' ? safeTargetPath(value) : key === 'apiPath' ? safeApiPath(value) : ['query','errorMessage','buttonLabel','bannerTitle'].includes(key) ? redactText(value, key === 'errorMessage' ? 180 : 120) : clean(value, 160);
     }
   }
   if (input.isNoResults === true) meta.isNoResults = true;
@@ -363,8 +374,8 @@ async function buildAnalyticsInsights(days = 30, now = new Date()) {
     // Keep every grouped error for accurate totals; the UI limits only its visible top rows.
     AnalyticsEvent.aggregate([
       { $match: { at: { $gte: from, $lt: to }, event: { $in: ['js_error', 'api_error', 'image_error', 'checkout_error', 'not_found'] } } },
-      { $group: { _id: { type: '$event', path: '$meta.path', message: '$meta.errorMessage', errorType: '$meta.errorType', status: '$meta.status' }, count: { $sum: 1 }, latest: { $max: '$at' } } },
-      { $project: { _id: 0, type: '$_id.type', path: '$_id.path', message: '$_id.message', errorType: '$_id.errorType', status: '$_id.status', count: 1, latest: 1 } },
+      { $group: { _id: { type: '$event', path: '$meta.path', apiPath: '$meta.apiPath', message: '$meta.errorMessage', errorType: '$meta.errorType', status: '$meta.status' }, count: { $sum: 1 }, latest: { $max: '$at' } } },
+      { $project: { _id: 0, type: '$_id.type', path: '$_id.path', apiPath: '$_id.apiPath', message: '$_id.message', errorType: '$_id.errorType', status: '$_id.status', count: 1, latest: 1 } },
       { $sort: { count: -1 } },
     ]),
     AnalyticsEvent.aggregate([
