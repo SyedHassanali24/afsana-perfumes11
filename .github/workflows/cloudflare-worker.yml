@@ -42,4 +42,4 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: eb104cb2498331e8ace489bbf746dc15
-        run: ./node_modules/.bin/wrangler deploy --config cloudflare/wrangler.toml
+        run: ./node_modules/.bin/wrangler deploy --config cloudflare/wrangler.toml --durable-objects-code-update-mode immediate

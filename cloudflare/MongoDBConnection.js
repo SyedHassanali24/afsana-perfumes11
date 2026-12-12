@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import mongoose from "mongoose";
+import { MongoConnectionLifecycle } from "./mongo-connection-lifecycle.js";
 import { parseMediaByteRange } from "../shared/mediaLimits.mjs";
 import { onRequest as handleApiRequest } from "./api-router.js";
 import { connectMongo, dbHealth } from "./mongodb.js";
@@ -37,49 +38,65 @@ function videoChunkBuffer(value) {
   return Buffer.from(value || []);
 }
 
+// Each request wave reuses one MongoDB connection for concurrent work, then
+// closes it when the last operation completes. The open TCP socket otherwise
+// prevents this object from hibernating and can exhaust the Free daily duration.
 export class MongoDBConnectionV2 extends DurableObject {
   constructor(state, env) {
     super(state, env);
     this.state = state;
     this.env = env;
+    this.mongoLifecycle = new MongoConnectionLifecycle({
+      closeConnection: () => mongoose.disconnect(),
+      onCloseError: (error) => console.error("[afsana-mongodb] idle connection close failed:", error?.message || error)
+    });
+  }
+
+  withMongo(operation) {
+    return this.mongoLifecycle.run(operation);
   }
 
   async health() {
-    return dbHealth(this.env);
+    return this.withMongo(() => dbHealth(this.env));
   }
 
   async recordAvailabilityCheck(check = {}) {
-    const db = await connectMongo(this.env);
-    await db.collection("analyticsevents").insertOne({
-      event: "availability_check",
-      sessionRef: "__uptime_monitor__",
-      visitorRef: "__uptime_monitor__",
-      meta: {
-        ok: check.ok === true,
-        assetOk: check.assetOk === true,
-        assetStatus: Number(check.assetStatus) || 0,
-        databaseOk: check.databaseOk === true,
-        responseMs: Math.max(0, Math.min(120000, Number(check.responseMs) || 0))
-      },
-      at: check.at ? new Date(check.at) : new Date()
+    return this.withMongo(async () => {
+      const db = await connectMongo(this.env);
+      await db.collection("analyticsevents").insertOne({
+        event: "availability_check",
+        sessionRef: "__uptime_monitor__",
+        visitorRef: "__uptime_monitor__",
+        meta: {
+          ok: check.ok === true,
+          assetOk: check.assetOk === true,
+          assetStatus: Number(check.assetStatus) || 0,
+          databaseOk: check.databaseOk === true,
+          responseMs: Math.max(0, Math.min(120000, Number(check.responseMs) || 0))
+        },
+        at: check.at ? new Date(check.at) : new Date()
+      });
+      return { stored: true };
     });
-    return { stored: true };
   }
 
   async publicProductSitemapEntries() {
-    const db = await connectMongo(this.env);
-    return db.collection("products")
-      .find(
-        { status: "Active", isDeleted: false },
-        { projection: { _id: 0, slug: 1, updatedAt: 1 } }
-      )
-      .sort({ slug: 1 })
-      .limit(50000)
-      .toArray();
+    return this.withMongo(async () => {
+      const db = await connectMongo(this.env);
+      return db.collection("products")
+        .find(
+          { status: "Active", isDeleted: false },
+          { projection: { _id: 0, slug: 1, updatedAt: 1 } }
+        )
+        .sort({ slug: 1 })
+        .limit(50000)
+        .toArray();
+    });
   }
 
   async storeWhatsAppWebhook(payload) {
-    const db = await connectMongo(this.env);
+    return this.withMongo(async () => {
+      const db = await connectMongo(this.env);
     await db.collection("whatsapp_webhook_events").insertOne({
       payload,
       receivedAt: new Date(),
@@ -149,13 +166,16 @@ export class MongoDBConnectionV2 extends DurableObject {
         console.error("[afsana-whatsapp] customer reply failed:", error?.code || "processing_error");
       }
     }
-    return { stored: true, optOuts, serviceReplies };
+      return { stored: true, optOuts, serviceReplies };
+    });
   }
 
   async serveVideo(request, id) {
-    const db = await connectMongo(this.env);
     const videoId = new mongoose.Types.ObjectId(id);
-    const file = await db.collection(VIDEO_FILES).findOne({ _id: videoId });
+    const file = await this.withMongo(async () => {
+      const db = await connectMongo(this.env);
+      return db.collection(VIDEO_FILES).findOne({ _id: videoId });
+    });
     if (!file || !Number.isSafeInteger(file.size) || file.size < 1 || !Number.isSafeInteger(file.chunkSize) || file.chunkSize < 1) {
       return new Response("Video not found", { status: 404, headers: { "Cache-Control": "no-store" } });
     }
@@ -186,7 +206,10 @@ export class MongoDBConnectionV2 extends DurableObject {
     if (range) headers.set("Content-Range", `bytes ${start}-${end}/${file.size}`);
     if (request.method === "HEAD") return new Response(null, { status: range ? 206 : 200, headers });
 
-    const collection = db.collection(VIDEO_CHUNKS);
+    const readVideoChunk = (index) => this.withMongo(async () => {
+      const db = await connectMongo(this.env);
+      return db.collection(VIDEO_CHUNKS).findOne({ uploadId: videoId, index });
+    });
     let nextChunk = firstChunk;
     const body = new ReadableStream({
       async pull(controller) {
@@ -196,7 +219,7 @@ export class MongoDBConnectionV2 extends DurableObject {
             return;
           }
           const index = nextChunk;
-          const stored = await collection.findOne({ uploadId: videoId, index });
+          const stored = await readVideoChunk(index);
           if (!stored) throw new Error("A stored video part is missing.");
           const bytes = videoChunkBuffer(stored.data);
           const expectedLength = Math.min(file.chunkSize, file.size - index * file.chunkSize);
@@ -256,12 +279,12 @@ export class MongoDBConnectionV2 extends DurableObject {
 
         // All API handlers, Mongoose models, and DB queries execute in this
         // Durable Object. This keeps MongoDB's TCP client within one actor context.
-        const response = await handleApiRequest({
+        const response = await this.withMongo(() => handleApiRequest({
           request,
           params: { path },
           env: this.env,
           ctx: this.state
-        });
+        }));
 
         if (!isRead && response.status >= 200 && response.status < 300) {
           // Successful writes can affect CMS, products, settings, or related public data.
