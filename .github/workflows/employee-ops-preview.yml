@@ -167,3 +167,24 @@ jobs:
           MONGODB_URI: ${{ secrets.MONGODB_PREVIEW_URI }}
           MONGODB_DB_NAME: afsana_preview_employee_ops
         run: node tools/employee-ops-preview-auth-smoke.cjs
+
+      - name: Install Chromium for isolated browser acceptance
+        run: |
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install --with-deps chromium
+
+      - name: Verify desktop and mobile Preview rendering
+        env:
+          PREVIEW_URL: ${{ steps.preview_deploy.outputs.preview_url }}
+        run: |
+          mkdir -p artifacts
+          node tools/employee-ops-preview-browser.cjs
+
+      - name: Upload isolated Preview browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: afsana-employee-ops-preview-browser-screenshots
+          path: artifacts/*.png
+          if-no-files-found: ignore
+          retention-days: 7
