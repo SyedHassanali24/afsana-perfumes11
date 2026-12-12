@@ -293,7 +293,7 @@ try {
     await ownerPage.locator('#staff-form').getByLabel('Password').fill(uiStaffPassword);
     await ownerPage.getByRole('button', { name: 'Add staff', exact: true }).last().click();
     const confirmCreate = ownerPage.getByRole('dialog', { name: 'Confirm new staff member' });
-    await confirmCreate.getByLabel('Your password').fill(ownerPassword);
+    await confirmCreate.locator('input[type="password"]').fill(ownerPassword);
     await confirmCreate.getByRole('button', { name: 'Add staff', exact: true }).click();
     await ownerPage.getByRole('status').filter({ hasText: 'Staff member added.' }).waitFor({ state: 'visible', timeout: 20000 });
     await ownerPage.getByText(uiStaffName, { exact: true }).click();
@@ -305,7 +305,7 @@ try {
     assert.equal(await editDashboardView.getAttribute('aria-checked'), 'false', 'Dashboard View can be switched OFF in the staff editor');
     await ownerPage.getByRole('button', { name: 'Save changes', exact: true }).click();
     const confirmChanges = ownerPage.getByRole('dialog', { name: 'Confirm changes' });
-    await confirmChanges.getByLabel('Your password').fill(ownerPassword);
+    await confirmChanges.locator('input[type="password"]').fill(ownerPassword);
     await confirmChanges.getByRole('button', { name: 'Save', exact: true }).click();
     await ownerPage.getByRole('status').filter({ hasText: 'Changes saved.' }).waitFor({ state: 'visible', timeout: 20000 });
     await ownerPage.getByText(uiStaffName, { exact: true }).click();
