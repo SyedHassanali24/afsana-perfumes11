@@ -353,9 +353,8 @@ try {
     assert.equal(await reloadedDashboardView.getAttribute('aria-checked'), 'false', 'Saved OFF permission persists after closing and reopening the editor');
     await ownerPage.screenshot({ path: 'artifacts/employee-ops-staff-permissions-ui.png', fullPage: true });
     console.log('PASS: Owner browser UI creates staff and persists individual permission ON/OFF through save and reload.');
-    await ownerPage.getByRole('button', { name: 'Close', exact: true }).click();
-
-    // The staff editor route is separate from the Agent Operations workspace.
+    // Navigate away directly; the Staff page detail drawer unmounts with the route.
+    // This avoids ambiguous "Close" controls shared by the admin shell and drawer.
     await ownerPage.goto(baseUrl + '/admin/agent-operations', { waitUntil: 'domcontentloaded', timeout: 60000 });
     await ownerPage.getByRole('heading', { name: 'Employee Operations' }).waitFor({ state: 'visible', timeout: 20000 });
     const payrollTab = ownerPage.getByRole('button', { name: 'Fixed salary payroll', exact: true });
