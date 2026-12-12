@@ -20,6 +20,15 @@ test('database index preflight covers the project unique indexes and employee op
   assert.ok(source.includes('oauthProviderDuplicatePipeline()'), 'OAuth array unique index is checked separately');
 });
 
+test('non-sparse unique index preflight checks missing and null keys too', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../database/indexes/preflight.js'), 'utf8');
+  for (const label of ['sessions.tokenHash', 'permissions.key', 'roles.key', 'staff.userId', 'variants.productId', 'payments.orderId']) {
+    const line = source.split('\n').find((entry) => entry.includes(`'${label}'`));
+    assert.ok(line, 'missing non-sparse unique-index preflight: ' + label);
+    assert.ok(line.endsWith(', {}],'), 'non-sparse unique index must include every document: ' + label);
+  }
+});
+
 test('customer sparse compound index preflight includes rows with either indexed field', () => {
   const source = fs.readFileSync(path.join(__dirname, '../database/indexes/preflight.js'), 'utf8');
   const line = source.split('\n').find((entry) => entry.includes("'customers.phone/storeId'"));
