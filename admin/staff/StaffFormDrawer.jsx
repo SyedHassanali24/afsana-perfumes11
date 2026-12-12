@@ -39,7 +39,7 @@ export default function StaffFormDrawer({ open, staffId, roles, catalog, restric
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }));
   const setWh = (k, val) => setV((x) => ({ ...x, wh: { ...x.wh, [k]: val } }));
   const setPermissionGrants = (grants) => setV((x) => ({ ...x, permissionGrants: grants, permissionGrantsDirty: true }));
-  const changeRole = (e) => { const roleId = e.target.value; const nextRole = roles.find((r) => r.id === roleId); setV((x) => ({ ...x, roleId, permissionGrants: (x.permissionGrants || []).filter((g) => (nextRole?.grants || []).some((r) => r.module === g.module && (g.actions || []).every((a) => (r.actions || []).includes(a))), permissionGrantsDirty: x.permissionGrantsDirty })); };
+  const changeRole = (e) => { const roleId = e.target.value; const nextRole = roles.find((r) => r.id === roleId); setV((x) => ({ ...x, roleId, permissionGrants: (x.permissionGrants || []).filter((g) => (nextRole?.grants || []).some((r) => r.module === g.module && (g.actions || []).every((a) => (r.actions || []).includes(a)))), permissionGrantsDirty: x.permissionGrantsDirty })); };
   const toggle = (arr, item, on) => (on ? [...arr, item] : arr.filter((y) => y !== item));
   const accessLocked = meta.locked;
 
