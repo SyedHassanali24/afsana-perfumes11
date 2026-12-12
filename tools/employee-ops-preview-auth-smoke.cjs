@@ -28,7 +28,10 @@ let userId;
 let staffId;
 let permissionTestUserId;
 let permissionTestStaffId;
+let ownerUserId;
+let ownerStaffId;
 let cookie;
+let managerCookie;
 
 async function request(path, { method = 'GET', body } = {}) {
   const headers = { accept: 'application/json' };
@@ -51,6 +54,7 @@ async function cleanup() {
     await models.Session.deleteMany({ userId });
   }
   if (permissionTestUserId) await models.Session.deleteMany({ userId: permissionTestUserId });
+  if (ownerUserId) await models.Session.deleteMany({ userId: ownerUserId });
   if (permissionTestStaffId) {
     await models.EmployeeAttendance.deleteMany({ staffId: permissionTestStaffId });
     await models.EmployeeLeaveRequest.deleteMany({ staffId: permissionTestStaffId });
@@ -58,6 +62,8 @@ async function cleanup() {
     await models.EmployeeShiftAssignment.deleteMany({ staffId: permissionTestStaffId });
     await models.Staff.updateOne({ _id: permissionTestStaffId }, { $set: { status: 'Disabled' } });
   }
+  if (ownerStaffId) await models.Staff.updateOne({ _id: ownerStaffId }, { $set: { status: 'Disabled' } });
+  if (ownerUserId) await models.User.updateOne({ _id: ownerUserId }, { $set: { status: 'Disabled' }, $inc: { authVersion: 1 } });
   if (permissionTestUserId) {
     await models.User.updateOne({ _id: permissionTestUserId }, { $set: { status: 'Disabled' }, $inc: { authVersion: 1 } });
   }
@@ -101,14 +107,44 @@ try {
   expectStatus(login, 200, 'Manager login');
   const setCookie = login.headers.get('set-cookie') || '';
   cookie = setCookie.split(';')[0];
+  managerCookie = cookie;
   assert.match(cookie, /^afsana_staff=/, 'Login must issue the staff session cookie');
 
   const me = await request('/api/auth/me');
   expectStatus(me, 200, 'Authenticated identity');
   assert.equal(me.data.user?.role?.key, 'manager');
 
+  // Use a disposable Owner actor for staff administration. Manager deliberately
+  // lacks staff.view in production, so the permission editor must be tested with
+  // the actual unrestricted administrator role rather than broadening Manager.
+  const ownerRole = await models.Role.findOne({ key: 'owner', isDeleted: false });
+  assert.ok(ownerRole && ownerRole.isUnrestricted, 'Unrestricted Owner role must exist in isolated staging');
+  const ownerUsername = `preview.owner.${suffix}`;
+  const ownerPassword = `Preview-Owner-${crypto.randomBytes(18).toString('base64url')}9A`;
+  const owner = await models.User.create({
+    kind: 'staff', email: `${ownerUsername}@example.invalid`, username: ownerUsername,
+    passwordHash: await bcrypt.hash(ownerPassword, 12), status: 'Active',
+    mustChangePassword: false, storeId: 'main',
+  });
+  ownerUserId = owner._id;
+  const ownerStaff = await models.Staff.create({
+    userId: ownerUserId, name: 'AFSANA Preview Test Owner', roleId: ownerRole._id,
+    status: 'Active', workingHours: { enabled: false }, storeId: 'main',
+  });
+  ownerStaffId = ownerStaff._id;
+  const ownerLogin = await request('/api/auth/login', {
+    method: 'POST',
+    body: { email: ownerUsername, password: ownerPassword, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' },
+  });
+  expectStatus(ownerLogin, 200, 'Owner login for permission acceptance');
+  cookie = (ownerLogin.headers.get('set-cookie') || '').split(';')[0];
+  assert.match(cookie, /^afsana_staff=/, 'Owner login must issue the staff session cookie');
+  const ownerMe = await request('/api/auth/me');
+  expectStatus(ownerMe, 200, 'Authenticated Owner identity');
+  assert.equal(ownerMe.data.user?.role?.key, 'owner');
+
   // Verify the permanent per-staff allow-list can be saved and read back through
-  // the authenticated API. Use only a role/grant already assignable to this Manager.
+  // the authenticated Owner API. The Manager role intentionally cannot administer staff.
   const assignable = await request('/api/staff/assignable-roles');
   expectStatus(assignable, 200, 'Assignable staff roles');
   const targetRole = (assignable.data.roles || []).find((role) =>
@@ -147,8 +183,10 @@ try {
   const reloadedNarrowed = await request(`/api/staff/${permissionTestStaffId}`);
   expectStatus(reloadedNarrowed, 200, 'Reload explicit empty permission allow-list');
   assert.deepEqual(reloadedNarrowed.data.staff.permissionGrants, [], 'Explicit OFF state must persist after reload');
-  console.log('PASS: per-staff permission ON and explicit OFF states persist across API save/reload.');
+  console.log('PASS: per-staff permission ON and explicit OFF states persist across API save/reload using Owner access.');
 
+  // Restore the Manager session for employee self-service and least-privilege checks.
+  cookie = managerCookie;
   const checkIn = await request('/api/employee-attendance/attendance/check-in', { method: 'POST', body: {} });
   expectStatus(checkIn, 201, 'Attendance check-in');
   const checkOut = await request('/api/employee-attendance/attendance/check-out', { method: 'POST', body: {} });
