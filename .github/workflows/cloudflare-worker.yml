@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event.inputs.confirm_production == 'DEPLOY-HASSAN-APPROVED'
+    if: github.event.inputs.confirm_production == 'DEPLOY-HASSAN-APPROVED' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -32,6 +32,10 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --include=dev --ignore-scripts
+      - name: Syntax check
+        run: npm run check
+      - name: Unit tests
+        run: npm test
       - name: Build React frontend for Cloudflare Static Assets
         run: npm run build
       - name: Deploy Worker
