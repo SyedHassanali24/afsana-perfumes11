@@ -244,6 +244,7 @@ function shapeAdminReward(row) {
 }
 
 async function expireActiveRewards(storeFilter = {}) {
+  await ensurePurchaseRewardIndexes();
   const now = new Date();
   const expired = await PurchaseReward.find({ ...storeFilter, status: 'Active', expiresAt: { $lte: now } }).select('coupon30Id coupon15Id').lean();
   if (!expired.length) return;
