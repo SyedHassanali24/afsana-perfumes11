@@ -161,6 +161,11 @@ jobs:
           console.log(`PASS: independently verified unauthenticated rejection on all ${paths.length} Employee Operations routes.`);
           NODE
 
+      - name: Install Chromium for isolated browser acceptance
+        run: |
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install --with-deps chromium
+
       - name: Run authenticated Manager acceptance smoke test and clean up test data
         env:
           PREVIEW_URL: ${{ steps.preview_deploy.outputs.preview_url }}
