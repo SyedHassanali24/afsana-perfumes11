@@ -325,8 +325,8 @@ try {
     await confirmCreate.getByRole('button', { name: 'Add staff', exact: true }).click();
     await ownerPage.getByRole('status').filter({ hasText: 'Staff member added.' }).waitFor({ state: 'visible', timeout: 20000 });
     const uiStaffRow = ownerPage.locator('tbody tr').filter({ hasText: uiStaffName });
-    // StaffDetailDrawer remains open after the form closes and reloads with the
-    // bumped version; use that refreshed drawer rather than clicking its covered table row.
+    await uiStaffRow.waitFor({ state: 'visible', timeout: 15000 });
+    await uiStaffRow.click();
     await ownerPage.getByRole('button', { name: 'Edit', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
     await ownerPage.getByRole('button', { name: 'Edit', exact: true }).click();
     const editDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
@@ -342,8 +342,8 @@ try {
     await editPassword.fill(ownerPassword);
     await confirmChanges.getByRole('button', { name: 'Save', exact: true }).click();
     await ownerPage.getByRole('status').filter({ hasText: 'Changes saved.' }).waitFor({ state: 'visible', timeout: 20000 });
-    await uiStaffRow.waitFor({ state: 'visible', timeout: 15000 });
-    await uiStaffRow.click();
+    // The detail drawer is still open and has reloaded via StaffList's version bump.
+    await ownerPage.getByRole('button', { name: 'Edit', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
     await ownerPage.getByRole('button', { name: 'Edit', exact: true }).click();
     const reloadedDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
     await reloadedDashboardView.waitFor({ state: 'visible', timeout: 15000 });
