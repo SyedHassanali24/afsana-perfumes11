@@ -2,7 +2,7 @@ const { chromium } = require('playwright');
 
 async function main() {
   const base = process.env.PREVIEW_URL;
-  if (!base || !/^https:\/\/[a-z0-9-]+-afsana-perfumes11\.workers\.dev$/i.test(base)) {
+  if (!base || !/^https:\/\/[a-z0-9-]+-afsana-perfumes11\.eastwala12\.workers\.dev$/i.test(base)) {
     throw new Error('PREVIEW_URL must be the unique isolated AFSANA Preview Worker hostname.');
   }
   
