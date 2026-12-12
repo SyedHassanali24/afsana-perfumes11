@@ -19,4 +19,5 @@ test("security headers are applied without discarding response headers", () => {
   assert.equal(headers["X-Frame-Options"], "DENY");
   assert.equal(headers["Referrer-Policy"], "strict-origin-when-cross-origin");
   assert.match(headers["Strict-Transport-Security"], /max-age=63072000/);
+  assert.equal(headers["Permissions-Policy"], "camera=(self), microphone=(), geolocation=(), payment=(), usb=()");
 });
