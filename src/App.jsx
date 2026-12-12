@@ -203,22 +203,37 @@ function TrafficTracker() {
       if (seconds > 0) trackStorefrontEngagement(seconds);
       flushVitals();
     };
+    const safeErrorToken = (value, fallback) => {
+      const token = String(value || '').replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 36);
+      return token || fallback;
+    };
     const onError = (event) => {
       const target = event.target;
       if (target && target !== window && String(target.tagName || '').toLowerCase() === 'img') {
         sendAnalyticsEvent('image_error', { errorType: 'image_load', errorMessage: 'Image failed to load.' });
         return;
       }
+      const resourceTag = target && target !== window ? String(target.tagName || '').toUpperCase() : '';
+      const errorType = event.error?.name
+        ? safeErrorToken(event.error.name, 'JavaScriptError')
+        : resourceTag ? `ResourceLoadError:${safeErrorToken(resourceTag, 'RESOURCE')}` : 'JavaScriptError';
+      const status = Number(event.error?.status);
       sendAnalyticsEvent('js_error', {
-        errorType: String(event.error?.name || 'JavaScriptError').slice(0, 60),
-        errorMessage: 'Client-side JavaScript error.',
+        errorType,
+        errorMessage: 'Client-side JavaScript or resource error.',
+        ...(Number.isInteger(status) && status >= 100 && status <= 599 ? { status: String(status) } : {}),
       });
     };
     const onRejection = (event) => {
       const reason = event.reason;
+      const reasonName = reason && typeof reason === 'object' ? reason.name : typeof reason;
+      const reasonCode = reason && typeof reason === 'object' ? reason.code : '';
+      const status = Number(reason && typeof reason === 'object' ? reason.status : NaN);
+      const errorType = `UnhandledRejection:${safeErrorToken(reasonName, 'Unknown')}${reasonCode ? `:${safeErrorToken(reasonCode, 'CODE')}` : ''}`.slice(0, 60);
       sendAnalyticsEvent('js_error', {
-        errorType: 'UnhandledRejection',
+        errorType,
         errorMessage: 'Unhandled promise rejection.',
+        ...(Number.isInteger(status) && status >= 100 && status <= 599 ? { status: String(status) } : {}),
       });
     };
 
