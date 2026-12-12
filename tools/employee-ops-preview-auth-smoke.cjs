@@ -273,7 +273,7 @@ try {
     await ownerPage.getByRole('heading', { name: 'Staff & access', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
     await ownerPage.getByRole('button', { name: 'Add staff', exact: true }).click();
     await ownerPage.getByLabel('Full name').fill(uiStaffName);
-    await ownerPage.getByLabel('Username').fill(uiStaffUsername);
+    await ownerPage.locator('#staff-form').getByRole('textbox', { name: /Username This is the employee/ }).fill(uiStaffUsername);
     await ownerPage.getByLabel('Role').selectOption({ index: 1 });
     const createDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
     await createDashboardView.waitFor({ state: 'visible', timeout: 15000 });
