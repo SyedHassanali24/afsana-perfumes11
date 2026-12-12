@@ -12,6 +12,7 @@ const { withTx } = require('./tx');
 const { audit } = require('./audit');
 const R = require('./orderRules');
 const PR = require('./purchaseRewardRules');
+const { ensurePurchaseRewardIndexes } = require('./purchaseRewardIndexes');
 const { normalizeCode, validatePartner, discountFor } = require('./affiliateRules');
 const { sendTransactionalEmail } = require('./otpMailer');
 const { sendWhatsAppTemplate } = require('./whatsappService');
@@ -469,6 +470,7 @@ async function getOrder(id, scopes, uid) {
 async function changeStatus(ctx, id, status, note, scopes) {
   const scoped = await Order.exists({ _id: id, ...scopeFilter(scopes, ctx.user._id, SCOPE_MAP) });
   if (!scoped) throw E.notFound('Order not found.');
+  if (status === 'Delivered') await ensurePurchaseRewardIndexes();
   return withTx(async (session) => {
     const order = await Order.findById(id).session(session);
     if (!(TRANSITIONS[order.status] || []).includes(status)) throw E.badRequest(`Cannot change status from "${order.status}" to "${status}".`);
@@ -513,6 +515,7 @@ async function setPayment(ctx, id, { paymentStatus, reference }, scopes) {
   const o = await Order.findOne({ _id: id, ...scopeFilter(scopes, ctx.user._id, SCOPE_MAP) });
   if (!o) throw E.notFound('Order not found.');
   const old = o.paymentStatus;
+  if (paymentStatus === 'Paid' && o.status === 'Delivered') await ensurePurchaseRewardIndexes();
   if (!R.canSetPayment(old, paymentStatus)) throw E.conflict(`Payment status cannot change from ${old} to ${paymentStatus}.`);
   await withTx(async (session) => {
     // compare-and-set against the exact status observed above: concurrent payment edits cannot overwrite each other.
