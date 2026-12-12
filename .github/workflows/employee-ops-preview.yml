@@ -4,13 +4,18 @@ on:
   push:
     branches:
       - feat/employee-business-operations
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: afsana-employee-ops-isolated-preview
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   deploy-preview:
