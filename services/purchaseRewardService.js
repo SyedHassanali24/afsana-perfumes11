@@ -10,6 +10,7 @@ const { sendTransactionalEmail } = require('./otpMailer');
 const { rewardExpiry } = require('./purchaseRewardRules');
 const { withTx } = require('./tx');
 const { scopeFilter } = require('../middleware/permissions');
+const { ensurePurchaseRewardIndexes } = require('./purchaseRewardIndexes');
 const REWARD_SCOPE_MAP = { stores: 'storeId' };
 const rewardStoreFilter = (scopes, uid) => scopeFilter(scopes, uid, REWARD_SCOPE_MAP);
 
@@ -34,6 +35,7 @@ async function eligibleDeliveredOrder(number, recipient) {
 }
 
 async function requestActivation({ orderNumber, email }) {
+  await ensurePurchaseRewardIndexes();
   const number = cleanOrderNumber(orderNumber);
   const recipient = normalizeEmail(email);
   if (!/^AFS-[A-Z0-9-]{4,30}$/.test(number) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) throw genericInvalid();
@@ -110,6 +112,7 @@ async function requestActivation({ orderNumber, email }) {
 }
 
 async function verifyActivation({ orderNumber, email, otp }) {
+  await ensurePurchaseRewardIndexes();
   const number = cleanOrderNumber(orderNumber);
   const recipient = normalizeEmail(email);
   const code = String(otp || '').trim();
@@ -241,6 +244,7 @@ function shapeAdminReward(row) {
 }
 
 async function expireActiveRewards(storeFilter = {}) {
+  await ensurePurchaseRewardIndexes();
   const now = new Date();
   const expired = await PurchaseReward.find({ ...storeFilter, status: 'Active', expiresAt: { $lte: now } }).select('coupon30Id coupon15Id').lean();
   if (!expired.length) return;
@@ -250,6 +254,7 @@ async function expireActiveRewards(storeFilter = {}) {
 }
 
 async function listAdmin(query = {}, scopes, uid) {
+  await ensurePurchaseRewardIndexes();
   const storeFilter = rewardStoreFilter(scopes, uid);
   await expireActiveRewards(storeFilter);
   const { page, limit, skip } = paging(query);
@@ -273,6 +278,7 @@ async function listAdmin(query = {}, scopes, uid) {
 }
 
 async function summaryAdmin(scopes, uid) {
+  await ensurePurchaseRewardIndexes();
   const storeFilter = rewardStoreFilter(scopes, uid);
   await expireActiveRewards(storeFilter);
   const [total, grouped, qrVisits, uniqueVisitors, activated] = await Promise.all([
@@ -298,6 +304,7 @@ async function summaryAdmin(scopes, uid) {
 }
 
 async function issueAdmin(ctx, orderNumber, scopes, uid) {
+  await ensurePurchaseRewardIndexes();
   const storeFilter = rewardStoreFilter(scopes, uid);
   const number = cleanOrderNumber(orderNumber);
   const order = await Order.findOne({ ...storeFilter, orderNumber: number, status: 'Delivered', paymentStatus: 'Paid' }).select('_id orderNumber customerId customer storeId').lean();
@@ -317,6 +324,7 @@ async function issueAdmin(ctx, orderNumber, scopes, uid) {
 }
 
 async function revokeAdmin(ctx, rewardId, reason, scopes, uid) {
+  await ensurePurchaseRewardIndexes();
   const storeFilter = rewardStoreFilter(scopes, uid);
   const note = String(reason || '').trim();
   if (note.length < 3) throw new ApiError(400, 'VALIDATION_ERROR', 'Add a short reason for revoking this reward.');
@@ -335,4 +343,4 @@ async function revokeAdmin(ctx, rewardId, reason, scopes, uid) {
   });
 }
 
-module.exports = { requestActivation, verifyActivation, listAdmin, summaryAdmin, issueAdmin, revokeAdmin };
+module.exports = { requestActivation, verifyActivation, listAdmin, summaryAdmin, issueAdmin, revokeAdmin, expireActiveRewards };

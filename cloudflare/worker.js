@@ -131,6 +131,17 @@ function withAnalyticsGeo(request) {
   return new Request(request, { headers });
 }
 
+async function runPrivilegeRewardExpiry(env) {
+  // Cron runs against the environment's configured database only. Preview
+  // isolation is enforced by connectMongo(env) before the reward service runs.
+  await directMongoLifecycle.run(async () => {
+    await connectMongo(env);
+    const rewardModule = await import("../services/purchaseRewardService.js");
+    const rewardService = rewardModule.default || rewardModule;
+    await rewardService.expireActiveRewards();
+  });
+}
+
 async function runAvailabilityCheck(env) {
   const started = Date.now();
   let assetOk = false;
@@ -511,9 +522,14 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
-    const task = runAvailabilityCheck(env).catch((error) => {
-      console.error("[afsana-availability] scheduled check failed:", error?.message || error);
-    });
+    const task = Promise.all([
+      runAvailabilityCheck(env).catch((error) => {
+        console.error("[afsana-availability] scheduled check failed:", error?.message || error);
+      }),
+      runPrivilegeRewardExpiry(env).catch((error) => {
+        console.error("[afsana-privilege] scheduled expiry check failed:", error?.message || error);
+      }),
+    ]);
     if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(task);
     else await task;
   }
