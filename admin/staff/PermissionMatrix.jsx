@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../src/auth/AuthContext";
 import { human } from "../../src/auth/fieldLabels";
+import "./PermissionMatrix.css";
 
 const MODULE_META = {
   dashboard: [LayoutDashboard, "Dashboard and daily overview", "violet"],
@@ -169,44 +170,46 @@ export default function PermissionMatrix({ catalog, grants, onChange, readOnly }
         </div>
       </div>
       {(catalog?.groups || []).map((group) => (
-        <section key={group.label} className="space-y-3">
-          <div className="flex items-end justify-between gap-3 border-b border-border pb-2">
+        <section key={group.label} className="permission-matrix__section space-y-3">
+          <div className="permission-matrix__section-heading border-b border-border pb-2">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[.16em] text-ink-muted">{group.label}</p>
               <p className="mt-1 text-sm text-ink-muted">Choose the exact features this role can use.</p>
             </div>
             <span className="text-xs tabular-nums text-ink-muted">{group.modules.length} areas</span>
           </div>
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+          <div className="permission-matrix__modules">
             {group.modules.map((m) => {
               const [Icon, description, tone] = MODULE_META[m] || [Package, "Module access and actions", "slate"];
               const actions = allowedActions(m);
               const scope = scopeOf(m);
               return (
-                <article key={m} className="min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-5 shadow-sm">
-                  <div className="flex items-start gap-3">
-                    <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${TONES[tone] || TONES.slate}`}>
+                <article key={m} className="permission-matrix__card min-w-0 rounded-2xl border border-border bg-surface p-4 sm:p-5 shadow-sm">
+                  <div className="permission-matrix__card-head">
+                    <div className={`permission-matrix__icon grid shrink-0 place-items-center rounded-2xl ${TONES[tone] || TONES.slate}`}>
                       <Icon className="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <h4 className="text-base font-semibold text-ink">{human(m)}</h4>
+                    <div className="permission-matrix__card-copy">
+                      <div className="permission-matrix__title-row">
+                        <h4 className="permission-matrix__title text-ink">{human(m)}</h4>
+                        <span className={`permission-matrix__status ${hasAny(m) ? "is-active" : "is-empty"}`}>
+                          {hasAny(m) ? `${actions.filter((a) => isChecked(m,a)).length} ON` : "No access"}
+                        </span>
+                      </div>
                       <p className="mt-1 text-sm leading-5 text-ink-muted">{description}</p>
                     </div>
-                    <span className="shrink-0 rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-ink-muted">
-                      {hasAny(m) ? `${actions.filter((a) => isChecked(m,a)).length} ON` : "No access"}
-                    </span>
                   </div>
-                  <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  <div className="permission-matrix__actions">
                     {actions.map((a) => {
                       const checked = isChecked(m, a);
                       const canGrant = can(`${m}.${a}`);
                       const locked = readOnly || !canGrant;
                       const risky = highRisk.has(`${m}.${a}`);
                       return (
-                        <div key={a} className={`flex min-h-[58px] items-center justify-between gap-2 rounded-xl border px-3 py-2 ${checked ? "border-[#8a76d8]/50 bg-[#f7f4ff]" : "border-border bg-bg/60"} `}>
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-ink">{ACTION_LABELS[a] || human(a)}</p>
-                            {risky && <p className="mt-0.5 text-[10px] text-amber-700">Password confirmation</p>}
+                        <div key={a} className={`permission-matrix__action ${checked ? "is-checked" : ""}`}>
+                          <div className="permission-matrix__action-copy">
+                            <p className="permission-matrix__action-label text-ink">{ACTION_LABELS[a] || human(a)}</p>
+                            {risky && <p className="permission-matrix__risk">Password confirmation</p>}
                           </div>
                           <button
                             type="button"
@@ -216,9 +219,9 @@ export default function PermissionMatrix({ catalog, grants, onChange, readOnly }
                             title={locked ? "You cannot grant a permission you do not have." : undefined}
                             disabled={locked}
                             onClick={() => toggle(m, a, !checked)}
-                            className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#8a76d8] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-45 ${checked ? "bg-[#7157c9]" : "bg-[#aaa5b2]"}`}
+                            className={`permission-matrix__switch ${checked ? "is-on" : ""}`}
                           >
-                            <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-6" : "translate-x-1"}`} />
+                            <span className="permission-matrix__switch-thumb" />
                           </button>
                         </div>
                       );
