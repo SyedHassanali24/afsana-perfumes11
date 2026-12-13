@@ -8,7 +8,7 @@ import { Field, Input, Textarea, Check, Select } from '../components/FormFields'
 import { useAuth } from '../../src/auth/AuthContext';
 import { cmsApi } from '../../src/services';
 import useApi from '../../src/hooks/useApi';
-import { HOMEPAGE_SECTION_TYPES } from '../../src/services/mappers/cms';
+import { HOMEPAGE_SECTION_TYPES, PRIVILEGE_CMS_DEFAULTS } from '../../src/services/mappers/cms';
 import ImageUploadButton from '../components/ImageUploadButton';
 import VideoUploadButton from '../components/VideoUploadButton';
 
@@ -32,6 +32,7 @@ const defaults = (type) => ({
   ...(type === 'fragrance_dna' ? { eyebrow: 'FRAGRANCE DNA', body: 'Explore the personality behind every composition.', items: 'OUD|Deep & mysterious| |/shop\nAMBER|Warm & magnetic| |/shop\nROSE|Soft & luminous| |/shop\nMUSK|Clean & intimate| |/shop' } : {}),
   ...(type === 'product_3d_showcase' ? { eyebrow: 'THE AFSANA OBJECT', body: 'Explore the signature bottle in motion.', productSlug: '', imageUrl: '', buttonText: 'Explore fragrance', buttonLink: '/shop' } : {}),
   ...(type === 'interactive_gallery' ? { eyebrow: 'THE VISUAL JOURNEY', items: 'The Signature|Luminous opening|https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=1000&q=85|/shop\nDark Woods|Deep oud atmosphere|https://images.unsplash.com/photo-1616949755610-8c9bbc08f138?auto=format&fit=crop&w=1000&q=85|/shop\nSoft Light|Floral world|https://images.unsplash.com/photo-1523293182086-7651a899d37f?auto=format&fit=crop&w=1000&q=85|/shop' } : {}),
+  ...(type === 'privilege_content' ? { ...PRIVILEGE_CMS_DEFAULTS } : {}),
 });
 const parseItems = (text) => String(text || '').split('\n').map((x) => x.trim()).filter(Boolean).map((x) => {
   const [title = '', textValue = '', image = '', link = ''] = x.split('|');
@@ -56,6 +57,7 @@ const CMS_PAGE_GROUPS = [
   { key: 'cart', label: 'Cart', path: '/cart', description: 'Content around the shopping cart page.', icon: ShoppingCart, defaultSlot: 'cart-before', preview: true },
   { key: 'checkout', label: 'Checkout', path: '/checkout', description: 'Content around the secure checkout page.', icon: CreditCard, defaultSlot: 'checkout-before', preview: true },
   { key: 'track', label: 'Track order', path: '/track', description: 'Content around the order tracking page.', icon: Truck, defaultSlot: 'track-before', preview: true },
+  { key: 'privilege', label: 'Privilege Card', path: '/privilege', description: 'Manage all visible copy and the background media on the Privilege Card page.', icon: Gift, defaultSlot: 'privilege', preview: true },
   { key: 'shared', label: 'Site-wide', path: '/', description: 'Shared navigation, header and footer content.', icon: Globe2, defaultSlot: 'site-header-after', preview: true },
 ];
 
@@ -76,12 +78,13 @@ const sectionPageGroup = (item) => {
   if (slot === 'journal' || slot.startsWith('journal-')) return 'journal';
   if (slot === 'house' || slot.startsWith('house-')) return 'house';
   if (slot === 'gifting' || slot.startsWith('gifting-')) return 'gifting';
+  if (slot === 'privilege' || slot.startsWith('privilege-')) return 'privilege';
   return 'home';
 };
 const sectionSlotLabel = (item) => {
   const slot = sectionSlot(item);
   const labels = {
-    home: 'Home page', discover: 'Scent finder page', journal: 'Journal page', house: 'The House page', gifting: 'Gifting page',
+    home: 'Home page', discover: 'Scent finder page', journal: 'Journal page', house: 'The House page', gifting: 'Gifting page', privilege: 'Privilege Card page',
     'collection-before': 'Collection · Above products', 'collection-after': 'Collection · Below products',
     'contact-before': 'Contact · Above form', 'contact-after': 'Contact · Below form',
     'product-before': 'Product · Above details', 'product-after': 'Product · Below details',
@@ -113,13 +116,13 @@ const sectionTypeKind = (type = '') => {
   if (['blog_grid','post_grid'].includes(type)) return 'stories';
   if (['featured_collection','best_sellers','new_arrivals','under_2000','gift_boxes','product_3d_showcase'].includes(type)) return 'products';
   if (['image_banner','split_story','lookbook','interactive_gallery','muse_scene'].includes(type)) return 'visual';
-  if (['rich_text','faq','newsletter','testimonials','community_pulse'].includes(type)) return 'content';
+  if (['rich_text','faq','newsletter','testimonials','community_pulse','privilege_content'].includes(type)) return 'content';
   return 'layout';
 };
 const sectionSearchText = (item) => {
   const config = item?.config || {};
   const meta = HOMEPAGE_SECTION_TYPES.find((entry) => entry.key === item?.type);
-  const values = [item?.title, item?.type, meta?.label, sectionSlotLabel(item), config.eyebrow, config.subtitle, config.body, config.description, config.label, config.name, config.buttonText, config.buttonLink];
+  const values = [item?.title, item?.type, meta?.label, sectionSlotLabel(item), config.eyebrow, config.subtitle, config.body, config.description, config.label, config.name, config.buttonText, config.buttonLink, config.pageTitle, config.journeyHeading, config.activationLabel];
   const entries = Array.isArray(config.items) ? config.items : parseItems(config.items);
   entries.forEach((entry) => values.push(entry?.title, entry?.text, entry?.name, entry?.product, entry?.link));
   return values.filter(Boolean).join(' ').toLowerCase();
@@ -205,7 +208,10 @@ export default function HomepageBuilder() {
       if (item.type === 'testimonials') cfg.items = Array.isArray(cfg.items) ? cfg.items : parseTestimonialItems(cfg.items);
       else cfg.items = itemText(cfg.items);
       setForm({ type: item.type, title: item.title || '', config: cfg, isEnabled: item.isEnabled !== false });
-    } else setForm({ type: 'hero', title: '', config: { ...defaults('hero'), templateSlot: targetSlot }, isEnabled: true });
+    } else {
+      const defaultType = targetSlot === 'privilege' ? 'privilege_content' : 'hero';
+      setForm({ type: defaultType, title: defaultType === 'privilege_content' ? 'Privilege page content' : '', config: { ...defaults(defaultType), templateSlot: targetSlot }, isEnabled: true });
+    }
     setDrawer({ open: true, item: item || null });
   };
   const close = () => setDrawer({ open: false, item: null });
@@ -213,6 +219,7 @@ export default function HomepageBuilder() {
     e.preventDefault(); setBusy(true); setNotice('');
     try {
       const cfg = { ...form.config };
+      if (form.type === 'privilege_content') cfg.templateSlot = 'privilege';
       const itemTypes = ['benefits','testimonials','blog_grid','post_grid','category_tiles','marquee','trust_grid','values_grid','video_grid','community_pulse'];
       if (form.type === 'testimonials' && typeof cfg.items === 'string') cfg.items = parseTestimonialItems(cfg.items);
       else if (itemTypes.includes(form.type) && typeof cfg.items === 'string') cfg.items = parseItems(cfg.items);
@@ -402,12 +409,12 @@ export default function HomepageBuilder() {
     </div>
     <Drawer open={drawer.open} onClose={close} title={drawer.item ? 'Edit page section' : 'Add page section'} footer={<><Button variant="secondary" type="button" onClick={close}>Cancel</Button><Button type="submit" form="homepage-section-form" disabled={busy}>{busy ? 'Saving…' : 'Save section'}</Button></>}>
       <form id="homepage-section-form" onSubmit={save} className="space-y-4">
-        <Field label="Section type"><Select value={form.type} disabled={!!drawer.item} onChange={(e) => setForm((s) => ({ ...s, type: e.target.value, config: { ...defaults(e.target.value), templateSlot: e.target.value === 'footer_showcase' ? 'site-footer' : (s.config.templateSlot || activePageConfig.defaultSlot) } }))}>{HOMEPAGE_SECTION_TYPES.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</Select></Field>
-        {form.type === 'testimonials'
+        <Field label="Section type"><Select value={form.type} disabled={!!drawer.item} onChange={(e) => setForm((s) => ({ ...s, type: e.target.value, title: e.target.value === 'privilege_content' ? 'Privilege page content' : s.title, config: { ...defaults(e.target.value), templateSlot: e.target.value === 'footer_showcase' ? 'site-footer' : e.target.value === 'privilege_content' ? 'privilege' : (s.config.templateSlot || activePageConfig.defaultSlot) } }))}>{HOMEPAGE_SECTION_TYPES.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}</Select></Field>
+        {form.type === 'privilege_content' ? <Field label="CMS section name" hint="Internal label shown only in the CMS list"><Input value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="Privilege page content" /></Field> : form.type === 'testimonials'
           ? <div className="rounded-xl border border-[#b4bf41]/35 bg-[#f4f6eb] p-3 text-xs leading-5 text-[#5f654f]"><strong className="text-[#263e0e]">Shared review content</strong><p>Heading and review cards are managed centrally in CMS → Reviews Manager. Edit them there once to update every page placement.</p></div>
           : <Field label="Section title" hint="Optional — leave empty for the component's default heading"><Input value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Discover your signature scent" /></Field>}
         <Field label="Display on page" hint="Choose Collection page — top banner to place an editable campaign banner above the collection heading and category filters.">
-          <Select value={form.config.templateSlot || 'home'} onChange={(e) => setConfig('templateSlot', e.target.value)}>
+          <Select disabled={form.type === 'privilege_content'} value={form.type === 'privilege_content' ? 'privilege' : (form.config.templateSlot || 'home')} onChange={(e) => setConfig('templateSlot', e.target.value)}>
             <option value="home">Home page</option>
             <option value="collection-before">Collection page — top banner</option>
             <option value="collection-after">Collection page — below products</option>
@@ -424,6 +431,7 @@ export default function HomepageBuilder() {
             <option value="checkout-after">Checkout page — below form</option>
             <option value="track-before">Track order — above form</option>
             <option value="track-after">Track order — below form</option>
+            <option value="privilege">Privilege Card page</option>
             <option value="discover">Scent finder page</option>
             <option value="site-navigation">Shared — navigation</option>
             <option value="site-header-after">Shared — below the navigation</option>
@@ -432,6 +440,109 @@ export default function HomepageBuilder() {
           </Select>
         </Field>
 
+
+        {form.type === 'privilege_content' ? <div className="space-y-5">
+          <div className="rounded-2xl border border-[#b4bf41]/35 bg-[#f4f6eb] p-4 text-xs leading-5 text-[#526d35]">
+            <strong className="text-[#263e0e]">Privilege Card content</strong>
+            <p className="mt-1">These fields control the visible text on /privilege. OTP verification, reward dates, coupon values and checkout validation remain controlled by the secure reward service.</p>
+          </div>
+          <section className="space-y-3 rounded-2xl border border-[#263e0e]/10 bg-[#f3f1e9] p-4">
+            <h3 className="text-sm font-semibold text-[#263e0e]">Cinematic background</h3>
+            <Field label="Background video URL">
+              <Input value={form.config.heroVideoUrl || ''} onChange={(e) => setConfig('heroVideoUrl', e.target.value)} placeholder="Direct MP4 / WebM URL" />
+              <div className="mt-2"><VideoUploadButton label={form.config.heroVideoUrl ? 'Replace background video' : 'Upload background video'} onUploaded={(url) => setConfig('heroVideoUrl', url)} /></div>
+            </Field>
+            <Field label="Poster image URL">
+              <Input value={form.config.heroPosterUrl || ''} onChange={(e) => setConfig('heroPosterUrl', e.target.value)} placeholder="Image shown before the video loads" />
+              <div className="mt-2 flex items-center gap-3">
+                <ImageUploadButton label="Upload poster image" onUploaded={(url) => setConfig('heroPosterUrl', url)} />
+                {form.config.heroPosterUrl && <img src={form.config.heroPosterUrl} alt="" className="h-16 w-24 rounded-lg border border-[#263e0e]/10 object-cover" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />}
+              </div>
+            </Field>
+          </section>
+          <section className="space-y-3 rounded-2xl border border-[#263e0e]/10 bg-white p-4">
+            <h3 className="text-sm font-semibold text-[#263e0e]">Page heading</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Brand line" ><Input value={form.config.brandLabel ?? ''} onChange={(e) => setConfig('brandLabel', e.target.value)} /></Field>
+              <Field label="Page title" ><Input value={form.config.pageTitle ?? ''} onChange={(e) => setConfig('pageTitle', e.target.value)} /></Field>
+              <Field label="Page description" hint="Displayed on the Privilege page." ><Textarea rows="3" value={form.config.heroDescription ?? ''} onChange={(e) => setConfig('heroDescription', e.target.value)} /></Field>
+              <Field label="Breadcrumb · Home" ><Input value={form.config.breadcrumbHomeLabel ?? ''} onChange={(e) => setConfig('breadcrumbHomeLabel', e.target.value)} /></Field>
+              <Field label="Breadcrumb · Current page" ><Input value={form.config.breadcrumbCurrentLabel ?? ''} onChange={(e) => setConfig('breadcrumbCurrentLabel', e.target.value)} /></Field>
+            </div>
+          </section>
+          <section className="space-y-3 rounded-2xl border border-[#263e0e]/10 bg-white p-4">
+            <h3 className="text-sm font-semibold text-[#263e0e]">Your reward journey</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Journey heading" ><Input value={form.config.journeyHeading ?? ''} onChange={(e) => setConfig('journeyHeading', e.target.value)} /></Field>
+              <Field label="Step 1 number" ><Input value={form.config.step1Number ?? ''} onChange={(e) => setConfig('step1Number', e.target.value)} /></Field>
+              <Field label="Step 1 heading" ><Input value={form.config.step1Title ?? ''} onChange={(e) => setConfig('step1Title', e.target.value)} /></Field>
+              <Field label="Step 1 description" hint="Displayed on the Privilege page." ><Textarea rows="2" value={form.config.step1Description ?? ''} onChange={(e) => setConfig('step1Description', e.target.value)} /></Field>
+              <Field label="Step 2 number" ><Input value={form.config.step2Number ?? ''} onChange={(e) => setConfig('step2Number', e.target.value)} /></Field>
+              <Field label="Step 2 heading" ><Input value={form.config.step2Title ?? ''} onChange={(e) => setConfig('step2Title', e.target.value)} /></Field>
+              <Field label="Step 2 description" hint="Displayed on the Privilege page." ><Textarea rows="2" value={form.config.step2Description ?? ''} onChange={(e) => setConfig('step2Description', e.target.value)} /></Field>
+              <Field label="Step 3 number" ><Input value={form.config.step3Number ?? ''} onChange={(e) => setConfig('step3Number', e.target.value)} /></Field>
+              <Field label="Step 3 heading" ><Input value={form.config.step3Title ?? ''} onChange={(e) => setConfig('step3Title', e.target.value)} /></Field>
+              <Field label="Step 3 description" hint="Displayed on the Privilege page." ><Textarea rows="2" value={form.config.step3Description ?? ''} onChange={(e) => setConfig('step3Description', e.target.value)} /></Field>
+            </div>
+          </section>
+          <section className="space-y-3 rounded-2xl border border-[#263e0e]/10 bg-white p-4">
+            <h3 className="text-sm font-semibold text-[#263e0e]">One purchase · One reward</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Heading" ><Input value={form.config.oneRewardHeading ?? ''} onChange={(e) => setConfig('oneRewardHeading', e.target.value)} /></Field>
+              <Field label="Description" hint="Displayed on the Privilege page." ><Textarea rows="3" value={form.config.oneRewardDescription ?? ''} onChange={(e) => setConfig('oneRewardDescription', e.target.value)} /></Field>
+            </div>
+          </section>
+          <section className="space-y-3 rounded-2xl border border-[#263e0e]/10 bg-white p-4">
+            <h3 className="text-sm font-semibold text-[#263e0e]">Activation form</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Form label" ><Input value={form.config.activationLabel ?? ''} onChange={(e) => setConfig('activationLabel', e.target.value)} /></Field>
+              <Field label="Order form heading" ><Input value={form.config.requestTitle ?? ''} onChange={(e) => setConfig('requestTitle', e.target.value)} /></Field>
+              <Field label="Order form description" hint="Displayed on the Privilege page." ><Textarea rows="3" value={form.config.requestDescription ?? ''} onChange={(e) => setConfig('requestDescription', e.target.value)} /></Field>
+              <Field label="OTP form heading" ><Input value={form.config.verifyTitle ?? ''} onChange={(e) => setConfig('verifyTitle', e.target.value)} /></Field>
+              <Field label="OTP form description" hint="Displayed on the Privilege page." ><Textarea rows="3" value={form.config.verifyDescription ?? ''} onChange={(e) => setConfig('verifyDescription', e.target.value)} /></Field>
+              <Field label="Order number label" ><Input value={form.config.orderNumberLabel ?? ''} onChange={(e) => setConfig('orderNumberLabel', e.target.value)} /></Field>
+              <Field label="Order number placeholder" ><Input value={form.config.orderNumberPlaceholder ?? ''} onChange={(e) => setConfig('orderNumberPlaceholder', e.target.value)} /></Field>
+              <Field label="Checkout email label" ><Input value={form.config.checkoutEmailLabel ?? ''} onChange={(e) => setConfig('checkoutEmailLabel', e.target.value)} /></Field>
+              <Field label="Checkout email placeholder" ><Input value={form.config.checkoutEmailPlaceholder ?? ''} onChange={(e) => setConfig('checkoutEmailPlaceholder', e.target.value)} /></Field>
+              <Field label="Send code button" ><Input value={form.config.requestButtonText ?? ''} onChange={(e) => setConfig('requestButtonText', e.target.value)} /></Field>
+              <Field label="Sending button state" ><Input value={form.config.requestBusyText ?? ''} onChange={(e) => setConfig('requestBusyText', e.target.value)} /></Field>
+              <Field label="OTP field label" ><Input value={form.config.otpLabel ?? ''} onChange={(e) => setConfig('otpLabel', e.target.value)} /></Field>
+              <Field label="OTP placeholder" ><Input value={form.config.otpPlaceholder ?? ''} onChange={(e) => setConfig('otpPlaceholder', e.target.value)} /></Field>
+              <Field label="Verify button" ><Input value={form.config.verifyButtonText ?? ''} onChange={(e) => setConfig('verifyButtonText', e.target.value)} /></Field>
+              <Field label="Verifying button state" ><Input value={form.config.verifyBusyText ?? ''} onChange={(e) => setConfig('verifyBusyText', e.target.value)} /></Field>
+              <Field label="Back button" ><Input value={form.config.backButtonText ?? ''} onChange={(e) => setConfig('backButtonText', e.target.value)} /></Field>
+              <Field label="Request rate-limit message" hint="Displayed on the Privilege page." ><Textarea rows="2" value={form.config.requestRateLimitError ?? ''} onChange={(e) => setConfig('requestRateLimitError', e.target.value)} /></Field>
+              <Field label="Request error message" hint="Displayed on the Privilege page." ><Textarea rows="2" value={form.config.requestError ?? ''} onChange={(e) => setConfig('requestError', e.target.value)} /></Field>
+              <Field label="OTP rate-limit message" hint="Displayed on the Privilege page." ><Textarea rows="2" value={form.config.verifyRateLimitError ?? ''} onChange={(e) => setConfig('verifyRateLimitError', e.target.value)} /></Field>
+              <Field label="OTP error message" hint="Displayed on the Privilege page." ><Textarea rows="2" value={form.config.verifyError ?? ''} onChange={(e) => setConfig('verifyError', e.target.value)} /></Field>
+              <Field label="Copy error message" hint="Displayed on the Privilege page." ><Textarea rows="2" value={form.config.copyError ?? ''} onChange={(e) => setConfig('copyError', e.target.value)} /></Field>
+            </div>
+          </section>
+          <section className="space-y-3 rounded-2xl border border-[#263e0e]/10 bg-white p-4">
+            <h3 className="text-sm font-semibold text-[#263e0e]">Activated reward and mystery reveal</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Activation status label" ><Input value={form.config.activeLabel ?? ''} onChange={(e) => setConfig('activeLabel', e.target.value)} /></Field>
+              <Field label="Activation heading" ><Input value={form.config.activeTitle ?? ''} onChange={(e) => setConfig('activeTitle', e.target.value)} /></Field>
+              <Field label="Order label" ><Input value={form.config.activeOrderPrefix ?? ''} onChange={(e) => setConfig('activeOrderPrefix', e.target.value)} /></Field>
+              <Field label="Activated date label" ><Input value={form.config.activatedLabel ?? ''} onChange={(e) => setConfig('activatedLabel', e.target.value)} /></Field>
+              <Field label="Expiry date label" ><Input value={form.config.expiresLabel ?? ''} onChange={(e) => setConfig('expiresLabel', e.target.value)} /></Field>
+              <Field label="Mystery reveal brand line" ><Input value={form.config.revealBrandLabel ?? ''} onChange={(e) => setConfig('revealBrandLabel', e.target.value)} /></Field>
+              <Field label="Mystery box heading" ><Input value={form.config.revealTitle ?? ''} onChange={(e) => setConfig('revealTitle', e.target.value)} /></Field>
+              <Field label="Mystery box button" ><Input value={form.config.revealButtonText ?? ''} onChange={(e) => setConfig('revealButtonText', e.target.value)} /></Field>
+              <Field label="Coupon reveal heading" ><Input value={form.config.rewardTitle ?? ''} onChange={(e) => setConfig('rewardTitle', e.target.value)} /></Field>
+              <Field label="Coupon code caption" ><Input value={form.config.couponCaption ?? ''} onChange={(e) => setConfig('couponCaption', e.target.value)} /></Field>
+              <Field label="Copy button" ><Input value={form.config.copyButtonText ?? ''} onChange={(e) => setConfig('copyButtonText', e.target.value)} /></Field>
+              <Field label="Copied state" ><Input value={form.config.copiedButtonText ?? ''} onChange={(e) => setConfig('copiedButtonText', e.target.value)} /></Field>
+              <Field label="Coupon validity label" ><Input value={form.config.validityPrefix ?? ''} onChange={(e) => setConfig('validityPrefix', e.target.value)} /></Field>
+              <Field label="Expired reward message" hint="Displayed on the Privilege page." ><Textarea rows="3" value={form.config.expiredRewardText ?? ''} onChange={(e) => setConfig('expiredRewardText', e.target.value)} /></Field>
+              <Field label="Sign-in reminder (guest)" hint="Displayed on the Privilege page." ><Textarea rows="2" value={form.config.signInMessage ?? ''} onChange={(e) => setConfig('signInMessage', e.target.value)} /></Field>
+              <Field label="Sign-in reminder (signed in)" hint="Displayed on the Privilege page." ><Textarea rows="2" value={form.config.signedInMessage ?? ''} onChange={(e) => setConfig('signedInMessage', e.target.value)} /></Field>
+              <Field label="Continue to cart button" ><Input value={form.config.continueCartButtonText ?? ''} onChange={(e) => setConfig('continueCartButtonText', e.target.value)} /></Field>
+              <Field label="Sign-in button" ><Input value={form.config.signInButtonText ?? ''} onChange={(e) => setConfig('signInButtonText', e.target.value)} /></Field>
+              <Field label="Create account link" ><Input value={form.config.createAccountButtonText ?? ''} onChange={(e) => setConfig('createAccountButtonText', e.target.value)} /></Field>
+            </div>
+          </section>
+        </div> : <>
         <div className="rounded-2xl border border-[#263e0e]/10 bg-[#f3f1e9] p-4 space-y-3">
           <div className="flex items-center gap-2 text-sm font-semibold"><LayoutGrid className="w-4 h-4 text-[#748e40]" /> Layout controls</div>
           <div className="grid grid-cols-2 gap-3">
@@ -510,6 +621,8 @@ export default function HomepageBuilder() {
         {form.type === 'newsletter' && <p className="text-sm text-[#5f654f]">Newsletter signup can be placed anywhere.</p>}
         {form.type === 'scent_finder' && <p className="text-sm text-[#5f654f]">Uses the interactive AFSANA scent-finder experience.</p>}
         {form.type === 'instagram' && <><Field label="Social URL"><Input value={form.config.url || ''} onChange={(e) => setConfig('url', e.target.value)} placeholder="https://instagram.com/…" /></Field><Field label="Intro text"><Textarea rows={3} value={form.config.body || ''} onChange={(e) => setConfig('body', e.target.value)} /></Field></>}
+
+        </>}
         <Check label="Show this section on the storefront" checked={form.isEnabled} onChange={(v) => set('isEnabled', v)} />
       </form>
     </Drawer>
