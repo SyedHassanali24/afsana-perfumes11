@@ -90,7 +90,7 @@ export default function PrivilegePage() {
         email: form.email.trim().toLowerCase(),
       });
       setStage('verify');
-      setNotice(result?.message || 'The verification email request was accepted. Check Inbox, Spam and Promotions.');
+      setNotice(result?.message || content.codeSentNotice);
     } catch (err) {
       setError(err.status === 429
         ? content.requestRateLimitError
