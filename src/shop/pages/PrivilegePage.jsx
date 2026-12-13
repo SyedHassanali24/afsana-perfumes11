@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, Copy, Gift, ShieldCheck, Sparkles } from 'lucide-react';
 import { useCustomer } from '../../customer/CustomerAuthContext';
+import { useCart } from '../CartContext';
 import { Container } from '../ui';
 import { purchaseRewardApi } from '../../services';
 import { PRIVILEGE_CMS_DEFAULTS } from '../../services/mappers/cms';
@@ -39,6 +40,8 @@ export default function PrivilegePage() {
   useTitle(content.pageTitle, { description: content.heroDescription });
 
   const { status: customerStatus } = useCustomer();
+  const navigate = useNavigate();
+  const { setCoupon } = useCart();
   const [form, setForm] = useState({ orderNumber: '', email: '', otp: '' });
   const [stage, setStage] = useState('request');
   const [reward, setReward] = useState(null);
@@ -64,6 +67,12 @@ export default function PrivilegePage() {
   const signInMessage = customerStatus === 'authed'
     ? content.signedInMessage
     : content.signInMessage;
+
+  const applyRewardToCart = () => {
+    if (!currentOffer?.code) return;
+    setCoupon(currentOffer.code);
+    navigate(customerStatus === 'authed' ? '/cart' : '/login', { state: { from: '/cart' } });
+  };
 
   useEffect(() => {
     if (!opened) {
@@ -321,13 +330,17 @@ export default function PrivilegePage() {
                 ) : <p className="privilege-reveal-copy">{content.expiredRewardText}</p>}
                 {error && <p role="alert" className="privilege-error">{error}</p>}
                 <p className="privilege-typewriter" aria-live="polite">{typedText}<span className="privilege-cursor">|</span></p>
-                {customerStatus === 'authed' ? (
-                  <Link to="/cart" className="privilege-signin-button">{content.continueCartButtonText} <ArrowRight size={15} /></Link>
-                ) : (
+                {currentOffer?.code ? (
                   <div className="privilege-account-actions">
-                    <Link to="/login" state={{ from: '/cart' }} className="privilege-signin-button">{content.signInButtonText} <ArrowRight size={15} /></Link>
-                    <Link to="/register" state={{ from: '/cart' }} className="privilege-create-account">{content.createAccountButtonText}</Link>
+                    <button type="button" onClick={applyRewardToCart} className="privilege-signin-button">
+                      {customerStatus === 'authed' ? 'Apply code to my cart' : 'Sign in & apply code'} <ArrowRight size={15} />
+                    </button>
+                    {customerStatus !== 'authed' && (
+                      <Link to="/register" state={{ from: '/cart' }} className="privilege-create-account">{content.createAccountButtonText}</Link>
+                    )}
                   </div>
+                ) : (
+                  <Link to="/cart" className="privilege-signin-button">{content.continueCartButtonText} <ArrowRight size={15} /></Link>
                 )}
               </div>
             )}
