@@ -75,7 +75,7 @@ export default function ProductPage(){
   })||null
  ),[cmsContent]);
  const offerEndAt=activeOffer?.config?.endAt||null;
- const {add,openDrawer}=useCart(); const {has,toggle}=useWishlist();
+ const {add}=useCart(); const {has,toggle}=useWishlist();
  const [vid,setVid]=useState(null),[qty,setQty]=useState(1),[img,setImg]=useState(0),[tab,setTab]=useState('description');
  const [tilt,setTilt]=useState({x:0,y:0});
  const [stagePulse,setStagePulse]=useState(false),[adding,setAdding]=useState(false),[dragX,setDragX]=useState(null);
@@ -125,7 +125,7 @@ export default function ProductPage(){
  const ratingAvg=Number(p?.ratingAvg||0),ratingCount=Number(p?.ratingCount||0);
  const v=variants.find(x=>x.id===vid), hasSalePrice=Boolean(v&&v.salePrice>0&&v.salePrice<v.price), price=v&&(hasSalePrice?v.salePrice:v.price), discountPct=hasSalePrice?Math.round((1-v.salePrice/v.price)*100):0, soldOut=!v||v.available<=0, ns=notes(p);
  const analyticsProduct={productId:String(p?.id||p?._id||slug),productName:p?.name||'',productSlug:slug,category:productCategory,productPrice:Number(price||0),quantity:qty};
- const addToCart=()=>{if(v&&!soldOut){add(v.id,qty,analyticsProduct);setAdding(true);openDrawer();window.setTimeout(()=>setAdding(false),650)}};
+ const addToCart=()=>{if(v&&!soldOut){add(v.id,qty,analyticsProduct);setAdding(true);window.setTimeout(()=>setAdding(false),900)}};
  const buyNow=()=>{if(v&&!soldOut){add(v.id,qty,analyticsProduct);navigate('/checkout')}};
  const imageMedia=useMemo(()=>media.filter(m=>m?.url&&m.kind!=='video'&&!/\.(mp4|webm|mov)(\?|$)/i.test(m.url)),[media]);
  const activeMedia=media[img]||media[0]||null;
