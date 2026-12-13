@@ -70,9 +70,11 @@ export default function CartPage() {
                     <span>Product</span><span>Price</span><span>Quantity</span><span>Subtotal</span>
                   </div>
                   <p className="afsana-cart-shipping-hint" role="status">
-                    {q.freeShippingRemaining > 0
+                    {Number(q.freeShippingRemaining) > 0
                       ? `Add ${money(q.freeShippingRemaining)} more for complimentary express shipping. Free express shipping is available on orders above PKR 7,500.`
-                      : 'Complimentary express shipping unlocked. Your order qualifies for complimentary delivery.'}
+                      : q.shipping === 0
+                        ? 'Complimentary express shipping unlocked. Your order qualifies for complimentary delivery.'
+                        : 'Complimentary express shipping is available on orders above PKR 7,500.'}
                   </p>
                   <ul className="afsana-cart-lines">
                     {q.lines.map((line) => (
@@ -115,11 +117,15 @@ export default function CartPage() {
                     </p>
                   )}
                   {q.coupon?.valid === false && (
-                    <div className="afsana-cart-coupon-feedback is-invalid" role="note">
+                    <div className="afsana-cart-coupon-feedback" role="note">
                       {customerStatus === 'guest' && (
-                        <Link to="/login" state={{ from: '/cart' }}>Sign in with your original purchase account</Link>
+                        <Link to="/login" state={{ from: '/cart' }} style={{ color: 'inherit', fontWeight: 700, textDecoration: 'underline', textUnderlineOffset: '2px' }}>
+                          Sign in with your original purchase account
+                        </Link>
                       )}
-                      <span>Some AFSANA privilege rewards are linked to the account used for the original purchase.</span>
+                      <small style={{ display: 'block', marginTop: 5, color: '#777', lineHeight: 1.5 }}>
+                        Some AFSANA privilege rewards are linked to the account used for the original purchase.
+                      </small>
                     </div>
                   )}
                   <Link to="/shop" className="afsana-cart-continue">← Continue shopping</Link>
