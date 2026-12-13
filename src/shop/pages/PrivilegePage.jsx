@@ -1,140 +1,231 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, Copy, Gift, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, Copy, Gift, LockKeyhole, Mail, ShieldCheck, Sparkles } from 'lucide-react';
+import { useCustomer } from '../../customer/CustomerAuthContext';
 import { Container } from '../ui';
 import { purchaseRewardApi } from '../../services';
 import useTitle from '../useTitle';
+import './PrivilegePage.css';
 
+const VIDEO = 'https://videos.pexels.com/video-files/853801/853801-hd_1920_1080_30fps.mp4';
+const POSTER = 'https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=1440&q=74';
 const dateLabel = (value) => value ? new Date(value).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
 
-function CodeCard({ label, percent, code, detail }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch { setCopied(false); }
-  };
-  return (
-    <div className="rounded-2xl border border-[#b89b6a]/30 bg-[#17131d] p-5 sm:p-6">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[10px] uppercase tracking-[.24em] text-[#c6aa7b]">{label}</p>
-          <p className="mt-2 font-display text-4xl text-[#fff8ec]">{percent}% <span className="text-base">OFF</span></p>
-        </div>
-        <Gift className="h-5 w-5 text-[#c6aa7b]" />
-      </div>
-      <p className="mt-3 text-xs text-white/55">{detail}</p>
-      <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/25 px-3 py-3">
-        <code className="min-w-0 break-all text-sm font-semibold tracking-[.12em] text-[#fff8ec]">{code}</code>
-        <button type="button" onClick={copy} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#b89b6a]/35 px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-[#876844] hover:bg-[#b89b6a]/10">
-          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copied ? 'Copied' : 'Copy'}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export default function PrivilegePage() {
-  useTitle('AFSANA Privilege Card', { description: 'Activate your AFSANA purchase reward and access your private fragrance privilege.' });
+  useTitle('The AFSANA Privilege', { description: 'A private AFSANA thank-you. Verify your delivered purchase and reveal your personal reward.' });
+  const { status: customerStatus } = useCustomer();
   const [form, setForm] = useState({ orderNumber: '', email: '', otp: '' });
   const [stage, setStage] = useState('request');
   const [reward, setReward] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-
+  const [opened, setOpened] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [typedText, setTypedText] = useState('');
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+
+  const currentOffer = useMemo(() => {
+    if (!reward) return null;
+    const now = Date.now();
+    const first = reward.first30Days;
+    const second = reward.days31To45;
+    if (first?.code && first.endsAt && now < new Date(first.endsAt).getTime()) return first;
+    if (second?.code && second.startsAt && second.endsAt && now >= new Date(second.startsAt).getTime() && now < new Date(second.endsAt).getTime()) return second;
+    return null;
+  }, [reward]);
+
+  const signInMessage = customerStatus === 'authed'
+    ? 'YOU ARE SIGNED IN. USE THE SAME AFSANA ACCOUNT LINKED TO YOUR ORIGINAL PURCHASE AT CHECKOUT.'
+    : customerStatus === 'loading'
+      ? 'CHECKING YOUR SIGN-IN STATUS…'
+      : 'SIGN IN TO YOUR AFSANA ACCOUNT TO REDEEM THIS PRIVATE REWARD AT CHECKOUT.';
+
+  useEffect(() => {
+    if (!opened) { setTypedText(''); return undefined; }
+    let position = 0;
+    setTypedText('');
+    const timer = window.setInterval(() => {
+      position += 1;
+      setTypedText(signInMessage.slice(0, position));
+      if (position >= signInMessage.length) window.clearInterval(timer);
+    }, 28);
+    return () => window.clearInterval(timer);
+  }, [opened, signInMessage]);
+
   const requestCode = async (event) => {
     event.preventDefault();
     setError(''); setNotice(''); setBusy(true);
     try {
       const result = await purchaseRewardApi.requestActivation({ orderNumber: form.orderNumber.trim().toUpperCase(), email: form.email.trim().toLowerCase() });
       setStage('verify');
-      setNotice(result?.message || 'The verification email request was accepted. Check Inbox, Spam and Promotions.');
+      setNotice(result?.message || 'Your verification email is on its way. Check Inbox, Spam and Promotions.');
     } catch (err) {
-      setError(err.status === 429 ? 'Please wait before requesting another code.' : err.message || 'We could not verify these details.');
+      setError(err.status === 429 ? 'Please wait one minute before requesting another code.' : err.message || 'We could not verify these order details.');
     } finally { setBusy(false); }
   };
+
   const verifyCode = async (event) => {
     event.preventDefault();
     setError(''); setNotice(''); setBusy(true);
     try {
       const result = await purchaseRewardApi.verifyActivation({ orderNumber: form.orderNumber.trim().toUpperCase(), email: form.email.trim().toLowerCase(), otp: form.otp.trim() });
       setReward(result.reward);
+      setOpened(false);
+      setCopied(false);
       setStage('active');
-      setNotice('Your AFSANA privilege reward is now active.');
     } catch (err) {
-      setError(err.status === 429 ? 'Too many incorrect attempts. Request a new code.' : err.message || 'The verification code could not be confirmed.');
+      setError(err.status === 429 ? 'Too many incorrect attempts. Request a new verification code.' : err.message || 'The verification code could not be confirmed.');
     } finally { setBusy(false); }
   };
 
+  const copyReward = async () => {
+    if (!currentOffer?.code) return;
+    try {
+      await navigator.clipboard.writeText(currentOffer.code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setCopied(false);
+      setError('Copy is unavailable in this browser. Select the code and copy it manually.');
+    }
+  };
+
   return (
-    <div className="bg-[#f5f0e8] pb-12 text-[#261d2b]">
-      <section className="relative isolate overflow-hidden border-b border-[#b89b6a]/30 bg-[radial-gradient(ellipse_at_50%_0%,rgba(196,164,112,.24),transparent_58%),linear-gradient(135deg,#302039,#1c1424_68%,#120e18)]">
-        <Container className="py-12 text-center sm:py-16">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#b89b6a]/45 bg-[#b89b6a]/10 text-[#876844]"><Sparkles className="h-5 w-5" /></div>
-          <p className="mt-5 text-[10px] font-semibold uppercase tracking-[.34em] text-[#c6aa7b]">AFSANA · THE ART OF SCENT</p>
-          <h1 className="mt-4 font-display text-4xl leading-tight text-[#fff8ec] sm:text-6xl">The Privilege Card</h1>
-          <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-[#e7dce9]/85">A private thank-you for choosing AFSANA. Activate the reward linked to your delivered purchase.</p>
-          <div className="mt-7 flex items-center justify-center gap-2 text-[11px] text-[#d8cbdc]/75"><Link to="/" className="hover:text-[#876844]">Home</Link><span>/</span><span className="text-[#876844]">Privilege</span></div>
+    <main className="privilege-experience">
+      <section className="privilege-scene">
+        <video className="privilege-video" autoPlay muted loop playsInline preload="metadata" poster={POSTER} aria-hidden="true">
+          <source src={VIDEO} type="video/mp4" />
+        </video>
+        <div className="privilege-video-shade" aria-hidden="true" />
+        <div className="privilege-light privilege-light-one" aria-hidden="true" />
+        <div className="privilege-light privilege-light-two" aria-hidden="true" />
+        <Container className="privilege-container relative z-10 max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
+          <header className="privilege-heading mx-auto max-w-3xl text-center">
+            <div className="privilege-mark"><span>A</span><i /></div>
+            <p className="privilege-kicker">AFSANA · THE ART OF SCENT</p>
+            <p className="privilege-overline">A PRIVATE THANK-YOU, SEALED FOR YOU</p>
+            <h1 className="privilege-title">Welcome to the<em>privileged side.</em></h1>
+            <p className="privilege-intro">Your delivered purchase holds a little something special. Verify your order, then discover the reward reserved in your name.</p>
+            <div className="privilege-rule"><span /><Sparkles size={13} /><span /></div>
+          </header>
+
+          <div className="privilege-layout">
+            <aside className="privilege-story">
+              <p className="privilege-section-label">THE PRIVATE RITUAL</p>
+              <h2>Some things are<br /><em>better unveiled.</em></h2>
+              <p className="privilege-story-copy">A personal gesture from AFSANA — created for the people who make our story their own.</p>
+              <div className="privilege-steps">
+                <div className="privilege-step"><span>01</span><div><strong>Verify your purchase</strong><small>Use the order number and email from your checkout.</small></div></div>
+                <div className="privilege-step"><span>02</span><div><strong>Open your mystery gift</strong><small>Your private reward appears after email verification.</small></div></div>
+                <div className="privilege-step"><span>03</span><div><strong>Make it yours</strong><small>Your eligible offer is selected automatically for today.</small></div></div>
+              </div>
+              <div className="privilege-assurance"><ShieldCheck size={17} /><div><strong>ONE PURCHASE · ONE PRIVATE REWARD</strong><small>Every eligible delivered purchase has its own reward. Re-scanning the same card never creates a second reward.</small></div></div>
+            </aside>
+
+            <section className="privilege-form-card" aria-label="Activate your AFSANA privilege">
+              {stage !== 'active' ? (
+                <>
+                  <div className="privilege-card-topline">
+                    <span className="privilege-card-icon"><Gift size={17} /></span>
+                    <span>{stage === 'request' ? 'YOUR REWARD IS WAITING' : 'ONE LAST STEP'}</span>
+                    <span className="privilege-card-step">{stage === 'request' ? '01 / 02' : '02 / 02'}</span>
+                  </div>
+                  <h2>{stage === 'request' ? 'Let’s find your order.' : 'Confirm it’s really you.'}</h2>
+                  <p className="privilege-form-description">{stage === 'request' ? 'Enter the details used when placing your AFSANA order. We’ll send a secure one-time code to your checkout email.' : 'A six-digit code has been sent to your checkout email. It remains valid for 10 minutes.'}</p>
+                  {stage === 'request' ? (
+                    <form onSubmit={requestCode} className="privilege-form">
+                      <label className="privilege-field"><span>ORDER NUMBER</span><input required value={form.orderNumber} onChange={(event) => update('orderNumber', event.target.value)} placeholder="AFS-000123" autoComplete="off" /></label>
+                      <label className="privilege-field"><span>EMAIL USED AT CHECKOUT</span><input required type="email" value={form.email} onChange={(event) => update('email', event.target.value)} placeholder="you@example.com" autoComplete="email" /></label>
+                      <button disabled={busy} className="privilege-primary-button">{busy ? 'SENDING SECURE CODE…' : 'SEND VERIFICATION CODE'}<ArrowRight size={15} /></button>
+                    </form>
+                  ) : (
+                    <form onSubmit={verifyCode} className="privilege-form">
+                      <div className="privilege-email-note"><Mail size={16} /><span>CODE SENT TO <strong>{form.email}</strong></span></div>
+                      <label className="privilege-field"><span>SIX-DIGIT VERIFICATION CODE</span><input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={form.otp} onChange={(event) => update('otp', event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" autoComplete="one-time-code" className="privilege-otp-input" /></label>
+                      <button disabled={busy || form.otp.length !== 6} className="privilege-primary-button">{busy ? 'VERIFYING YOUR PURCHASE…' : 'VERIFY & CONTINUE'}<ArrowRight size={15} /></button>
+                      <button type="button" onClick={() => { setStage('request'); setForm((current) => ({ ...current, otp: '' })); setError(''); setNotice(''); }} className="privilege-back-button">Back to order details</button>
+                    </form>
+                  )}
+                  <div className="privilege-signin-hint"><LockKeyhole size={15} /><span>Sign in to your AFSANA account will be required to redeem your reward at checkout.</span></div>
+                  {notice && <p role="status" className="privilege-notice">{notice}</p>}
+                  {error && <p role="alert" className="privilege-error">{error}</p>}
+                </>
+              ) : (
+                <div className="privilege-verified-state">
+                  <span className="privilege-success-mark"><CheckCircle2 size={25} /></span>
+                  <p className="privilege-section-label">PURCHASE VERIFIED</p>
+                  <h2>Your surprise<br /><em>is ready.</em></h2>
+                  <p>Order {reward?.orderNumber} has been verified. Your private reward is sealed and waiting to be opened.</p>
+                  <div className="privilege-seal-line"><span /><Sparkles size={13} /><span /></div>
+                  <p className="privilege-small-note">Your personal offer is selected by the date you redeem it — only the currently valid reward will be shown.</p>
+                </div>
+              )}
+            </section>
+          </div>
+
+          <footer className="privilege-footer-note">
+            <span>CRAFTED FOR MEMORIES</span><span>THE ART OF SCENT · AFSANA</span>
+            <Link to="/shop">EXPLORE THE COLLECTION <ArrowRight size={12} /></Link>
+          </footer>
         </Container>
       </section>
 
-      <Container className="max-w-5xl px-4 pt-8 sm:px-6 sm:pt-10">
-        <div className="grid grid-cols-1 gap-5 min-[1100px]:grid-cols-[.9fr_1.1fr]">
-          <aside className="rounded-2xl border border-[#c6ad87] bg-[#eee6da] p-5 text-[#2b2230] shadow-[0_14px_40px_rgba(48,32,57,.08)] sm:p-7">
-            <p className="text-[10px] font-semibold uppercase tracking-[.25em] text-[#876844]">Your reward journey</p>
-            <div className="mt-6 space-y-6">
-              <div className="flex gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#b89b6a]/40 text-xs text-[#876844]">01</span><div><p className="text-sm font-semibold">Verify your purchase</p><p className="mt-1 text-xs leading-5 text-[#716777]">Use the order number and email from your checkout.</p></div></div>
-              <div className="flex gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#b89b6a]/40 text-xs text-[#876844]">02</span><div><p className="text-sm font-semibold">Activate your card</p><p className="mt-1 text-xs leading-5 text-[#716777]">Confirm the one-time code sent to your email.</p></div></div>
-              <div className="flex gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#b89b6a]/40 text-xs text-[#876844]">03</span><div><p className="text-sm font-semibold">Enjoy your privilege</p><p className="mt-1 text-xs leading-5 text-[#716777]">30% for 30 days, then 15% for the next 15 days.</p></div></div>
-            </div>
-            <div className="mt-8 rounded-xl border border-[#d5c5ad] bg-[#f8f4ed] p-4">
-              <div className="flex items-center gap-2 text-[#876844]"><ShieldCheck className="h-4 w-4" /><span className="text-[10px] font-semibold uppercase tracking-wider">One purchase · One reward</span></div>
-              <p className="mt-2 text-xs leading-5 text-[#716777]">Each delivered purchase has its own reward cycle. Scanning the same QR again will not create another reward.</p>
-            </div>
-          </aside>
-
-          <section className="rounded-2xl border border-[#d4c2a7] bg-[#fffdf9] p-5 text-[#261d2b] shadow-[0_18px_48px_rgba(48,32,57,.12)] sm:p-8">
-            {stage !== 'active' ? (
+      {stage === 'active' && (
+        <div className="privilege-reveal-backdrop" role="dialog" aria-modal="true" aria-labelledby="privilege-reveal-title">
+          <div className="privilege-reveal-glow" aria-hidden="true" />
+          <div className="privilege-reveal-panel">
+            {!opened ? (
               <>
-                <div className="flex items-center gap-2 text-[#8b6b3f]"><Gift className="h-4 w-4" /><p className="text-[10px] font-semibold uppercase tracking-[.24em]">Activate your reward</p></div>
-                <h2 className="mt-3 font-display text-3xl">{stage === 'request' ? 'Welcome to your privilege.' : 'Enter your verification code.'}</h2>
-                <p className="mt-2 text-sm leading-6 text-[#655b69]">{stage === 'request' ? 'Enter the details used when placing your AFSANA order.' : 'Enter the six-digit code sent to your checkout email. It is valid for 10 minutes. Check Spam or Promotions if it is not visible.'}</p>
-                {stage === 'request' ? (
-                  <form onSubmit={requestCode} className="mt-7 space-y-4">
-                    <label className="block"><span className="mb-2 block text-[10px] font-semibold uppercase tracking-[.16em] text-[#574b5d]">Order number</span><input required value={form.orderNumber} onChange={(e) => update('orderNumber', e.target.value)} placeholder="AFS-000123" autoComplete="off" className="h-12 w-full rounded-xl border border-[#d6c9b8] bg-[#fffefa] px-4 text-sm outline-none transition focus:border-[#9c7a4d] focus:ring-2 focus:ring-[#9c7a4d]/15" /></label>
-                    <label className="block"><span className="mb-2 block text-[10px] font-semibold uppercase tracking-[.16em] text-[#574b5d]">Email used at checkout</span><input required type="email" value={form.email} onChange={(e) => update('email', e.target.value)} placeholder="you@example.com" autoComplete="email" className="h-12 w-full rounded-xl border border-[#d6c9b8] bg-[#fffefa] px-4 text-sm outline-none transition focus:border-[#9c7a4d] focus:ring-2 focus:ring-[#9c7a4d]/15" /></label>
-                    <button disabled={busy} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#302039] px-5 text-[10px] font-bold uppercase tracking-[.2em] text-[#fff8ec] transition hover:bg-[#493450] disabled:opacity-50">{busy ? 'Sending code…' : 'Send verification code'}<ArrowRight className="h-4 w-4" /></button>
-                  </form>
-                ) : (
-                  <form onSubmit={verifyCode} className="mt-7 space-y-4">
-                    <label className="block"><span className="mb-2 block text-[10px] font-semibold uppercase tracking-[.16em] text-[#574b5d]">Six-digit code</span><input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={form.otp} onChange={(e) => update('otp', e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" autoComplete="one-time-code" className="h-14 w-full rounded-xl border border-[#d6c9b8] bg-[#fffefa] px-4 text-center font-mono text-2xl tracking-[.35em] outline-none transition focus:border-[#9c7a4d] focus:ring-2 focus:ring-[#9c7a4d]/15" /></label>
-                    <button disabled={busy || form.otp.length !== 6} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#302039] px-5 text-[10px] font-bold uppercase tracking-[.2em] text-[#fff8ec] transition hover:bg-[#493450] disabled:opacity-50">{busy ? 'Verifying…' : 'Activate privilege'}<ArrowRight className="h-4 w-4" /></button>
-                    <button type="button" onClick={() => { setStage('request'); setForm((current) => ({ ...current, otp: '' })); setError(''); setNotice(''); }} className="w-full py-2 text-xs font-semibold text-[#765b39] hover:underline">Back to order details</button>
-                  </form>
-                )}
-                {notice && <p role="status" className="mt-4 rounded-xl border border-[#8c774e]/20 bg-[#f1e8d9] px-4 py-3 text-xs text-[#665333]">{notice}</p>}
-                {error && <p role="alert" className="mt-4 rounded-xl border border-[#a34d4d]/20 bg-[#f6e5e1] px-4 py-3 text-xs text-[#923d3d]">{error}</p>}
+                <p className="privilege-reveal-eyebrow">A PERSONAL GIFT FROM AFSANA</p>
+                <h2 id="privilege-reveal-title">A little mystery.<br /><em>A lovely surprise.</em></h2>
+                <p className="privilege-reveal-copy">Your purchase has been verified. Your private reward is waiting inside.</p>
+                <button type="button" className="privilege-mystery-button" onClick={() => setOpened(true)} aria-label="Open your AFSANA mystery gift">
+                  <span className="privilege-gift-scene" aria-hidden="true">
+                    <i className="privilege-gift-aura" /><i className="privilege-gift-shadow" /><i className="privilege-gift-body" />
+                    <i className="privilege-gift-lid" /><i className="privilege-gift-ribbon" />
+                    <i className="privilege-gift-bow privilege-gift-bow-left" /><i className="privilege-gift-bow privilege-gift-bow-right" />
+                    <i className="privilege-gift-seal">A</i>
+                    <i className="privilege-gift-spark gift-spark-one">✦</i><i className="privilege-gift-spark gift-spark-two">✧</i><i className="privilege-gift-spark gift-spark-three">✦</i>
+                  </span>
+                  <span className="privilege-mystery-action">TAP TO UNSEAL YOUR GIFT <ArrowRight size={14} /></span>
+                </button>
+                <p className="privilege-reveal-footnote">ONE REWARD · CREATED FOR YOUR ORDER</p>
               </>
             ) : (
-              <>
-                <div className="flex items-center gap-2 text-[#7c633e]"><Check className="h-4 w-4" /><p className="text-[10px] font-semibold uppercase tracking-[.24em]">Privilege activated</p></div>
-                <h2 className="mt-3 font-display text-3xl">Your AFSANA reward is ready.</h2>
-                <p className="mt-2 text-sm leading-6 text-[#655b69]">Order {reward?.orderNumber} · Activated {dateLabel(reward?.activatedAt)} · Expires {dateLabel(reward?.expiresAt)}</p>
-                <div className="mt-6 space-y-3">
-                  <CodeCard label="First 30 days" percent={30} code={reward?.first30Days?.code} detail={'Valid until ' + dateLabel(reward?.first30Days?.endsAt)} />
-                  <CodeCard label="Days 31–45" percent={15} code={reward?.days31To45?.code} detail={'Valid ' + dateLabel(reward?.days31To45?.startsAt) + ' to ' + dateLabel(reward?.days31To45?.endsAt)} />
-                </div>
-                <p className="mt-4 text-xs leading-5 text-[#655b69]">Only one of these codes can be redeemed. Once used, the alternative code is automatically disabled.</p>
-                <Link to="/shop" className="mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#302039] px-5 text-[10px] font-bold uppercase tracking-[.2em] text-[#fff8ec] transition hover:bg-[#493450]">Explore the collection <ArrowRight className="h-4 w-4" /></Link>
-              </>
+              <div className="privilege-opened-content">
+                <div className="privilege-opened-flare"><Sparkles size={19} /></div>
+                <p className="privilege-reveal-eyebrow">THE SEAL HAS BEEN OPENED</p>
+                <h2 id="privilege-reveal-title">Just for you.</h2>
+                {currentOffer ? (
+                  <div className="privilege-coupon-ticket">
+                    <span className="privilege-ticket-label">YOUR PRIVATE AFSANA PRIVILEGE</span>
+                    <strong className="privilege-ticket-percent">{currentOffer.percent}<small>% OFF</small></strong>
+                    <span className="privilege-ticket-caption">A little something for your next signature scent.</span>
+                    <div className="privilege-ticket-code-row">
+                      <code>{currentOffer.code}</code>
+                      <button type="button" onClick={copyReward} className="privilege-copy-button">{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'COPIED' : 'COPY'}</button>
+                    </div>
+                    <span className="privilege-ticket-validity">VALID UNTIL {dateLabel(currentOffer.endsAt)}</span>
+                  </div>
+                ) : (
+                  <p className="privilege-reveal-copy">This reward window has ended. Please contact AFSANA customer care for help.</p>
+                )}
+                <p className="privilege-typewriter" aria-live="polite">{typedText}<span className="privilege-cursor">|</span></p>
+                {customerStatus === 'authed' ? (
+                  <Link to="/cart" className="privilege-redeem-button">CONTINUE TO YOUR CART <ArrowRight size={15} /></Link>
+                ) : (
+                  <div className="privilege-account-actions">
+                    <Link to="/login" state={{ from: '/cart' }} className="privilege-redeem-button">SIGN IN TO REDEEM <ArrowRight size={15} /></Link>
+                    <Link to="/register" state={{ from: '/cart' }} className="privilege-create-account">NEW TO AFSANA? CREATE AN ACCOUNT</Link>
+                  </div>
+                )}
+                <p className="privilege-reveal-footnote">USE THE SAME ACCOUNT LINKED TO YOUR ORIGINAL PURCHASE</p>
+              </div>
             )}
-          </section>
+          </div>
         </div>
-      </Container>
-    </div>
+      )}
+    </main>
   );
 }
