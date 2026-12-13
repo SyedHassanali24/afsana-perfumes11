@@ -217,7 +217,7 @@ export default function PrivilegePage() {
                 ) : (
                   <div className="privilege-account-actions">
                     <Link to="/login" state={{ from: '/cart' }} className="privilege-redeem-button">SIGN IN TO REDEEM <ArrowRight size={15} /></Link>
-                    <Link to="/register" className="privilege-create-account">NEW TO AFSANA? CREATE AN ACCOUNT</Link>
+                    <Link to="/register" state={{ from: '/cart' }} className="privilege-create-account">NEW TO AFSANA? CREATE AN ACCOUNT</Link>
                   </div>
                 )}
                 <p className="privilege-reveal-footnote">USE THE SAME ACCOUNT LINKED TO YOUR ORIGINAL PURCHASE</p>
