@@ -94,7 +94,7 @@ function sectionPageKey(section) {
     if (slot === `${page}-after` || slot.startsWith(`${page}-after-`)) return `${page}_after`;
   }
   const prefix = slot.split('-')[0];
-  if (['home', 'house', 'journal', 'gifting', 'discover'].includes(prefix)) return prefix;
+  if (['home', 'house', 'journal', 'gifting', 'discover', 'privilege'].includes(prefix)) return prefix;
   return 'home';
 }
 
