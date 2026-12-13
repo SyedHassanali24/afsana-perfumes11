@@ -887,8 +887,8 @@
 .afsana-checkout-submit:hover:not(:disabled){background:#573581!important;transform:translateY(-1px);box-shadow:0 12px 25px rgba(105,68,154,.25)!important}
 .afsana-checkout-submit:disabled{opacity:.5}
 .afsana-checkout a:focus-visible,.afsana-checkout button:focus-visible,.afsana-checkout input:focus-visible{outline:3px solid rgba(126,86,174,.3);outline-offset:2px}
-.afsana-cart-totals>div,.afsana-cart-totals>div strong,.afsana-cart-totals .afsana-cart-grand-total,.afsana-cart-totals .afsana-cart-grand-total strong{color:#fff!important}
-.afsana-cart-totals .afsana-cart-savings,.afsana-cart-totals .afsana-cart-savings strong,.afsana-cart-totals>div strong em{color:#fff!important}
+.afsana-checkout .afsana-cart-totals>div,.afsana-checkout .afsana-cart-totals>div strong,.afsana-checkout .afsana-cart-totals .afsana-cart-grand-total,.afsana-checkout .afsana-cart-totals .afsana-cart-grand-total strong{color:#fff!important}
+.afsana-checkout .afsana-cart-totals .afsana-cart-savings,.afsana-checkout .afsana-cart-totals .afsana-cart-savings strong,.afsana-checkout .afsana-cart-totals>div strong em{color:#fff!important}
 @media(max-width:1023px){.afsana-checkout-summary{position:static}}
 @media(max-width:640px){.afsana-checkout{padding:18px 0 40px}.afsana-checkout-section{padding:18px!important}.afsana-checkout-summary{padding:19px!important}.afsana-checkout-heading{font-size:19px}.afsana-checkout-grid{gap:18px}}
 
@@ -4497,4 +4497,154 @@
  .afsana-stopwatch-offer .afsana-stopwatch-tenths{font-size:10px}
  .afsana-stopwatch-offer .afsana-stopwatch-status{font-size:6px;margin-top:17px}
  .afsana-stopwatch-offer .afsana-stopwatch-footer{font-size:7px;letter-spacing:.13em}
+}
+
+
+/* Premium AFSANA bag drawer — refined plum, warm ivory and brushed-gold details. */
+.afsana-cart-overlay{color:#21152f}
+.afsana-cart-drawer{
+  width:min(100%,590px);max-width:590px;background:#fff;color:#21152f;
+  border-left:1px solid #e8dfeb;box-shadow:-26px 0 76px rgba(20,12,31,.24)
+}
+.afsana-cart-header{padding:22px 28px 20px;border-bottom:1px solid #eee8f1;background:#fff}
+.afsana-cart-header-icon{
+  width:50px;height:50px;border:1px solid #e8dcc5;border-radius:16px;
+  background:linear-gradient(145deg,#fbf6ec,#f3ecf8);color:#4a2b65
+}
+.afsana-cart-brandline{margin:0 0 5px;color:#98774c;font-size:9px;font-weight:800;letter-spacing:.2em;line-height:1.35}
+.afsana-cart-brandline span{padding:0 3px;color:#c3a16a}
+.afsana-cart-heading-row{display:flex;align-items:center;gap:9px}
+.afsana-cart-header h2{color:#24152f;font-family:Georgia,"Times New Roman",serif;font-size:27px;font-weight:600;letter-spacing:-.035em}
+.afsana-cart-header p:last-child{margin:4px 0 0;color:#80748a;font-size:12px}
+.afsana-cart-count-pill{
+  display:inline-flex;min-width:23px;height:23px;align-items:center;justify-content:center;
+  padding:0 7px;border:1px solid #e8dcc5;border-radius:99px;background:#fbf6ec;
+  color:#71532e;font-size:11px;font-weight:800;font-variant-numeric:tabular-nums
+}
+.afsana-cart-close{width:42px;height:42px;border-color:#ece5ef;color:#63546f}
+.afsana-cart-close:hover{border-color:#d7c6e3;background:#f8f3fa;color:#4b2d63}
+.afsana-cart-shipping{padding:17px 28px 15px;border-bottom:1px solid #eee8f1;background:linear-gradient(105deg,#fbf8f1 0%,#f8f4fa 100%)}
+.afsana-cart-shipping-copy{min-width:0}
+.afsana-cart-shipping-heading p{color:#574b61;font-size:13px;font-weight:550;line-height:1.45}
+.afsana-cart-shipping-heading strong{color:#76552b;font-weight:800}
+.afsana-cart-shipping-heading p>b{color:#342142;font-weight:750}
+.afsana-cart-shipping-subline{display:block;margin-top:4px;color:#8b8192;font-size:11px;line-height:1.4}
+.afsana-cart-shipping-percent{
+  flex:none;padding:5px 9px;border:1px solid #e7dcc8;border-radius:99px;
+  background:#fffaf0;color:#80603a;font-size:11px;font-weight:850
+}
+.afsana-cart-shipping-unlocked{display:flex;align-items:center;gap:7px;color:#60427d!important;font-size:13px!important;font-weight:800!important}
+.afsana-cart-shipping-unlocked svg{width:16px;height:16px;color:#aa8751}
+.afsana-cart-progress-track{height:6px;margin-top:11px;background:#e9e2eb}
+.afsana-cart-progress-track>span{background:linear-gradient(90deg,#4b2c66 0%,#8863a3 68%,#c4a16a 100%)}
+.afsana-cart-shipping-foot{margin-top:8px;color:#81768b;font-size:11px}
+.afsana-cart-shipping-foot svg{width:14px;height:14px;color:#a27e4c}
+.afsana-cart-items{padding:5px 28px 18px;background:#fff}
+.afsana-cart-item{gap:16px;padding:17px 0;border-bottom:1px solid #f0ebf2}
+.afsana-cart-product-image{
+  width:94px;height:116px;border:1px solid #eee6f0;border-radius:13px;
+  background:radial-gradient(circle at 50% 32%,#fff 0,#faf7f1 55%,#f4edf8 100%)
+}
+.afsana-cart-product-image img{padding:8px}
+.afsana-cart-product-name{color:#2b1c37;font-size:16px;font-weight:750;letter-spacing:-.018em}
+.afsana-cart-product-name:hover{color:#75558e}
+.afsana-cart-product-meta{margin-top:5px;color:#82788a;font-size:12px}
+.afsana-cart-remove{min-height:30px;padding:4px 6px;color:#9a909e;font-size:11px}
+.afsana-cart-remove svg{width:13px;height:13px}
+.afsana-cart-remove:hover{background:#fbf2f1;color:#a04c4c}
+.afsana-cart-product-bottom{align-items:center}
+.afsana-cart-quantity{height:36px;border-color:#e6dfea;border-radius:9px;background:#fff}
+.afsana-cart-quantity button{width:34px;height:34px;background:#faf8fb;color:#5b456c}
+.afsana-cart-quantity button:hover:not(:disabled){background:#f0e9f4;color:#4d2e65}
+.afsana-cart-quantity>span{min-width:30px;color:#2d1e39;font-size:13px}
+.afsana-cart-price strong{color:#2b1b36;font-size:16px;font-weight:850}
+.afsana-cart-price span{margin-top:3px;color:#8e8493;font-size:11px}
+.afsana-cart-item-warning{margin:6px 0 0;color:#a34b4b;font-size:11px;font-weight:650}
+.afsana-cart-loading{display:flex;min-height:190px;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.afsana-cart-loading-mark{display:grid;width:44px;height:44px;place-items:center;border:1px solid #e8dcc5;border-radius:14px;background:#faf5eb;color:#75538d}
+.afsana-cart-loading-mark svg{width:20px;height:20px}
+.afsana-cart-loading strong{margin-top:13px;color:#2d1d39;font-size:14px}
+.afsana-cart-loading p{margin:5px 0 0;color:#877d8d;font-size:12px}
+.afsana-cart-footer{
+  max-height:60vh;padding:14px 28px 18px;border-top:1px solid #e8e1eb;
+  background:#fbf9fc;box-shadow:0 -8px 22px rgba(36,21,47,.035)
+}
+.afsana-cart-coupon-panel{padding:12px 13px 10px;border:1px solid #eee5d8;border-radius:13px;background:#fff}
+.afsana-cart-coupon-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:8px}
+.afsana-cart-footer-eyebrow{display:block;margin-bottom:4px;color:#a0804e;font-size:8px;font-weight:850;letter-spacing:.18em}
+.afsana-cart-coupon-heading label{display:block;margin:0;color:#2d1e39;font-family:Georgia,"Times New Roman",serif;font-size:16px;font-weight:700}
+.afsana-cart-coupon-prompt{display:inline-flex;align-items:center;gap:5px;color:#8b7d91;font-size:10px;font-weight:650}
+.afsana-cart-coupon-prompt svg{width:13px;height:13px;color:#a0804e}
+.afsana-cart-coupon{max-width:none;gap:0}
+.afsana-cart-coupon-row{min-height:44px;border-color:#e7dfea;border-radius:9px;background:#fdfcfe}
+.afsana-cart-coupon-row:focus-within{border-color:#9a7bb0;box-shadow:0 0 0 3px rgba(110,75,137,.1)}
+.afsana-cart-coupon-row>span{width:38px;color:#9379a5}
+.afsana-cart-coupon-row input{height:42px;background:transparent!important;color:#31233b;font-size:12px!important}
+.afsana-cart-coupon-row input::placeholder{color:#a69bab}
+.afsana-cart-coupon-row button{height:34px;margin-right:4px;padding:0 16px;border-radius:7px;background:#382149;color:#fff;font-size:11px}
+.afsana-cart-coupon-row button:hover:not(:disabled){background:#5b3b70;color:#fff}
+.afsana-cart-coupon-row button:disabled{cursor:not-allowed;opacity:.45}
+.afsana-cart-coupon-success{margin-top:8px;padding:8px 10px;border-color:#e5dcc9;border-radius:8px;background:#fbf7ef;color:#6d552e;font-size:11px}
+.afsana-cart-coupon-success svg{width:14px;height:14px;color:#8d7546}
+.afsana-cart-coupon-error{display:flex;align-items:flex-start;gap:8px;margin-top:9px;padding:10px;border:1px solid #f0dede;border-radius:9px;background:#fff8f7;color:#7d4343;font-size:11px;line-height:1.45}
+.afsana-cart-coupon-error-icon{display:grid;width:18px;height:18px;flex:none;place-items:center;color:#aa5b5b}
+.afsana-cart-coupon-error-icon svg{width:15px;height:15px}
+.afsana-cart-coupon-error-copy{min-width:0}
+.afsana-cart-coupon-error-copy strong{display:block;color:#864545;font-size:11px;font-weight:800}
+.afsana-cart-coupon-error-copy p{margin:3px 0 0;color:#8f5c5c}
+.afsana-cart-coupon-error-copy a{display:inline-flex;align-items:center;gap:5px;margin-top:6px;color:#5d3b78;font-size:10px;font-weight:800;text-decoration:underline;text-underline-offset:2px}
+.afsana-cart-coupon-error-copy a svg{width:12px;height:12px}
+.afsana-cart-coupon-note{margin:7px 0 0;color:#928998;font-size:9px;line-height:1.4}
+.afsana-cart-totals{gap:7px;margin-top:11px;padding-top:10px;border-top:0}
+.afsana-cart-totals>div{color:#756b7d;font-size:12px}
+.afsana-cart-totals>div strong{color:#33263e;font-size:12px;font-weight:750}
+.afsana-cart-totals .afsana-cart-savings,.afsana-cart-totals .afsana-cart-savings strong{color:#6c874f}
+.afsana-cart-totals>div strong em{color:#7c6840;font-style:normal;font-weight:800}
+.afsana-cart-totals .afsana-cart-grand-total{margin-top:3px;padding-top:10px;border-top:1px solid #e8e1eb;color:#281935;font-size:15px}
+.afsana-cart-totals .afsana-cart-grand-total strong{color:#4e2e69;font-size:22px;font-weight:900}
+.afsana-cart-actions{gap:8px;margin-top:12px}
+.afsana-cart-drawer .afsana-cart-checkout{
+  min-height:51px;border:1px solid #352044;border-radius:9px;
+  background:linear-gradient(100deg,#2b183a 0%,#503066 72%,#644578 100%);
+  box-shadow:0 8px 19px rgba(49,28,65,.17);color:#fff;font-size:13px;font-weight:800;letter-spacing:.01em
+}
+.afsana-cart-drawer .afsana-cart-checkout:hover{background:linear-gradient(100deg,#3a234d,#65477a);box-shadow:0 11px 23px rgba(49,28,65,.22)}
+.afsana-cart-drawer .afsana-cart-checkout svg{width:17px;height:17px;color:#e2c590}
+.afsana-cart-drawer .afsana-cart-view-full{
+  min-height:39px;border:1px solid #e4dce8;border-radius:8px;background:#fff;color:#5f506c;font-size:11px;font-weight:750
+}
+.afsana-cart-drawer .afsana-cart-view-full:hover{border-color:#d7c7df;background:#f9f5fb;color:#4b2e61}
+.afsana-cart-next-step{display:flex;align-items:center;justify-content:center;gap:6px;margin:8px 0 0;color:#92899a;font-size:9px;line-height:1.45}
+.afsana-cart-next-step svg{width:12px;height:12px;flex:none;color:#9b8157}
+@media(max-width:600px){
+  .afsana-cart-header{padding:15px 17px}
+  .afsana-cart-header-icon{width:44px;height:44px;border-radius:13px}
+  .afsana-cart-header h2{font-size:24px}
+  .afsana-cart-shipping{padding:13px 17px 12px}
+  .afsana-cart-shipping-heading p{font-size:12px}
+  .afsana-cart-shipping-subline{font-size:10px}
+  .afsana-cart-items{padding:4px 17px 12px}
+  .afsana-cart-item{gap:11px;padding:14px 0}
+  .afsana-cart-product-image{width:78px;height:100px;border-radius:10px}
+  .afsana-cart-product-name{font-size:15px}
+  .afsana-cart-product-meta{font-size:11px}
+  .afsana-cart-remove{width:auto;min-height:30px;justify-content:center;padding:4px}
+  .afsana-cart-remove span{display:none}
+  .afsana-cart-quantity{height:34px}
+  .afsana-cart-quantity button{width:31px;height:32px}
+  .afsana-cart-quantity>span{min-width:25px;font-size:12px}
+  .afsana-cart-price strong{font-size:15px}
+  .afsana-cart-footer{max-height:62vh;padding:11px 17px calc(12px + env(safe-area-inset-bottom))}
+  .afsana-cart-coupon-panel{padding:10px}
+  .afsana-cart-coupon-heading label{font-size:15px}
+  .afsana-cart-coupon-row{min-height:42px}
+  .afsana-cart-coupon-row input{height:40px;font-size:12px!important}
+  .afsana-cart-totals{margin-top:9px;padding-top:8px}
+  .afsana-cart-totals .afsana-cart-grand-total strong{font-size:20px}
+  .afsana-cart-drawer .afsana-cart-checkout{min-height:48px;font-size:12px}
+  .afsana-cart-drawer .afsana-cart-view-full{min-height:36px}
+  .afsana-cart-next-step{font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  .afsana-cart-drawer,.afsana-cart-progress-track>span,.afsana-cart-product-image img,.afsana-cart-checkout{animation:none;transition:none}
 }
