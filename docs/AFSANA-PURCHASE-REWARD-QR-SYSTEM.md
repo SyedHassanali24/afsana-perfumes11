@@ -40,7 +40,7 @@ The printed QR is a static URL shared by every physical card. The phone camera /
 ## Current implementation
 - Eligible paid + delivered orders with a customer record and valid checkout email automatically receive one `Unclaimed` reward record, protected by a unique order index.
 - `/privilege` is a storefront page and the API routes are `/api/privilege/activate/request` and `/api/privilege/activate/verify`.
-- Successful email OTP verification activates the cycle and creates customer-bound 30% and 15% coupons.
+- Successful email OTP verification activates the cycle and creates customer-bound 20% and 15% coupons.
 - Checkout verifies the reward tier against the activation timestamp and original order eligibility; redeeming either tier marks the reward `Redeemed` and disables the alternative coupon in the same transaction.
 - Admin APIs and the `Privilege Card Manager` page support search, QR page visits, unique visitors, verified activations, status counts, manual issue for eligible paid + delivered orders with a valid checkout email, and audited revoke.
 - Re-verifying an already active reward lets the customer recover the same codes without restarting its countdown.
