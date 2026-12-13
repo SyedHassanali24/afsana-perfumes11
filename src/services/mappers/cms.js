@@ -37,6 +37,7 @@ export const PRIVILEGE_CMS_DEFAULTS = {
   checkoutEmailPlaceholder: 'you@example.com',
   requestButtonText: 'Send verification code',
   requestBusyText: 'Sending code…',
+  codeSentNotice: 'The verification email request was accepted. Check Inbox, Spam and Promotions.',
   otpLabel: 'Six-digit code',
   otpPlaceholder: '000000',
   verifyButtonText: 'Activate privilege',
