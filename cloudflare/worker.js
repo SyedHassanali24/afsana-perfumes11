@@ -352,7 +352,7 @@ export default {
         // Run API handlers in the stateless Worker with a short-lived MongoDB
         // connection. Cloudflare supports direct MongoDB TCP sockets and this
         // avoids exhausting the Durable Objects Free daily duration allowance.
-        const response = await dispatchApiDirect(apiRequest, env);
+        const response = await mongoStub(env).fetch(apiRequest);
         if (mediaCache && mediaCacheKey) {
           const cacheableMedia = makeCacheableMediaResponse(response);
           if (cacheableMedia) {
