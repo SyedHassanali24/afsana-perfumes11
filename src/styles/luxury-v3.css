@@ -4648,3 +4648,248 @@
 @media(prefers-reduced-motion:reduce){
   .afsana-cart-drawer,.afsana-cart-progress-track>span,.afsana-cart-product-image img,.afsana-cart-checkout{animation:none;transition:none}
 }
+
+
+/* AFSANA cart drawer — clean storefront styling, neutral ivory / charcoal / champagne. */
+.afsana-cart-overlay{
+  --cart-ink:#20201e;
+  --cart-muted:#706f69;
+  --cart-soft:#f7f7f4;
+  --cart-line:#e7e6e0;
+  --cart-gold:#a88d5c;
+  color:var(--cart-ink);
+}
+.afsana-cart-overlay .afsana-cart-backdrop{background:rgba(19,19,17,.48);backdrop-filter:blur(2px)}
+.afsana-cart-overlay .afsana-cart-drawer{
+  width:min(100%,620px);max-width:620px;background:#fff;color:var(--cart-ink);
+  border-left:1px solid var(--cart-line);box-shadow:-18px 0 55px rgba(20,20,18,.14)
+}
+.afsana-cart-overlay .afsana-cart-header{
+  padding:23px 30px 20px;border-bottom:1px solid var(--cart-line);background:#fff
+}
+.afsana-cart-overlay .afsana-cart-header-icon{
+  width:46px;height:46px;border:0;border-radius:0;background:transparent;color:var(--cart-ink)
+}
+.afsana-cart-overlay .afsana-cart-header-icon svg{width:24px;height:24px}
+.afsana-cart-overlay .afsana-cart-brandline{
+  margin:0 0 6px;color:var(--cart-gold);font-size:10px;font-weight:750;letter-spacing:.17em
+}
+.afsana-cart-overlay .afsana-cart-brandline span{color:var(--cart-gold)}
+.afsana-cart-overlay .afsana-cart-header h2{
+  color:var(--cart-ink);font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+  font-size:30px;font-weight:700;letter-spacing:-.035em
+}
+.afsana-cart-overlay .afsana-cart-header p:last-child{margin-top:5px;color:var(--cart-muted);font-size:14px}
+.afsana-cart-overlay .afsana-cart-count-pill{
+  min-width:26px;height:26px;border:1px solid var(--cart-line);border-radius:50%;
+  background:#fff;color:var(--cart-ink);font-size:13px
+}
+.afsana-cart-overlay .afsana-cart-close{
+  width:42px;height:42px;border-color:var(--cart-line);background:#fff;color:#454540
+}
+.afsana-cart-overlay .afsana-cart-close:hover{border-color:#c9c4b7;background:#f7f7f4;color:#20201e}
+.afsana-cart-overlay .afsana-cart-shipping{
+  padding:18px 30px 16px;border-bottom:1px solid var(--cart-line);background:#fff
+}
+.afsana-cart-overlay .afsana-cart-shipping-heading p{
+  color:#44443f;font-size:15px;font-weight:500;line-height:1.5
+}
+.afsana-cart-overlay .afsana-cart-shipping-heading strong{color:var(--cart-ink);font-weight:750}
+.afsana-cart-overlay .afsana-cart-shipping-heading p>b{color:var(--cart-ink);font-weight:700}
+.afsana-cart-overlay .afsana-cart-shipping-subline{
+  margin-top:5px;color:var(--cart-muted);font-size:13px;line-height:1.45
+}
+.afsana-cart-overlay .afsana-cart-shipping-unlocked{
+  color:var(--cart-ink)!important;font-size:15px!important;font-weight:700!important
+}
+.afsana-cart-overlay .afsana-cart-shipping-unlocked svg{color:var(--cart-gold)}
+.afsana-cart-overlay .afsana-cart-shipping-percent{
+  padding:0;border:0;border-radius:0;background:transparent;color:var(--cart-ink);
+  font-size:14px;font-weight:700
+}
+.afsana-cart-overlay .afsana-cart-progress-track{height:5px;margin-top:12px;background:#ecebe6}
+.afsana-cart-overlay .afsana-cart-progress-track>span{background:var(--cart-gold)}
+.afsana-cart-overlay .afsana-cart-shipping-foot{
+  margin-top:9px;color:var(--cart-muted);font-size:12px
+}
+.afsana-cart-overlay .afsana-cart-shipping-foot svg{color:var(--cart-gold)}
+.afsana-cart-overlay .afsana-cart-items{padding:7px 30px 20px;background:#fff}
+.afsana-cart-overlay .afsana-cart-item{
+  gap:18px;padding:19px 0;border-bottom:1px solid var(--cart-line)
+}
+.afsana-cart-overlay .afsana-cart-product-image{
+  width:100px;height:122px;border:1px solid var(--cart-line);border-radius:4px;
+  background:#f7f7f4;color:#77746d
+}
+.afsana-cart-overlay .afsana-cart-product-image img{padding:7px}
+.afsana-cart-overlay .afsana-cart-product-image>span{font-size:17px;color:#77746d}
+.afsana-cart-overlay .afsana-cart-product-name{
+  color:var(--cart-ink);font-size:19px;font-weight:700;letter-spacing:-.02em;line-height:1.3
+}
+.afsana-cart-overlay .afsana-cart-product-name:hover{color:#75613f}
+.afsana-cart-overlay .afsana-cart-product-meta{
+  margin-top:6px;color:var(--cart-muted);font-size:13px;line-height:1.5
+}
+.afsana-cart-overlay .afsana-cart-product-meta span{color:#aaa79e}
+.afsana-cart-overlay .afsana-cart-remove{
+  min-height:34px;padding:4px 2px;background:transparent;color:#6f6e68;
+  font-size:12px;font-weight:600
+}
+.afsana-cart-overlay .afsana-cart-remove:hover{background:transparent;color:#9b4d43;text-decoration:underline}
+.afsana-cart-overlay .afsana-cart-remove svg{width:14px;height:14px}
+.afsana-cart-overlay .afsana-cart-quantity{
+  height:40px;border:1px solid #deddd6;border-radius:3px;background:#fff
+}
+.afsana-cart-overlay .afsana-cart-quantity button{
+  width:37px;height:38px;background:#fff;color:#44443f
+}
+.afsana-cart-overlay .afsana-cart-quantity button:hover:not(:disabled){background:#f4f4f0;color:#20201e}
+.afsana-cart-overlay .afsana-cart-quantity>span{
+  min-width:32px;color:var(--cart-ink);font-size:14px
+}
+.afsana-cart-overlay .afsana-cart-price strong{color:var(--cart-ink);font-size:19px;font-weight:750}
+.afsana-cart-overlay .afsana-cart-price span{color:var(--cart-muted);font-size:12px}
+.afsana-cart-overlay .afsana-cart-item-warning{color:#9b4d43;font-size:12px}
+.afsana-cart-overlay .afsana-cart-footer{
+  max-height:57vh;padding:17px 30px 22px;border-top:1px solid var(--cart-line);
+  background:#fff;box-shadow:none
+}
+.afsana-cart-overlay .afsana-cart-coupon-panel{
+  padding:0;border:0;border-radius:0;background:transparent
+}
+.afsana-cart-overlay .afsana-cart-coupon-heading{align-items:flex-end;margin-bottom:10px}
+.afsana-cart-overlay .afsana-cart-footer-eyebrow{
+  margin-bottom:5px;color:var(--cart-gold);font-size:10px;letter-spacing:.15em
+}
+.afsana-cart-overlay .afsana-cart-coupon-heading label{
+  color:var(--cart-ink);font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+  font-size:18px;font-weight:700
+}
+.afsana-cart-overlay .afsana-cart-coupon-prompt{color:var(--cart-muted);font-size:12px}
+.afsana-cart-overlay .afsana-cart-coupon-prompt svg{color:var(--cart-gold)}
+.afsana-cart-overlay .afsana-cart-coupon-row{
+  min-height:48px;border:1px solid #deddd6;border-radius:3px;background:#fff;box-shadow:none
+}
+.afsana-cart-overlay .afsana-cart-coupon-row:focus-within{
+  border-color:#9b8a67;box-shadow:0 0 0 2px rgba(168,141,92,.12)
+}
+.afsana-cart-overlay .afsana-cart-coupon-row>span{width:42px;color:#77746d}
+.afsana-cart-overlay .afsana-cart-coupon-row input{
+  height:46px;background:#fff!important;color:var(--cart-ink);
+  font:500 15px/1.4 Inter,ui-sans-serif,system-ui,sans-serif!important
+}
+.afsana-cart-overlay .afsana-cart-coupon-row input::placeholder{color:#96958e}
+.afsana-cart-overlay .afsana-cart-coupon-row button{
+  height:38px;margin-right:5px;padding:0 18px;border-radius:2px;
+  background:#20201e;color:#fff;font-size:13px;font-weight:700
+}
+.afsana-cart-overlay .afsana-cart-coupon-row button:hover:not(:disabled){background:#41413c;color:#fff}
+.afsana-cart-overlay .afsana-cart-coupon-success{
+  margin-top:9px;padding:2px 0;border:0;border-radius:0;background:transparent;
+  color:#3f6a4b;font-size:13px
+}
+.afsana-cart-overlay .afsana-cart-coupon-error{
+  display:flex;align-items:flex-start;gap:8px;margin:10px 0 0;padding:0;
+  border:0;border-radius:0;background:transparent;color:#8b4941;font-size:13px;line-height:1.5
+}
+.afsana-cart-overlay .afsana-cart-coupon-error-icon{color:#8b4941}
+.afsana-cart-overlay .afsana-cart-coupon-error-copy strong{color:#34332f;font-size:14px;font-weight:700}
+.afsana-cart-overlay .afsana-cart-coupon-error-copy p{margin:3px 0 0;color:#706f69;font-size:13px}
+.afsana-cart-overlay .afsana-cart-coupon-error-copy a{
+  display:inline-flex;align-items:center;gap:6px;margin-top:7px;color:#34332f;
+  font-size:13px;font-weight:700;text-decoration:underline;text-decoration-color:var(--cart-gold);
+  text-underline-offset:3px
+}
+.afsana-cart-overlay .afsana-cart-coupon-error-copy a svg{width:14px;height:14px}
+.afsana-cart-overlay .afsana-cart-coupon-note{
+  margin:8px 0 0;color:var(--cart-muted);font-size:12px;line-height:1.5
+}
+.afsana-cart-overlay .afsana-cart-totals{
+  gap:9px;margin-top:15px;padding-top:13px;border-top:1px solid var(--cart-line)
+}
+.afsana-cart-overlay .afsana-cart-totals>div{
+  color:var(--cart-muted);font-size:14px;line-height:1.45
+}
+.afsana-cart-overlay .afsana-cart-totals>div strong{
+  color:var(--cart-ink);font-size:15px;font-weight:700
+}
+.afsana-cart-overlay .afsana-cart-totals .afsana-cart-savings,
+.afsana-cart-overlay .afsana-cart-totals .afsana-cart-savings strong{color:#45684a}
+.afsana-cart-overlay .afsana-cart-totals>div strong em{color:#68634f;font-style:normal;font-weight:700}
+.afsana-cart-overlay .afsana-cart-totals .afsana-cart-grand-total{
+  margin-top:4px;padding-top:12px;border-top:1px solid var(--cart-line);
+  color:var(--cart-ink);font-size:17px;font-weight:750
+}
+.afsana-cart-overlay .afsana-cart-totals .afsana-cart-grand-total strong{
+  color:var(--cart-ink);font-size:24px;font-weight:800;letter-spacing:-.025em
+}
+.afsana-cart-overlay .afsana-cart-actions{gap:9px;margin-top:15px}
+.afsana-cart-overlay .afsana-cart-drawer .afsana-cart-checkout{
+  min-height:54px;border:1px solid #20201e;border-radius:3px;background:#20201e;
+  box-shadow:none;color:#fff;font-size:15px;font-weight:750;letter-spacing:0
+}
+.afsana-cart-overlay .afsana-cart-drawer .afsana-cart-checkout:hover{
+  transform:none;background:#3b3b36;box-shadow:none
+}
+.afsana-cart-overlay .afsana-cart-drawer .afsana-cart-checkout svg{width:18px;height:18px;color:#d5c29b}
+.afsana-cart-overlay .afsana-cart-drawer .afsana-cart-view-full{
+  min-height:44px;border:1px solid #d9d8d1;border-radius:3px;background:#fff;
+  color:#34332f;font-size:14px;font-weight:650
+}
+.afsana-cart-overlay .afsana-cart-drawer .afsana-cart-view-full:hover{
+  border-color:#a9a69b;background:#f7f7f4;color:#20201e
+}
+.afsana-cart-overlay .afsana-cart-next-step{
+  margin:10px 0 0;color:var(--cart-muted);font-size:12px;line-height:1.5
+}
+.afsana-cart-overlay .afsana-cart-next-step svg{width:14px;height:14px;color:var(--cart-gold)}
+.afsana-cart-overlay .afsana-cart-empty-icon{
+  border:1px solid var(--cart-line);border-radius:50%;background:#f7f7f4;color:#33332f
+}
+.afsana-cart-overlay .afsana-cart-empty h3{color:var(--cart-ink);font-size:25px}
+.afsana-cart-overlay .afsana-cart-empty p{color:var(--cart-muted);font-size:15px}
+.afsana-cart-overlay .afsana-cart-empty button{border-radius:3px;background:#20201e;color:#fff;font-size:14px}
+.afsana-cart-overlay .afsana-cart-loading-mark{
+  border:1px solid var(--cart-line);border-radius:50%;background:#f7f7f4;color:#33332f
+}
+.afsana-cart-overlay .afsana-cart-loading strong{color:var(--cart-ink);font-size:16px}
+.afsana-cart-overlay .afsana-cart-loading p{color:var(--cart-muted);font-size:13px}
+
+@media(max-width:600px){
+  .afsana-cart-overlay .afsana-cart-header{padding:17px 18px}
+  .afsana-cart-overlay .afsana-cart-header-icon{width:38px;height:38px}
+  .afsana-cart-overlay .afsana-cart-header h2{font-size:27px}
+  .afsana-cart-overlay .afsana-cart-header p:last-child{font-size:13px}
+  .afsana-cart-overlay .afsana-cart-shipping{padding:15px 18px}
+  .afsana-cart-overlay .afsana-cart-shipping-heading p{font-size:14px}
+  .afsana-cart-overlay .afsana-cart-shipping-subline{font-size:12px}
+  .afsana-cart-overlay .afsana-cart-shipping-foot{font-size:11px}
+  .afsana-cart-overlay .afsana-cart-items{padding:4px 18px 12px}
+  .afsana-cart-overlay .afsana-cart-item{gap:12px;padding:15px 0}
+  .afsana-cart-overlay .afsana-cart-product-image{width:84px;height:105px}
+  .afsana-cart-overlay .afsana-cart-product-name{font-size:16px}
+  .afsana-cart-overlay .afsana-cart-product-meta{font-size:12px}
+  .afsana-cart-overlay .afsana-cart-remove{min-height:32px;padding:4px 2px;font-size:11px}
+  .afsana-cart-overlay .afsana-cart-remove span{display:inline}
+  .afsana-cart-overlay .afsana-cart-quantity{height:36px}
+  .afsana-cart-overlay .afsana-cart-quantity button{width:33px;height:34px}
+  .afsana-cart-overlay .afsana-cart-quantity>span{min-width:29px;font-size:13px}
+  .afsana-cart-overlay .afsana-cart-price strong{font-size:17px}
+  .afsana-cart-overlay .afsana-cart-price span{font-size:11px}
+  .afsana-cart-overlay .afsana-cart-footer{
+    max-height:58vh;padding:13px 18px calc(15px + env(safe-area-inset-bottom))
+  }
+  .afsana-cart-overlay .afsana-cart-coupon-heading label{font-size:17px}
+  .afsana-cart-overlay .afsana-cart-coupon-row{min-height:46px}
+  .afsana-cart-overlay .afsana-cart-coupon-row input{height:44px;font-size:14px!important}
+  .afsana-cart-overlay .afsana-cart-coupon-row button{font-size:12px}
+  .afsana-cart-overlay .afsana-cart-coupon-note{font-size:11px}
+  .afsana-cart-overlay .afsana-cart-totals{margin-top:12px;padding-top:11px}
+  .afsana-cart-overlay .afsana-cart-totals>div{font-size:13px}
+  .afsana-cart-overlay .afsana-cart-totals>div strong{font-size:14px}
+  .afsana-cart-overlay .afsana-cart-totals .afsana-cart-grand-total{font-size:16px}
+  .afsana-cart-overlay .afsana-cart-totals .afsana-cart-grand-total strong{font-size:22px}
+  .afsana-cart-overlay .afsana-cart-drawer .afsana-cart-checkout{min-height:51px;font-size:14px}
+  .afsana-cart-overlay .afsana-cart-drawer .afsana-cart-view-full{min-height:42px;font-size:13px}
+  .afsana-cart-overlay .afsana-cart-next-step{font-size:11px}
+}
