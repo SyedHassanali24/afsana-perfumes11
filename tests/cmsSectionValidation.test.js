@@ -10,7 +10,7 @@ test('CMS API accepts all premium homepage section types offered by the builder'
     'marquee', 'trust_grid', 'cinematic_statement', 'lookbook', 'values_grid',
     'blog_grid', 'post_grid', 'promo_timer', 'offer_timer', 'community_pulse',
     'footer_showcase', 'muse_scene', 'product_3d_showcase', 'fragrance_dna',
-    'interactive_gallery', 'scent_finder', 'rich_text', 'faq', 'spacer',
+    'interactive_gallery', 'scent_finder', 'rich_text', 'faq', 'spacer', 'privilege_content',
   ];
   for (const type of supported) {
     assert.equal(homepageSectionShape.safeParse({ type, title: '', config: {}, sortOrder: 0, isEnabled: true }).success, true, type);
@@ -34,4 +34,9 @@ test('CMS keeps existing page routing and shared footer section behaviour', () =
   assert.equal(sectionPageKey({ type: 'footer_showcase', config: { templateSlot: 'home' } }), 'site_footer');
   assert.equal(sectionPageKey({ type: 'rich_text', config: { templateSlot: 'site-footer-before' } }), 'site_footer_before');
   assert.equal(sectionPageKey({ type: 'hero', config: {} }), 'home');
+});
+
+
+test('CMS routes Privilege page content to its own page section', () => {
+  assert.equal(sectionPageKey({ type: 'privilege_content', config: { templateSlot: 'privilege' } }), 'privilege');
 });
