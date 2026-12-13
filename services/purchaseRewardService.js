@@ -184,7 +184,7 @@ async function verifyActivation({ orderNumber, email, otp }) {
           status: 'Active',
           activatedAt: current.activatedAt,
           expiresAt: current.expiresAt,
-          first30Days: { percent: 30, code: current.coupon30Code, endsAt: day30Existing },
+          first30Days: { percent: 20, code: current.coupon30Code, endsAt: day30Existing },
           days31To45: { percent: 15, code: current.coupon15Code, startsAt: day30Existing, endsAt: current.expiresAt },
         },
       };
@@ -194,7 +194,7 @@ async function verifyActivation({ orderNumber, email, otp }) {
     const day30 = new Date(now.getTime() + 30 * DAY_MS);
     const suffix = () => crypto.randomBytes(5).toString('hex').toUpperCase();
     const [coupon30, coupon15] = await Coupon.create([
-      { code: 'AF30-' + suffix(), type: 'percentage', value: 30, minOrder: 0, usageLimit: 1, perCustomerLimit: 1, customerIds: [order.customerId], startsAt: now, expiresAt: day30, isActive: true, storeId: current.storeId || 'main' },
+      { code: 'AF30-' + suffix(), type: 'percentage', value: 20, minOrder: 0, usageLimit: 1, perCustomerLimit: 1, customerIds: [order.customerId], startsAt: now, expiresAt: day30, isActive: true, storeId: current.storeId || 'main' },
       { code: 'AF15-' + suffix(), type: 'percentage', value: 15, minOrder: 0, usageLimit: 1, perCustomerLimit: 1, customerIds: [order.customerId], startsAt: day30, expiresAt, isActive: true, storeId: current.storeId || 'main' },
     ], { session, ordered: true });
 
@@ -214,7 +214,7 @@ async function verifyActivation({ orderNumber, email, otp }) {
         status: 'Active',
         activatedAt: now,
         expiresAt,
-        first30Days: { percent: 30, code: coupon30.code, endsAt: day30 },
+        first30Days: { percent: 20, code: coupon30.code, endsAt: day30 },
         days31To45: { percent: 15, code: coupon15.code, startsAt: day30, endsAt: expiresAt },
       },
     };
