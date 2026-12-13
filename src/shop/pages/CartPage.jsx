@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useCustomer } from '../../customer/CustomerAuthContext';
 import { Link } from 'react-router-dom';
 import { CreditCard, Headphones, ShieldCheck, ShoppingBag, Trash2, Truck, ArrowRight } from 'lucide-react';
 import { Container, StateBox, QtyStepper, Placeholder } from '../ui';
@@ -35,6 +36,7 @@ export function Totals({ q }) {
 export default function CartPage() {
   useTitle('Shopping Cart');
   const { items, couponCode, setQty, remove, setCoupon, clear } = useCart();
+  const { status: customerStatus } = useCustomer();
   const { data: q, loading, error, reload } = useQuote(items, couponCode);
   const [code, setCode] = useState(couponCode);
   const itemCount = (q?.lines || []).reduce((sum, line) => sum + Number(line.quantity || 0), 0);
@@ -67,6 +69,11 @@ export default function CartPage() {
                   <div className="afsana-cart-table-head" aria-hidden="true">
                     <span>Product</span><span>Price</span><span>Quantity</span><span>Subtotal</span>
                   </div>
+                  <p className="afsana-cart-shipping-hint" role="status">
+                    {q.freeShippingRemaining > 0
+                      ? `Add ${money(q.freeShippingRemaining)} more for complimentary express shipping. Free express shipping is available on orders above PKR 7,500.`
+                      : 'Complimentary express shipping unlocked. Your order qualifies for complimentary delivery.'}
+                  </p>
                   <ul className="afsana-cart-lines">
                     {q.lines.map((line) => (
                       <li key={line.variantId} className="afsana-cart-row">
@@ -77,7 +84,7 @@ export default function CartPage() {
                           </Link>
                           <div className="afsana-cart-product-copy">
                             {line.slug ? <Link to={`/product/${line.slug}`} className="afsana-cart-product-name">{line.name}</Link> : <span className="afsana-cart-product-name">{line.name}</span>}
-                            <span className="afsana-cart-product-variant">{line.label || 'AFSANA fragrance'}</span>
+                            <span className="afsana-cart-product-variant">{line.label || '50ml'} · {line.concentration || 'Extrait de Parfum'}</span>
                             <LineIssue line={line} onFix={(n) => setQty(line.variantId, n)} onRemove={() => remove(line.variantId)}/>
                           </div>
                         </div>
@@ -107,7 +114,14 @@ export default function CartPage() {
                         : q.coupon.message}
                     </p>
                   )}
-                  {q.freeShippingRemaining > 0 && <p className="afsana-cart-shipping-hint">Add {money(q.freeShippingRemaining)} more to qualify for complimentary delivery.</p>}
+                  {q.coupon?.valid === false && (
+                    <div className="afsana-cart-coupon-feedback is-invalid" role="note">
+                      {customerStatus === 'guest' && (
+                        <Link to="/login" state={{ from: '/cart' }}>Sign in with your original purchase account</Link>
+                      )}
+                      <span>Some AFSANA privilege rewards are linked to the account used for the original purchase.</span>
+                    </div>
+                  )}
                   <Link to="/shop" className="afsana-cart-continue">← Continue shopping</Link>
                 </section>
 
