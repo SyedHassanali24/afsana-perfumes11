@@ -4,7 +4,6 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { Menu, Search, ShoppingBag, User, X, Heart, Truck, CreditCard, Headphones, Instagram, Facebook, Youtube, Music2, Pin } from 'lucide-react';
 import { useCart } from './CartContext';
 import { useCustomer } from '../customer/CustomerAuthContext';
-import CartDrawer from './CartDrawer';
 import WelcomeOfferPopup from './WelcomeOfferPopup';
 import { useWishlist } from './WishlistContext';
 import { Container } from './ui';
@@ -281,6 +280,5 @@ export default function ShopLayout(){
   </div>}
 
   <WelcomeOfferPopup/>
-  <CartDrawer/>
  </div>;
 }

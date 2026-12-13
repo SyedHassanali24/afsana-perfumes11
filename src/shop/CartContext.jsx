@@ -16,7 +16,6 @@ export function CartProvider({ children }) {
   const { status } = useCustomer();
   const [state, setState] = useState(readLocal);
   const [serverReady, setServerReady] = useState(false);
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const wasAuthed = useRef(false);
   const lastSaved = useRef('');
 
@@ -50,14 +49,12 @@ export function CartProvider({ children }) {
     sendAnalyticsEvent('add_to_cart', { productId: String(product.productId || variantId), productName: product.productName || '', productSlug: product.productSlug || '', category: product.category || '', productPrice: Number(product.productPrice) || 0, quantity: Math.max(1, Number(qty) || 1) });
     setState((s) => ({ ...s, items: addItem(s.items, variantId, qty) }));
   }, []);
-  const openDrawer = useCallback(() => setDrawerOpen(true), []);
-  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
   const setQty = useCallback((variantId, qty) => setState((s) => ({ ...s, items: setQuantity(s.items, variantId, qty) })), []);
   const remove = useCallback((variantId) => { sendAnalyticsEvent('remove_from_cart', { productId: String(variantId) }); setState((s) => ({ ...s, items: removeItem(s.items, variantId) })); }, []);
   const setCoupon = useCallback((code) => setState((s) => ({ ...s, couponCode: (code || '').trim().toUpperCase() })), []);
   const clear = useCallback(() => setState(EMPTY), []);
 
-  const value = useMemo(() => ({ items: state.items, couponCode: state.couponCode, count: countItems(state.items), add, setQty, remove, setCoupon, clear, drawerOpen, openDrawer, closeDrawer }), [state, add, setQty, remove, setCoupon, clear, drawerOpen, openDrawer, closeDrawer]);
+  const value = useMemo(() => ({ items: state.items, couponCode: state.couponCode, count: countItems(state.items), add, setQty, remove, setCoupon, clear }), [state, add, setQty, remove, setCoupon, clear]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 export function useCart() {
