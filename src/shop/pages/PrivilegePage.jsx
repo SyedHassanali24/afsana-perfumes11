@@ -9,10 +9,7 @@ import './PrivilegePage.css';
 
 const VIDEO = 'https://videos.pexels.com/video-files/853801/853801-hd_1920_1080_30fps.mp4';
 const POSTER = 'https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=1440&q=74';
-
-const dateLabel = (value) => value
-  ? new Date(value).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' })
-  : '';
+const dateLabel = (value) => value ? new Date(value).toLocaleDateString('en-PK', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
 
 export default function PrivilegePage() {
   useTitle('AFSANA Privilege Card', { description: 'Activate your AFSANA purchase reward and access your private fragrance privilege.' });
@@ -26,18 +23,15 @@ export default function PrivilegePage() {
   const [opened, setOpened] = useState(false);
   const [copied, setCopied] = useState(false);
   const [typedText, setTypedText] = useState('');
-
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
-  // Reveal only the tier that is valid on the day the customer opens the card.
   const currentOffer = useMemo(() => {
     if (!reward) return null;
     const now = Date.now();
     const first = reward.first30Days;
     const second = reward.days31To45;
     if (first?.code && first.endsAt && now < new Date(first.endsAt).getTime()) return first;
-    if (second?.code && second.startsAt && second.endsAt &&
-      now >= new Date(second.startsAt).getTime() && now < new Date(second.endsAt).getTime()) return second;
+    if (second?.code && second.startsAt && second.endsAt && now >= new Date(second.startsAt).getTime() && now < new Date(second.endsAt).getTime()) return second;
     return null;
   }, [reward]);
 
@@ -46,12 +40,8 @@ export default function PrivilegePage() {
     : 'SIGN IN WITH THE ACCOUNT LINKED TO YOUR ORIGINAL ORDER TO USE THIS REWARD.';
 
   useEffect(() => {
-    if (!opened) {
-      setTypedText('');
-      return undefined;
-    }
+    if (!opened) { setTypedText(''); return undefined; }
     let position = 0;
-    setTypedText('');
     const timer = window.setInterval(() => {
       position += 1;
       setTypedText(signInMessage.slice(0, position));
@@ -62,9 +52,7 @@ export default function PrivilegePage() {
 
   const requestCode = async (event) => {
     event.preventDefault();
-    setError('');
-    setNotice('');
-    setBusy(true);
+    setError(''); setNotice(''); setBusy(true);
     try {
       const result = await purchaseRewardApi.requestActivation({
         orderNumber: form.orderNumber.trim().toUpperCase(),
@@ -73,19 +61,13 @@ export default function PrivilegePage() {
       setStage('verify');
       setNotice(result?.message || 'The verification email request was accepted. Check Inbox, Spam and Promotions.');
     } catch (err) {
-      setError(err.status === 429
-        ? 'Please wait before requesting another code.'
-        : err.message || 'We could not verify these details.');
-    } finally {
-      setBusy(false);
-    }
+      setError(err.status === 429 ? 'Please wait before requesting another code.' : err.message || 'We could not verify these details.');
+    } finally { setBusy(false); }
   };
 
   const verifyCode = async (event) => {
     event.preventDefault();
-    setError('');
-    setNotice('');
-    setBusy(true);
+    setError(''); setNotice(''); setBusy(true);
     try {
       const result = await purchaseRewardApi.verifyActivation({
         orderNumber: form.orderNumber.trim().toUpperCase(),
@@ -97,12 +79,8 @@ export default function PrivilegePage() {
       setCopied(false);
       setStage('active');
     } catch (err) {
-      setError(err.status === 429
-        ? 'Too many incorrect attempts. Request a new code.'
-        : err.message || 'The verification code could not be confirmed.');
-    } finally {
-      setBusy(false);
-    }
+      setError(err.status === 429 ? 'Too many incorrect attempts. Request a new code.' : err.message || 'The verification code could not be confirmed.');
+    } finally { setBusy(false); }
   };
 
   const copyReward = async () => {
@@ -128,12 +106,8 @@ export default function PrivilegePage() {
         <Container className="privilege-hero-content">
           <p className="privilege-brand-line">AFSANA · THE ART OF SCENT</p>
           <h1>The Privilege Card</h1>
-          <p className="privilege-hero-description">
-            A private thank-you for choosing AFSANA. Activate the reward linked to your delivered purchase.
-          </p>
-          <div className="privilege-breadcrumb">
-            <Link to="/">Home</Link><span>/</span><span>Privilege</span>
-          </div>
+          <p className="privilege-hero-description">A private thank-you for choosing AFSANA. Activate the reward linked to your delivered purchase.</p>
+          <div className="privilege-breadcrumb"><Link to="/">Home</Link><span>/</span><span>Privilege</span></div>
         </Container>
       </section>
 
@@ -142,23 +116,12 @@ export default function PrivilegePage() {
           <aside className="privilege-journey">
             <p className="privilege-section-eyebrow">Your reward journey</p>
             <div className="privilege-steps">
-              <div className="privilege-step">
-                <span className="privilege-step-number">01</span>
-                <div><h2>Verify your purchase</h2><p>Use the order number and email from your checkout.</p></div>
-              </div>
-              <div className="privilege-step">
-                <span className="privilege-step-number">02</span>
-                <div><h2>Activate your card</h2><p>Confirm the one-time code sent to your email.</p></div>
-              </div>
-              <div className="privilege-step">
-                <span className="privilege-step-number">03</span>
-                <div><h2>Enjoy your privilege</h2><p>20% for 30 days, then 15% for the next 15 days.</p></div>
-              </div>
+              <div className="privilege-step"><span className="privilege-step-number">01</span><div><h2>Verify your purchase</h2><p>Use the order number and email from your checkout.</p></div></div>
+              <div className="privilege-step"><span className="privilege-step-number">02</span><div><h2>Activate your card</h2><p>Confirm the one-time code sent to your email.</p></div></div>
+              <div className="privilege-step"><span className="privilege-step-number">03</span><div><h2>Enjoy your privilege</h2><p>20% for 30 days, then 15% for the next 15 days.</p></div></div>
             </div>
             <div className="privilege-one-reward">
-              <div className="privilege-one-reward-heading">
-                <ShieldCheck size={16} /><span>One purchase · One reward</span>
-              </div>
+              <div className="privilege-one-reward-heading"><ShieldCheck size={16} /><span>One purchase · One reward</span></div>
               <p>Each delivered purchase has its own reward cycle. Scanning the same QR again will not create another reward.</p>
             </div>
           </aside>
@@ -166,43 +129,20 @@ export default function PrivilegePage() {
           <section className="privilege-form-card" aria-label="Activate your reward">
             {stage !== 'active' ? (
               <>
-                <div className="privilege-form-heading">
-                  <Gift size={17} />
-                  <span>Activate your reward</span>
-                </div>
+                <div className="privilege-form-heading"><Gift size={17} /><span>Activate your reward</span></div>
                 <h2>{stage === 'request' ? 'Welcome to your privilege.' : 'Enter your verification code.'}</h2>
-                <p className="privilege-form-intro">
-                  {stage === 'request'
-                    ? 'Enter the details used when placing your AFSANA order.'
-                    : 'Enter the six-digit code sent to your checkout email. It is valid for 10 minutes. Check Spam or Promotions if it is not visible.'}
-                </p>
-
+                <p className="privilege-form-intro">{stage === 'request' ? 'Enter the details used when placing your AFSANA order.' : 'Enter the six-digit code sent to your checkout email. It is valid for 10 minutes. Check Spam or Promotions if it is not visible.'}</p>
                 {stage === 'request' ? (
                   <form onSubmit={requestCode} className="privilege-form">
-                    <label className="privilege-field">
-                      <span>Order number</span>
-                      <input required value={form.orderNumber} onChange={(event) => update('orderNumber', event.target.value)} placeholder="AFS-000123" autoComplete="off" />
-                    </label>
-                    <label className="privilege-field">
-                      <span>Email used at checkout</span>
-                      <input required type="email" value={form.email} onChange={(event) => update('email', event.target.value)} placeholder="you@example.com" autoComplete="email" />
-                    </label>
-                    <button disabled={busy} className="privilege-submit-button">
-                      {busy ? 'Sending code…' : 'Send verification code'}<ArrowRight size={16} />
-                    </button>
+                    <label className="privilege-field"><span>Order number</span><input required value={form.orderNumber} onChange={(event) => update('orderNumber', event.target.value)} placeholder="AFS-000123" autoComplete="off" /></label>
+                    <label className="privilege-field"><span>Email used at checkout</span><input required type="email" value={form.email} onChange={(event) => update('email', event.target.value)} placeholder="you@example.com" autoComplete="email" /></label>
+                    <button disabled={busy} className="privilege-submit-button">{busy ? 'Sending code…' : 'Send verification code'}<ArrowRight size={16} /></button>
                   </form>
                 ) : (
                   <form onSubmit={verifyCode} className="privilege-form">
-                    <label className="privilege-field">
-                      <span>Six-digit code</span>
-                      <input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={form.otp} onChange={(event) => update('otp', event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" autoComplete="one-time-code" className="privilege-otp-input" />
-                    </label>
-                    <button disabled={busy || form.otp.length !== 6} className="privilege-submit-button">
-                      {busy ? 'Verifying…' : 'Activate privilege'}<ArrowRight size={16} />
-                    </button>
-                    <button type="button" onClick={() => { setStage('request'); setForm((current) => ({ ...current, otp: '' })); setError(''); setNotice(''); }} className="privilege-back-button">
-                      Back to order details
-                    </button>
+                    <label className="privilege-field"><span>Six-digit code</span><input required inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={form.otp} onChange={(event) => update('otp', event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" autoComplete="one-time-code" className="privilege-otp-input" /></label>
+                    <button disabled={busy || form.otp.length !== 6} className="privilege-submit-button">{busy ? 'Verifying…' : 'Activate privilege'}<ArrowRight size={16} /></button>
+                    <button type="button" onClick={() => { setStage('request'); setForm((current) => ({ ...current, otp: '' })); setError(''); setNotice(''); }} className="privilege-back-button">Back to order details</button>
                   </form>
                 )}
                 {notice && <p role="status" className="privilege-notice">{notice}</p>}
@@ -229,17 +169,11 @@ export default function PrivilegePage() {
                 <h2 id="privilege-reveal-title">Your AFSANA reward is ready.</h2>
                 <button type="button" className="privilege-mystery-button" onClick={() => setOpened(true)} aria-label="Open your AFSANA reward">
                   <span className="privilege-gift-scene" aria-hidden="true">
-                    <i className="privilege-gift-glow" />
-                    <i className="privilege-gift-shadow" />
-                    <i className="privilege-gift-body" />
-                    <i className="privilege-gift-lid" />
-                    <i className="privilege-gift-ribbon" />
-                    <i className="privilege-gift-bow privilege-gift-bow-left" />
-                    <i className="privilege-gift-bow privilege-gift-bow-right" />
+                    <i className="privilege-gift-glow" /><i className="privilege-gift-shadow" /><i className="privilege-gift-body" />
+                    <i className="privilege-gift-lid" /><i className="privilege-gift-ribbon" />
+                    <i className="privilege-gift-bow privilege-gift-bow-left" /><i className="privilege-gift-bow privilege-gift-bow-right" />
                     <i className="privilege-gift-seal">A</i>
-                    <i className="privilege-gift-spark gift-spark-one">✦</i>
-                    <i className="privilege-gift-spark gift-spark-two">✧</i>
-                    <i className="privilege-gift-spark gift-spark-three">✦</i>
+                    <i className="privilege-gift-spark gift-spark-one">✦</i><i className="privilege-gift-spark gift-spark-two">✧</i><i className="privilege-gift-spark gift-spark-three">✦</i>
                   </span>
                   <span className="privilege-mystery-action">Open your reward <ArrowRight size={15} /></span>
                 </button>
@@ -255,15 +189,11 @@ export default function PrivilegePage() {
                     <span className="privilege-ticket-caption">Privilege code</span>
                     <div className="privilege-ticket-code-row">
                       <code>{currentOffer.code}</code>
-                      <button type="button" onClick={copyReward} className="privilege-copy-button">
-                        {copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy'}
-                      </button>
+                      <button type="button" onClick={copyReward} className="privilege-copy-button">{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copied' : 'Copy'}</button>
                     </div>
                     <span className="privilege-ticket-validity">Valid until {dateLabel(currentOffer.endsAt)}</span>
                   </div>
-                ) : (
-                  <p className="privilege-reveal-copy">This reward window has ended. Please contact AFSANA customer care.</p>
-                )}
+                ) : <p className="privilege-reveal-copy">This reward window has ended. Please contact AFSANA customer care.</p>}
                 <p className="privilege-typewriter" aria-live="polite">{typedText}<span className="privilege-cursor">|</span></p>
                 {customerStatus === 'authed' ? (
                   <Link to="/cart" className="privilege-signin-button">Continue to cart <ArrowRight size={15} /></Link>
