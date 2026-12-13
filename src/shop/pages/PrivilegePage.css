@@ -1,0 +1,125 @@
+.privilege-experience{background:#100b14;color:#f6efe3}
+.privilege-scene{position:relative;isolation:isolate;overflow:hidden;min-height:820px;background:#100b14}
+.privilege-video{position:absolute;inset:0;z-index:-3;width:100%;height:100%;object-fit:cover;object-position:center 48%;opacity:.62}
+.privilege-video-shade{position:absolute;inset:0;z-index:-2;background:linear-gradient(90deg,rgba(12,8,16,.94),rgba(22,13,25,.78) 48%,rgba(12,8,16,.88)),linear-gradient(0deg,rgba(10,7,13,.94),transparent 55%,rgba(10,7,13,.4))}
+.privilege-light{position:absolute;z-index:-1;width:38rem;height:38rem;border-radius:50%;filter:blur(100px);opacity:.2;pointer-events:none}
+.privilege-light-one{top:-16rem;left:-12rem;background:#b98c51}.privilege-light-two{right:-17rem;bottom:-18rem;background:#633d70}
+.privilege-container{padding-top:clamp(3.5rem,7vw,6.5rem);padding-bottom:2.2rem}
+.privilege-heading{margin-bottom:3.5rem}
+.privilege-mark{position:relative;display:grid;place-items:center;width:48px;height:48px;margin:0 auto 1.2rem;border:1px solid rgba(205,171,116,.64);border-radius:50%;color:#e4c18c;font:22px Georgia,serif;letter-spacing:-.08em;box-shadow:0 0 40px rgba(196,157,98,.13),inset 0 0 20px rgba(196,157,98,.08)}
+.privilege-mark i{position:absolute;inset:5px;border:1px solid rgba(205,171,116,.23);border-radius:50%}
+.privilege-kicker,.privilege-overline,.privilege-section-label,.privilege-card-topline,.privilege-footer-note,.privilege-reveal-eyebrow,.privilege-reveal-footnote{font-size:9px;font-weight:700;letter-spacing:.28em}
+.privilege-kicker{color:#e0bd88}.privilege-overline{margin-top:1.4rem;color:rgba(241,222,194,.66);letter-spacing:.2em}
+.privilege-title{display:flex;flex-direction:column;margin:1rem 0 0;color:#fff7ea;font:400 clamp(2.8rem,6vw,5.4rem)/.98 Georgia,'Times New Roman',serif;letter-spacing:-.045em}
+.privilege-title em,.privilege-story h2 em,.privilege-verified-state h2 em,.privilege-reveal-panel h2 em{color:#d5b17c;font-weight:400}
+.privilege-intro{max-width:36rem;margin:1.45rem auto 0;color:rgba(248,239,228,.7);font-size:13px;line-height:1.85}
+.privilege-rule,.privilege-seal-line{display:flex;align-items:center;justify-content:center;gap:12px;margin:1.65rem auto 0;color:#d8b987}
+.privilege-rule span,.privilege-seal-line span{width:54px;height:1px;background:linear-gradient(90deg,transparent,rgba(209,174,123,.75))}
+.privilege-rule span:last-child,.privilege-seal-line span:last-child{transform:rotate(180deg)}
+.privilege-layout{display:grid;grid-template-columns:minmax(0,.96fr) minmax(0,1.04fr);gap:clamp(1.4rem,4vw,4.5rem);align-items:stretch;max-width:980px;margin:0 auto}
+.privilege-story{display:flex;flex-direction:column;justify-content:center;padding:1.75rem 0 1.75rem 1rem}
+.privilege-section-label{color:#d7b27b}
+.privilege-story h2{margin:1.2rem 0 0;color:#fff8ee;font:400 clamp(2.25rem,4vw,3.6rem)/1.02 Georgia,'Times New Roman',serif;letter-spacing:-.035em}
+.privilege-story-copy{max-width:25rem;margin:1.2rem 0 0;color:rgba(242,232,221,.65);font-size:13px;line-height:1.9}
+.privilege-steps{display:grid;gap:1.15rem;margin-top:2rem}
+.privilege-step{display:flex;align-items:flex-start;gap:14px}
+.privilege-step>span{display:grid;place-items:center;flex:0 0 32px;height:32px;border:1px solid rgba(213,177,124,.42);border-radius:50%;color:#e0bd8b;font:12px Georgia,serif}
+.privilege-step strong{display:block;color:#f7ede0;font-size:12px;font-weight:600;letter-spacing:.02em}
+.privilege-step small{display:block;max-width:19rem;margin-top:4px;color:rgba(241,230,217,.52);font-size:11px;line-height:1.65}
+.privilege-assurance{display:flex;gap:12px;align-items:flex-start;margin-top:2rem;padding:1rem 1.1rem;border:1px solid rgba(213,177,124,.24);background:rgba(25,17,29,.37);color:#d9b780}
+.privilege-assurance>div{min-width:0}.privilege-assurance strong{display:block;font-size:8px;letter-spacing:.19em}
+.privilege-assurance small{display:block;margin-top:6px;color:rgba(243,232,220,.58);font-size:10px;line-height:1.65}
+.privilege-form-card{position:relative;min-height:420px;padding:clamp(1.35rem,3vw,2.5rem);border:1px solid rgba(223,194,151,.32);border-radius:18px;background:linear-gradient(145deg,rgba(34,25,38,.86),rgba(17,13,22,.9));box-shadow:0 28px 90px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.07);backdrop-filter:blur(22px)}
+.privilege-card-topline{display:flex;align-items:center;gap:10px;color:#d3b17e;font-size:8px;letter-spacing:.18em}
+.privilege-card-icon{display:grid;place-items:center;width:34px;height:34px;border:1px solid rgba(213,177,124,.35);border-radius:50%;background:rgba(213,177,124,.08)}
+.privilege-card-step{margin-left:auto;color:rgba(242,225,201,.44)}
+.privilege-form-card h2{margin:1.5rem 0 0;color:#fff8ed;font:400 clamp(1.9rem,3vw,2.65rem)/1.08 Georgia,'Times New Roman',serif;letter-spacing:-.03em}
+.privilege-form-description{max-width:28rem;margin:.8rem 0 0;color:rgba(244,234,224,.64);font-size:12px;line-height:1.8}
+.privilege-form{display:grid;gap:1rem;margin-top:1.8rem}.privilege-field{display:block}
+.privilege-field>span{display:block;margin-bottom:8px;color:rgba(237,221,198,.76);font-size:8px;font-weight:700;letter-spacing:.19em}
+.privilege-field input{width:100%;height:48px;border:1px solid rgba(231,211,183,.22);border-radius:7px;background:rgba(255,255,255,.075);padding:0 14px;color:#fff9f0;font-size:13px;outline:none;transition:border-color .2s,background .2s,box-shadow .2s}
+.privilege-field input::placeholder{color:rgba(244,234,224,.34)}.privilege-field input:focus{border-color:#cba36b;background:rgba(255,255,255,.105);box-shadow:0 0 0 3px rgba(203,163,107,.12)}
+.privilege-field input.privilege-otp-input{height:58px;text-align:center;font:600 26px ui-monospace,SFMono-Regular,monospace;letter-spacing:.42em;padding-left:.75em}
+.privilege-primary-button,.privilege-redeem-button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;border:1px solid #d7b783;border-radius:7px;background:linear-gradient(110deg,#d8b57e,#b58b54);padding:12px 18px;color:#211624;font-size:9px;font-weight:800;letter-spacing:.2em;transition:transform .2s,filter .2s,box-shadow .2s}
+.privilege-primary-button:hover,.privilege-redeem-button:hover{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 12px 30px rgba(191,148,89,.2)}
+.privilege-primary-button:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.privilege-email-note{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid rgba(217,185,135,.2);border-radius:7px;background:rgba(217,185,135,.07);color:#dabe91;font-size:10px;line-height:1.5}
+.privilege-email-note strong{color:#fff0d8;overflow-wrap:anywhere}
+.privilege-back-button{padding:5px;color:rgba(241,225,204,.65);font-size:11px;text-align:center}
+.privilege-back-button:hover,.privilege-create-account:hover{text-decoration:underline}
+.privilege-signin-hint{display:flex;align-items:flex-start;gap:9px;margin-top:1.35rem;padding-top:1rem;border-top:1px solid rgba(231,211,183,.13);color:rgba(236,221,202,.62);font-size:10px;line-height:1.65}
+.privilege-signin-hint svg{flex:0 0 auto;color:#d1ae7d}
+.privilege-notice,.privilege-error{margin-top:12px;padding:11px 12px;border-radius:7px;font-size:11px;line-height:1.6}
+.privilege-notice{border:1px solid rgba(192,168,116,.27);background:rgba(192,168,116,.09);color:#e6cc9f}
+.privilege-error{border:1px solid rgba(205,116,116,.3);background:rgba(146,55,55,.14);color:#f0b7ae}
+.privilege-verified-state{display:flex;min-height:365px;flex-direction:column;align-items:flex-start;justify-content:center}
+.privilege-success-mark{display:grid;place-items:center;width:48px;height:48px;margin-bottom:1.15rem;border:1px solid rgba(172,197,157,.35);border-radius:50%;background:rgba(124,161,104,.1);color:#bfd4aa}
+.privilege-verified-state>p:not(.privilege-section-label){max-width:27rem;margin-top:1rem;color:rgba(244,234,224,.65);font-size:12px;line-height:1.8}
+.privilege-verified-state h2{margin-top:.9rem!important}
+.privilege-small-note{padding:13px 15px;border-left:2px solid #bd9666;background:rgba(215,181,132,.07);font-size:10px!important}
+.privilege-footer-note{display:flex;align-items:center;justify-content:space-between;gap:1.2rem;margin:3rem auto 0;max-width:980px;padding-top:1.25rem;border-top:1px solid rgba(231,211,183,.15);color:rgba(240,225,203,.45);font-size:7px;letter-spacing:.2em}
+.privilege-footer-note a{display:inline-flex;align-items:center;gap:7px;color:#dfbc88}
+.privilege-reveal-backdrop{position:fixed;inset:0;z-index:250;display:grid;place-items:center;overflow-y:auto;background:radial-gradient(ellipse at 50% 40%,rgba(72,48,77,.55),rgba(8,6,11,.96) 65%),rgba(6,5,8,.94);padding:24px 16px;backdrop-filter:blur(18px);animation:privilege-fade-in .55s ease both}
+.privilege-reveal-glow{position:absolute;top:50%;left:50%;width:min(88vw,760px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(207,168,111,.16),rgba(112,76,122,.07) 44%,transparent 70%);transform:translate(-50%,-50%);pointer-events:none;animation:privilege-glow-pulse 4.5s ease-in-out infinite}
+.privilege-reveal-panel{position:relative;width:min(100%,650px);padding:clamp(28px,5vw,54px) clamp(18px,4vw,44px);text-align:center;border:1px solid rgba(220,183,127,.32);border-radius:18px;background:linear-gradient(150deg,rgba(34,25,39,.96),rgba(14,10,18,.98));box-shadow:0 35px 120px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.07)}
+.privilege-reveal-eyebrow{color:#d8b783;font-size:8px;letter-spacing:.25em}
+.privilege-reveal-panel h2{margin:1rem 0 0;color:#fff7eb;font:400 clamp(2.2rem,6vw,3.9rem)/1.02 Georgia,'Times New Roman',serif;letter-spacing:-.04em}
+.privilege-reveal-copy{max-width:28rem;margin:1rem auto 0;color:rgba(244,231,215,.66);font-size:12px;line-height:1.8}
+.privilege-mystery-button{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;margin:1.2rem auto 0;color:#e8c894}
+.privilege-gift-scene{position:relative;display:block;width:250px;height:245px;max-width:80vw;perspective:800px;animation:privilege-gift-float 3.3s ease-in-out infinite}
+.privilege-gift-aura{position:absolute;top:40px;left:25px;width:200px;height:180px;border-radius:50%;background:radial-gradient(circle,rgba(220,180,118,.26),rgba(141,102,145,.08) 52%,transparent 72%);filter:blur(15px);animation:privilege-glow-pulse 3.5s ease-in-out infinite}
+.privilege-gift-shadow{position:absolute;bottom:16px;left:42px;width:166px;height:24px;border-radius:50%;background:rgba(0,0,0,.55);filter:blur(12px)}
+.privilege-gift-body{position:absolute;top:95px;left:46px;width:158px;height:112px;border:1px solid rgba(242,212,167,.62);border-radius:5px 5px 10px 10px;background:linear-gradient(120deg,#7c5b43,#3f2d3e 48%,#201824);box-shadow:inset 10px 0 15px rgba(255,255,255,.08),inset -10px 0 18px rgba(0,0,0,.32),0 22px 35px rgba(0,0,0,.42);transform:rotateX(-4deg)}
+.privilege-gift-lid{position:absolute;top:78px;left:36px;width:178px;height:31px;border:1px solid rgba(244,218,176,.84);border-radius:6px;background:linear-gradient(110deg,#e4c58e,#9b744b 54%,#d8b57d);box-shadow:0 7px 15px rgba(0,0,0,.34),inset 0 1px 4px rgba(255,255,255,.7);transform:rotate(-2deg);animation:privilege-lid-tease 2.5s ease-in-out infinite}
+.privilege-gift-ribbon{position:absolute;top:93px;left:111px;width:28px;height:114px;border-left:1px solid rgba(255,238,198,.9);border-right:1px solid rgba(92,55,55,.5);background:linear-gradient(90deg,#b48a55,#f1d49b 48%,#9e7447)}
+.privilege-gift-bow{position:absolute;top:52px;width:54px;height:35px;border:6px solid #d7b57f;border-radius:80% 12% 80% 15%;filter:drop-shadow(0 5px 5px rgba(0,0,0,.28))}
+.privilege-gift-bow-left{left:82px;transform:rotate(22deg)}.privilege-gift-bow-right{left:119px;transform:scaleX(-1) rotate(22deg)}
+.privilege-gift-seal{position:absolute;top:131px;left:103px;display:grid;place-items:center;width:45px;height:45px;border:1px solid rgba(255,235,199,.85);border-radius:50%;background:radial-gradient(circle at 35% 25%,#e9d09f,#927044 82%);box-shadow:0 2px 12px rgba(0,0,0,.3);color:#322131;font:23px Georgia,serif}
+.privilege-gift-spark{position:absolute;color:#f0d6a8;font-style:normal;text-shadow:0 0 14px rgba(245,210,150,.7)}
+.gift-spark-one{top:38px;left:26px;font-size:20px;animation:privilege-sparkle 2.4s ease-in-out infinite}
+.gift-spark-two{top:105px;right:10px;font-size:24px;animation:privilege-sparkle 3s ease-in-out .5s infinite}
+.gift-spark-three{bottom:32px;left:15px;font-size:14px;animation:privilege-sparkle 2s ease-in-out 1s infinite}
+.privilege-mystery-action{display:inline-flex;align-items:center;gap:10px;margin-top:-2px;border-bottom:1px solid rgba(223,190,139,.6);padding:10px 0;color:#e6c28d;font-size:9px;font-weight:800;letter-spacing:.22em}
+.privilege-mystery-button:hover .privilege-gift-scene{animation:privilege-gift-shake .55s ease-in-out}
+.privilege-reveal-footnote{display:block;margin-top:1.8rem;color:rgba(241,222,194,.42);font-size:7px;letter-spacing:.2em}
+.privilege-opened-content{animation:privilege-reward-pop .65s cubic-bezier(.17,.86,.32,1.2) both}
+.privilege-opened-flare{display:grid;place-items:center;width:42px;height:42px;margin:0 auto 1rem;border:1px solid rgba(222,186,130,.42);border-radius:50%;background:rgba(214,177,120,.09);color:#e5c28b;animation:privilege-flare 1.8s ease-in-out infinite}
+.privilege-coupon-ticket{position:relative;max-width:440px;margin:1.8rem auto 0;padding:26px 22px 20px;border:1px solid rgba(227,190,135,.55);border-radius:12px;background:linear-gradient(140deg,#f5e8d0,#d6b783);color:#261a29;box-shadow:0 22px 65px rgba(0,0,0,.28)}
+.privilege-ticket-label{display:block;color:#80613f;font-size:8px;font-weight:800;letter-spacing:.23em}
+.privilege-ticket-percent{display:block;margin:9px 0 0;color:#2c1d2c;font:400 clamp(4.6rem,11vw,6.2rem)/.95 Georgia,serif;letter-spacing:-.07em}
+.privilege-ticket-percent small{display:block;margin-top:6px;font:800 9px Arial,sans-serif;letter-spacing:.3em}
+.privilege-ticket-caption{display:block;margin-top:13px;color:#6a5542;font-size:11px}
+.privilege-ticket-code-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding:12px;border:1px dashed rgba(72,48,43,.35);border-radius:7px;background:rgba(255,255,255,.34)}
+.privilege-ticket-code-row code{min-width:0;overflow-wrap:anywhere;color:#26192b;font:800 clamp(12px,3vw,16px) ui-monospace,SFMono-Regular,monospace;letter-spacing:.1em}
+.privilege-copy-button{display:inline-flex;flex:0 0 auto;align-items:center;gap:6px;border:1px solid rgba(60,43,43,.28);border-radius:5px;padding:9px 10px;color:#372536;font-size:8px;font-weight:800;letter-spacing:.12em}
+.privilege-copy-button:hover{background:rgba(255,255,255,.4)}
+.privilege-ticket-validity{display:block;margin-top:13px;color:#80613f;font-size:8px;font-weight:800;letter-spacing:.16em}
+.privilege-typewriter{min-height:48px;max-width:460px;margin:1.5rem auto 0;color:#f0d9b4;font-size:10px;font-weight:700;line-height:1.9;letter-spacing:.13em}
+.privilege-cursor{display:inline-block;margin-left:3px;color:#d8b783;animation:privilege-cursor-blink .75s steps(2,start) infinite}
+.privilege-account-actions{display:grid;gap:12px;max-width:360px;margin:1.2rem auto 0}
+.privilege-redeem-button{width:100%;min-height:48px;text-decoration:none}
+.privilege-create-account{display:block;color:rgba(242,223,196,.66);font-size:8px;font-weight:700;letter-spacing:.2em;text-align:center}
+@keyframes privilege-fade-in{from{opacity:0}to{opacity:1}}
+@keyframes privilege-glow-pulse{0%,100%{opacity:.55;transform:translate(-50%,-50%) scale(.94)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}}
+@keyframes privilege-gift-float{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-10px) rotate(1deg)}}
+@keyframes privilege-lid-tease{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-5px) rotate(1deg)}}
+@keyframes privilege-sparkle{0%,100%{opacity:.22;transform:scale(.7) rotate(0)}50%{opacity:1;transform:scale(1.3) rotate(35deg)}}
+@keyframes privilege-gift-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-5px) rotate(-2deg)}40%{transform:translateX(5px) rotate(2deg)}60%{transform:translateX(-3px) rotate(-1deg)}80%{transform:translateX(3px) rotate(1deg)}}
+@keyframes privilege-reward-pop{0%{opacity:0;transform:translateY(24px) scale(.91)}70%{opacity:1;transform:translateY(-3px) scale(1.02)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes privilege-flare{0%,100%{box-shadow:0 0 0 rgba(221,186,130,0)}50%{box-shadow:0 0 32px rgba(221,186,130,.3)}}
+@keyframes privilege-cursor-blink{to{visibility:hidden}}
+@media(max-width:760px){
+ .privilege-scene{min-height:0}.privilege-video{object-position:58% center;opacity:.48}
+ .privilege-container{padding-top:3.25rem;padding-bottom:1.6rem}.privilege-heading{margin-bottom:2.2rem}
+ .privilege-title{font-size:clamp(2.65rem,12vw,4.4rem)}.privilege-intro{font-size:12px}
+ .privilege-layout{grid-template-columns:1fr;gap:1.15rem}.privilege-story{padding:0 .1rem 1rem}
+ .privilege-story h2{font-size:2.45rem}.privilege-steps{grid-template-columns:1fr;gap:1rem;margin-top:1.5rem}
+ .privilege-assurance{margin-top:1.35rem}.privilege-form-card{min-height:0;padding:1.35rem}
+ .privilege-footer-note{flex-wrap:wrap;justify-content:center;margin-top:2rem;text-align:center}.privilege-footer-note span:nth-child(2){display:none}
+ .privilege-reveal-panel{padding:29px 16px;border-radius:14px}.privilege-gift-scene{transform:scale(.9);margin:-5px 0}
+ .privilege-typewriter{font-size:9px;letter-spacing:.1em}.privilege-ticket-code-row{padding:9px;gap:6px}.privilege-copy-button{padding:8px}
+}
+@media(prefers-reduced-motion:reduce){
+ .privilege-experience *, .privilege-experience *::before, .privilege-reveal-backdrop *, .privilege-reveal-backdrop *::before{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
+ .privilege-video{display:none}.privilege-video-shade{background:radial-gradient(ellipse at 50% 25%,#3c2a40,#100b14 70%)}
+}
