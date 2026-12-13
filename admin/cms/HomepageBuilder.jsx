@@ -100,7 +100,7 @@ const sectionPreviewImage = (item) => {
   const config = item?.config || {};
   const entries = Array.isArray(config.items) ? config.items : parseItems(config.items);
   const candidates = [
-    config.imageUrl, config.desktopImageUrl, config.mobileImageUrl, config.posterUrl,
+    config.imageUrl, config.desktopImageUrl, config.mobileImageUrl, config.posterUrl, config.heroPosterUrl,
     config.characterImageUrl, config.thumbnailUrl, config.journalImage1Url,
     config.journalImage2Url, config.journalImage3Url,
     ...entries.map((entry) => entry?.image || entry?.imageUrl || entry?.posterUrl || (item?.type === 'video_grid' ? entry?.link : '') || ''),
@@ -122,7 +122,7 @@ const sectionTypeKind = (type = '') => {
 const sectionSearchText = (item) => {
   const config = item?.config || {};
   const meta = HOMEPAGE_SECTION_TYPES.find((entry) => entry.key === item?.type);
-  const values = [item?.title, item?.type, meta?.label, sectionSlotLabel(item), config.eyebrow, config.subtitle, config.body, config.description, config.label, config.name, config.buttonText, config.buttonLink, config.pageTitle, config.journeyHeading, config.activationLabel];
+  const values = [item?.title, item?.type, meta?.label, sectionSlotLabel(item), config.eyebrow, config.subtitle, config.body, config.description, config.label, config.name, config.buttonText, config.buttonLink, config.pageTitle, config.journeyHeading, config.activationLabel, config.heroDescription];
   const entries = Array.isArray(config.items) ? config.items : parseItems(config.items);
   entries.forEach((entry) => values.push(entry?.title, entry?.text, entry?.name, entry?.product, entry?.link));
   return values.filter(Boolean).join(' ').toLowerCase();
@@ -505,6 +505,7 @@ export default function HomepageBuilder() {
               <Field label="Checkout email label" ><Input value={form.config.checkoutEmailLabel ?? ''} onChange={(e) => setConfig('checkoutEmailLabel', e.target.value)} /></Field>
               <Field label="Checkout email placeholder" ><Input value={form.config.checkoutEmailPlaceholder ?? ''} onChange={(e) => setConfig('checkoutEmailPlaceholder', e.target.value)} /></Field>
               <Field label="Send code button" ><Input value={form.config.requestButtonText ?? ''} onChange={(e) => setConfig('requestButtonText', e.target.value)} /></Field>
+              <Field label="Code sent notice" hint="Fallback shown after the email request is accepted."><Textarea rows={2} value={form.config.codeSentNotice ?? ''} onChange={(e) => setConfig('codeSentNotice', e.target.value)} /></Field>
               <Field label="Sending button state" ><Input value={form.config.requestBusyText ?? ''} onChange={(e) => setConfig('requestBusyText', e.target.value)} /></Field>
               <Field label="OTP field label" ><Input value={form.config.otpLabel ?? ''} onChange={(e) => setConfig('otpLabel', e.target.value)} /></Field>
               <Field label="OTP placeholder" ><Input value={form.config.otpPlaceholder ?? ''} onChange={(e) => setConfig('otpPlaceholder', e.target.value)} /></Field>
