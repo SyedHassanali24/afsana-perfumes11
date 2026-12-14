@@ -354,7 +354,7 @@ test('only the message author can edit or delete for everyone; delete for me is 
   const messageId = state.messageRows[0]._id;
   await assert.rejects(
     () => Ops.updateTeamMessage(context('assigned', { _id: otherId, name: 'Other' }), messageId, { text: 'Not allowed' }),
-    /sender or a Team Room administrator/i,
+    /own messages/i,
   );
   const edited = await Ops.updateTeamMessage(context('assigned'), messageId, { text: 'Edited' });
   assert.equal(edited.message.text, 'Edited');
@@ -367,7 +367,7 @@ test('only the message author can edit or delete for everyone; delete for me is 
   assert.equal(otherList.messages.length, 1);
   await assert.rejects(
     () => Ops.deleteTeamMessage(otherContext, messageId, { scope: 'everyone' }),
-    /own messages/i,
+    /sender or a Team Room administrator/i,
   );
   await Ops.deleteTeamMessage(context('assigned'), messageId, { scope: 'everyone' });
   const visibleToOther = await Ops.listTeamMessages(otherContext, state.defaultRoom._id, { limit: 100 });
