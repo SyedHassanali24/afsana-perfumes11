@@ -46,6 +46,9 @@ const STAFF_NO_PERMISSION = new Set([
   'agent-operations GET /team/rooms/:id/messages',
   'agent-operations POST /team/rooms/:id/messages',
   'agent-operations GET /team/messages/:id/info',
+  'agent-operations GET /team/messages/:id/attachments/:attachmentId',
+  'agent-operations POST /team/messages/:id/reactions',
+  'agent-operations POST /team/messages/:id/votes',
   'agent-operations PATCH /team/messages/:id',
   'agent-operations DELETE /team/messages/:id',
 ]);
