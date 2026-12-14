@@ -75,6 +75,9 @@ const teamRoomBody = z.object({
   description: z.string().trim().max(300).optional(),
   members: z.array(objectId).max(200).optional(),
 });
+const teamRoomMembersBody = z.object({
+  members: z.array(objectId).min(1).max(200),
+});
 const teamMessageBody = z.object({
   text: z.string().trim().min(1).max(3000),
   kind: z.enum(['message', 'note', 'announcement']).default('message'),
@@ -92,5 +95,5 @@ const query = z.object({
 });
 module.exports = {
   stockRequestBody, stockReviewBody, stockReconcileBody, saleBody, transferBody, transferDecisionBody,
-  franchiseBody, franchiseSupplyBody, paymentBody, teamRoomBody, teamMessageBody, pinBody, query,
+  franchiseBody, franchiseSupplyBody, paymentBody, teamRoomBody, teamRoomMembersBody, teamMessageBody, pinBody, query,
 };

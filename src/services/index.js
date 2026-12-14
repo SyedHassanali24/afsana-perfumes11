@@ -97,6 +97,7 @@ export const employeeOpsApi = {
   rooms: () => api('/agent-operations/team/rooms'),
   teamDirectory: () => api('/agent-operations/team/directory'),
   createRoom: (body) => api('/agent-operations/team/rooms', { method: 'POST', body }),
+  addRoomMembers: (id, body) => api(`/agent-operations/team/rooms/${id}/members`, { method: 'POST', body }),
   messages: (id, query) => api(`/agent-operations/team/rooms/${id}/messages`, { query }),
   postMessage: (id, body) => api(`/agent-operations/team/rooms/${id}/messages`, { method: 'POST', body }),
   pinMessage: (id, pinned) => api(`/agent-operations/team/messages/${id}/pin`, { method: 'PATCH', body: { pinned } }),
