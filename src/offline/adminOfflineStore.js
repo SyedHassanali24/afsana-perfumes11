@@ -283,6 +283,8 @@ export async function invalidateOfflineAuthSnapshot() {
   }
   await writeRecord(META_STORE, {
     ...snapshot,
+    user: null,
+    permissions: null,
     invalidated: true,
     invalidatedAt: Date.now(),
   }).catch(() => {});
