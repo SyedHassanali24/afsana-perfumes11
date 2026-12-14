@@ -27,10 +27,10 @@ async function main() {
       }
       if (!/AFSANA Admin/i.test(await page.title())) throw new Error(`${viewport.name}: wrong Admin document title.`);
       await page.locator("#root").waitFor({ state: "attached", timeout: 15000 });
-      await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), { timeout: 20000 }).catch(async () => {
+      await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), null, { timeout: 20000 }).catch(async () => {
         await page.evaluate(() => navigator.serviceWorker?.ready);
         await page.reload({ waitUntil: "domcontentloaded", timeout: 30000 });
-        await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), { timeout: 15000 });
+        await page.waitForFunction(() => Boolean(navigator.serviceWorker?.controller), null, { timeout: 15000 });
       });
 
       const onlineChecks = await page.evaluate(async () => {
