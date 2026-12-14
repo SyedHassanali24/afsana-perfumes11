@@ -11,11 +11,24 @@ test('receiving a stock transfer requires server-side password re-confirmation',
   assert.match(route, /reauth: true/);
 });
 
-test('receiver accept and reject actions both use the password confirmation modal', () => {
+test('six retired modules and their heavy dashboard fetches are removed', () => {
   const source = fs.readFileSync(path.join(__dirname, '../admin/agent-operations/AgentOperationsPage.jsx'), 'utf8');
-  assert.match(source, /const \[transferDecision, setTransferDecision\] = useState\(null\)/);
-  assert.match(source, /receiveTransfer\(transferDecision\.id, \{ decision: transferDecision\.decision, confirmPassword: password \}\)/);
-  assert.match(source, /setTransferDecision\(\{ id: t\.id, decision: "accept" \}\)/);
-  assert.match(source, /setTransferDecision\(\{ id: t\.id, decision: "reject" \}\)/);
-  assert.match(source, /<ConfirmPasswordModal[\s\S]*?onConfirm=\{decideTransfer\}/);
+  const labels = [
+    'Inventory', 'Sales & profit', 'Stock transfers',
+    'Commissions & payroll', 'Monthly close', 'Fixed salary payroll',
+  ];
+  for (const label of labels) assert.ok(!source.includes(label), label + ' should be removed from the dashboard');
+  for (const expression of [
+    /employeeOpsApi\.stockMovements/,
+    /employeeOpsApi\.stockRequests/,
+    /employeeOpsApi\.sales/,
+    /employeeOpsApi\.monthlyReport/,
+    /employeeOpsApi\.transfers/,
+    /employeeOpsApi\.employees/,
+    /employeeOpsApi\.closedPeriods/,
+  ]) assert.doesNotMatch(source, expression);
+
+  const serviceApi = fs.readFileSync(path.join(__dirname, '../src/services/index.js'), 'utf8');
+  assert.doesNotMatch(serviceApi, /employeePayrollApi/);
+  assert.doesNotMatch(serviceApi, /agentCommissionsApi/);
 });

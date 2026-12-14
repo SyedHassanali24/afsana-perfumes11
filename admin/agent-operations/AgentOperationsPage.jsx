@@ -1,19 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeDollarSign, Boxes,
-  Building2, Check, Clock3, FileBarChart, MessageCircle, Package, PackagePlus,
-  Camera, Download, Plus, RefreshCw, Send, ShieldCheck, ShoppingBag, Store, Users, Wallet, X,
+  Building2, Clock3, MessageCircle, Camera, Download, Plus, RefreshCw, Send,
+  Store, Users, X,
 } from "lucide-react";
 import { useAuth } from "../../src/auth/AuthContext";
 import { employeeOpsApi } from "../../src/services";
-import { openAgentSaleReceipt } from "./agentReceipt";
 import { findStockItemByCode } from "../../src/lib/employeeBarcode";
-import AgentCommissionsPanel from "./AgentCommissionsPanel";
-import AgentPeriodClosePanel from "./AgentPeriodClosePanel";
-import FixedSalaryPayrollPanel from "./FixedSalaryPayrollPanel";
 import EmployeeAttendancePanel from "./EmployeeAttendancePanel";
 import BarcodeCameraScanner from "./BarcodeCameraScanner";
-import ConfirmPasswordModal from "../components/ConfirmPasswordModal";
 
 const money = (value) => `Rs. ${Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 const date = (value) => value ? new Date(value).toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" }) : "—";
@@ -114,21 +108,9 @@ function downloadCsv(filename, rows) {
   return true;
 }
 
-const Stat = ({ icon: Icon, title, value, note }) => <div className={card}><div className="flex items-start justify-between gap-3"><div><p className="text-sm text-ink-muted">{title}</p><p className="mt-2 text-2xl font-semibold tracking-tight text-ink">{value}</p>{note && <p className="mt-1 text-xs text-ink-muted">{note}</p>}</div><span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#f1edfb] text-[#7157b5]"><Icon className="h-5 w-5"/></span></div></div>;
-
 export default function AgentOperationsPage() {
   const { user, can } = useAuth();
   const permissions = useMemo(() => ({
-    stock: can("agentInventory.view"),
-    requestStock: can("agentInventory.create"),
-    reviewStock: can("agentInventory.approve"),
-    reconcileStock: can("agentInventory.manageStock"),
-    sales: can("agentSales.view"),
-    profit: can("profit.view"),
-    createSale: can("agentSales.create"),
-    transfers: can("stockTransfers.view"),
-    createTransfer: can("stockTransfers.create"),
-    receiveTransfer: can("stockTransfers.receive"),
     franchises: can("franchises.view"),
     createFranchise: can("franchises.create"),
     supplies: can("franchiseSupplies.view"),
@@ -138,50 +120,27 @@ export default function AgentOperationsPage() {
     manageTeam: can("teamRoom.create"),
     postTeam: !!user?.staffId,
     pinTeam: can("teamRoom.edit"),
-    commissions: can("agentCommissions.view"),
-    periods: can("businessPeriods.view"),
-    fixedPayroll: can("employeePayroll.view"),
     people: can("employeeAttendance.view") || can("leaveRequests.view") || can("leaveRequests.create") || can("leaveBalances.view") || can("workCalendar.view") || can("shiftSchedules.view"),
-  }), [can]);
+  }), [can, user?.staffId]);
   const tabs = [
-    { key: "inventory", label: "Inventory", icon: Boxes, show: permissions.stock },
-    { key: "sales", label: "Sales & profit", icon: BadgeDollarSign, show: permissions.sales },
-    { key: "transfers", label: "Stock transfers", icon: ArrowLeftRight, show: permissions.transfers },
     { key: "franchises", label: "Franchises", icon: Building2, show: permissions.franchises || permissions.supplies },
     { key: "team", label: "Team room", icon: MessageCircle, show: permissions.team },
-    { key: "commissions", label: "Commissions & payroll", icon: Wallet, show: permissions.commissions },
-    { key: "periods", label: "Monthly close", icon: FileBarChart, show: permissions.periods },
-    { key: "fixed-payroll", label: "Fixed salary payroll", icon: BadgeDollarSign, show: permissions.fixedPayroll },
     { key: "attendance", label: "Attendance & leave", icon: Clock3, show: permissions.people },
   ].filter((t) => t.show);
-  const [tab, setTab] = useState(tabs[0]?.key || "inventory");
+  const [tab, setTab] = useState(tabs[0]?.key || "team");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // Catalogue and assigned stock are loaded only for the remaining Franchise Supply form.
   const [catalog, setCatalog] = useState({ products: [], packaging: [] });
   const [stock, setStock] = useState({ stock: [], summary: {} });
-  const [movements, setMovements] = useState([]);
-  const [requests, setRequests] = useState([]);
-  const [sales, setSales] = useState([]);
-  const [salesAccess, setSalesAccess] = useState({ canSeeProfit: false, canSeeCosts: false });
-  const [report, setReport] = useState(null);
-  const [transfers, setTransfers] = useState([]);
-  const [employees, setEmployees] = useState([]);
   const [franchises, setFranchises] = useState([]);
   const [supplies, setSupplies] = useState([]);
   const [supplyAccess, setSupplyAccess] = useState({ canSeeProfit: false, canSeeCosts: false });
   const [rooms, setRooms] = useState([]);
   const [roomId, setRoomId] = useState("");
   const [messages, setMessages] = useState([]);
-  const [review, setReview] = useState(null);
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [reconcile, setReconcile] = useState(null);
-  const [reconcilePassword, setReconcilePassword] = useState("");
-  const [requestLine, setRequestLine] = useState({ itemKey: "", kind: "product", variantId: "", name: "", quantity: 1 });
-  const [sale, setSale] = useState({ customerName: "", customerPhone: "", customerEmail: "", amountReceived: "", lines: [{ itemKey: "", quantity: 1, unitPrice: "" }] });
-  const [transfer, setTransfer] = useState({ toStaffId: "", note: "", lines: [{ itemKey: "", quantity: 1 }] });
-  const [transferDecision, setTransferDecision] = useState(null);
   const [franchise, setFranchise] = useState({ name: "", ownerName: "", phone: "", email: "", address: "", city: "" });
   const [supply, setSupply] = useState({ franchiseId: "", paidAmount: 0, lines: [{ itemKey: "", quantity: 1, unitPrice: "" }] });
   const [payment, setPayment] = useState({ id: "", amount: "", method: "Cash", reference: "" });
@@ -199,19 +158,6 @@ export default function AgentOperationsPage() {
   const [messageInfo, setMessageInfo] = useState(null);
 
   const flash = (text) => { setNotice(text); window.setTimeout(() => setNotice(""), 3500); };
-  const exportSales = () => downloadCsv("afsana-agent-sales.csv", sales.map((row) => ({
-    saleNumber: row.saleNumber, date: date(row.soldAt), customer: row.customer?.name, phone: row.customer?.phone,
-    items: (row.lines || []).map((line) => line.name + " x " + line.quantity).join(" | "),
-    revenue: row.revenue,
-    ...(salesAccess.canSeeCosts ? { cost: row.cost } : {}),
-    ...(salesAccess.canSeeProfit ? { profit: row.profit, margin: row.margin } : {}),
-    paymentStatus: row.paymentStatus, received: row.amountReceived,
-  })));
-  const exportTransfers = () => downloadCsv("afsana-stock-transfers.csv", transfers.map((row) => ({
-    transferNumber: row.transferNumber, from: row.fromName, to: row.toName,
-    items: (row.lines || []).map((line) => line.name + " x " + line.quantity).join(" | "),
-    date: date(row.createdAt), status: row.status, note: row.note || "",
-  })));
   const exportSupplies = () => downloadCsv("afsana-franchise-ledger.csv", supplies.map((row) => ({
     supplyNumber: row.supplyNumber, franchise: row.franchiseName, date: date(row.suppliedAt),
     items: (row.lines || []).map((line) => line.name + " x " + line.quantity).join(" | "),
@@ -225,19 +171,11 @@ export default function AgentOperationsPage() {
     setLoading(true); setError("");
     const tasks = [];
     const take = (promise, apply) => tasks.push(promise.then(apply));
-    if (permissions.stock) {
+    if (permissions.createSupply && user?.staffId) {
+      // Franchise supply needs only this employee's assigned stock, not
+      // every employee's stock or the removed movement/request histories.
       take(employeeOpsApi.catalog(), setCatalog);
-      take(employeeOpsApi.stock({}), setStock);
-      take(employeeOpsApi.stockMovements({ limit: 100 }), (v) => setMovements(v.movements || []));
-      take(employeeOpsApi.stockRequests({ limit: 50 }), (v) => setRequests(v.requests || []));
-    }
-    if (permissions.sales) {
-      take(employeeOpsApi.sales({ limit: 50 }), (v) => { setSales(v.sales || []); setSalesAccess({ canSeeProfit: !!v.canSeeProfit, canSeeCosts: !!v.canSeeCosts }); });
-      take(employeeOpsApi.monthlyReport({}), setReport);
-    }
-    if (permissions.transfers) {
-      take(employeeOpsApi.transfers({ limit: 50 }), (v) => setTransfers(v.transfers || []));
-      take(employeeOpsApi.employees(), (v) => setEmployees(v.employees || []));
+      take(employeeOpsApi.stock({ staffId: user.staffId }), setStock);
     }
     if (permissions.franchises) take(employeeOpsApi.franchises({ limit: 50 }), (v) => setFranchises(v.franchises || []));
     if (permissions.supplies) take(employeeOpsApi.franchiseSupplies({ limit: 50 }), (v) => { setSupplies(v.supplies || []); setSupplyAccess({ canSeeProfit: !!v.canSeeProfit, canSeeCosts: !!v.canSeeCosts }); });
@@ -252,7 +190,7 @@ export default function AgentOperationsPage() {
     const failed = settled.find((v) => v.status === "rejected");
     if (failed) setError(failed.reason?.message || "Some information could not be loaded.");
     setLoading(false);
-  }, [permissions]);
+  }, [permissions, user?.staffId]);
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => {
     if (!roomId || !permissions.team || tab !== "team") return;
@@ -296,7 +234,6 @@ export default function AgentOperationsPage() {
     };
   }, [roomId, permissions.team, tab]);
 
-  const productsAndPack = useMemo(() => [...(catalog.products || []), ...(catalog.packaging || [])], [catalog]);
   const catalogByKey = useMemo(() => new Map((catalog.products || []).map((item) => [item.itemKey, item])), [catalog.products]);
   const ownStock = useMemo(() => (stock.stock || [])
     .filter((item) => String(item.staffId) === String(user?.staffId))
@@ -305,7 +242,6 @@ export default function AgentOperationsPage() {
       return { ...item, barcode: product?.barcode || "", price: product?.price || 0 };
     }), [stock, user?.staffId, catalogByKey]);
   const stockByKey = useMemo(() => new Map(ownStock.map((s) => [s.itemKey, s])), [ownStock]);
-  const selectedRequestItem = productsAndPack.find((i) => i.itemKey === requestLine.itemKey);
   const selectableTeamMembers = useMemo(() => teamDirectory, [teamDirectory]);
   const selectedRoom = useMemo(
     () => rooms.find((room) => String(room.id) === String(roomId)) || null,
@@ -315,11 +251,7 @@ export default function AgentOperationsPage() {
     () => new Set((selectedRoom?.memberIds || []).map((memberId) => String(memberId))),
     [selectedRoom],
   );
-  const availableSaleStock = ownStock.filter((s) => s.available > 0);
-  const chooseStockLine = (key, target) => {
-    const item = productsAndPack.find((v) => v.itemKey === key);
-    if (target === "request" && item) setRequestLine({ itemKey: item.itemKey, kind: item.kind, variantId: item.variantId || "", name: item.name, quantity: 1 });
-  };
+  const availableFranchiseStock = ownStock.filter((s) => s.available > 0);
   const submit = async (action, body, success) => {
     setSaving(true); setError("");
     try { await action(body); flash(success); await refresh(); return true; }
@@ -327,41 +259,6 @@ export default function AgentOperationsPage() {
     finally { setSaving(false); }
   };
 
-  const requestStock = (e) => {
-    e.preventDefault();
-    const line = selectedRequestItem;
-    if (!line) return setError("Choose a product or packaging item.");
-    submit(employeeOpsApi.requestStock, { lines: [{ kind: line.kind, variantId: line.variantId, name: line.name, quantity: Number(requestLine.quantity) }] }, "Stock request sent to the admin for approval.");
-  };
-  const createSale = async (e) => {
-    e.preventDefault();
-    const lines = sale.lines.map((line) => ({ itemKey: line.itemKey, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice) }));
-    if (!lines.length || lines.some((line) => !line.itemKey || !Number.isInteger(line.quantity) || line.quantity < 1 || !Number.isFinite(line.unitPrice) || line.unitPrice < 0)) {
-      setError("Complete every sale item with a valid quantity and unit price."); return;
-    }
-    for (const line of lines) {
-      const item = stockByKey.get(line.itemKey);
-      if (!item || line.quantity > item.available) { setError(`Not enough available stock for ${item?.name || line.itemKey}.`); return; }
-    }
-    const saved = await submit(employeeOpsApi.createSale, {
-      customer: { name: sale.customerName, phone: sale.customerPhone, email: sale.customerEmail || undefined },
-      lines, ...(sale.amountReceived === "" ? {} : { amountReceived: Number(sale.amountReceived) }),
-    }, "Sale saved. Stock and profit have been updated.");
-    if (saved) setSale({ customerName: "", customerPhone: "", customerEmail: "", amountReceived: "", lines: [{ itemKey: "", quantity: 1, unitPrice: "" }] });
-  };
-  const createTransfer = async (e) => {
-    e.preventDefault();
-    const lines = transfer.lines.map((line) => ({ itemKey: line.itemKey, quantity: Number(line.quantity) }));
-    if (!transfer.toStaffId || !lines.length || lines.some((line) => !line.itemKey || !Number.isInteger(line.quantity) || line.quantity < 1)) {
-      setError("Choose a receiving employee and complete every transfer item."); return;
-    }
-    for (const line of lines) {
-      const item = stockByKey.get(line.itemKey);
-      if (!item || line.quantity > item.available) { setError(`Not enough available stock for ${item?.name || line.itemKey}.`); return; }
-    }
-    const saved = await submit(employeeOpsApi.createTransfer, { toStaffId: transfer.toStaffId, lines, note: transfer.note }, "Transfer sent. All selected stock is reserved until the receiver confirms.");
-    if (saved) setTransfer({ toStaffId: "", note: "", lines: [{ itemKey: "", quantity: 1 }] });
-  };
   const createFranchise = (e) => {
     e.preventDefault();
     submit(employeeOpsApi.createFranchise, { ...franchise, email: franchise.email || undefined }, "Franchise added to your network.");
@@ -381,46 +278,6 @@ export default function AgentOperationsPage() {
       franchiseId: supply.franchiseId, lines, paidAmount: Number(supply.paidAmount) || 0,
     }, "Franchise supply saved. Profit and balance calculated.");
     if (saved) setSupply({ franchiseId: "", paidAmount: 0, lines: [{ itemKey: "", quantity: 1, unitPrice: "" }] });
-  };
-  const submitReconcile = async (e) => {
-    e.preventDefault();
-    if (!reconcile) return;
-    setSaving(true); setError("");
-    try {
-      const result = await employeeOpsApi.reconcileStock({
-        staffId: reconcile.staffId, itemKey: reconcile.itemKey,
-        countedQuantity: Number(reconcile.countedQuantity), note: reconcile.note.trim(),
-        confirmPassword: reconcilePassword,
-      });
-      setReconcile(null); setReconcilePassword("");
-      flash(result.adjustment?.unchanged ? "The counted stock already matches the ledger." : "Stock reconciliation saved and added to the audit ledger.");
-      await refresh();
-    } catch (e2) { setError(e2.message || "Could not reconcile stock."); }
-    finally { setSaving(false); }
-  };
-
-  const submitReview = async (e) => {
-    e.preventDefault();
-    if (!review) return;
-    setSaving(true); setError("");
-    try {
-      const costs = (review.request.lines || []).map((line, i) => ({ itemKey: line.itemKey, unitCost: Number(review.costs?.[i] ?? 0) }));
-      await employeeOpsApi.reviewStockRequest(review.request.id, { decision: review.decision, note: review.note, costs, confirmPassword });
-      setReview(null); setConfirmPassword(""); flash(review.decision === "approve" ? "Stock issued to the agent." : "Stock request rejected."); await refresh();
-    } catch (e2) { setError(e2.message || "Could not review the stock request."); }
-    finally { setSaving(false); }
-  };
-  const decideTransfer = async (password) => {
-    if (!transferDecision) return;
-    setSaving(true); setError("");
-    try {
-      await employeeOpsApi.receiveTransfer(transferDecision.id, { decision: transferDecision.decision, confirmPassword: password });
-      flash(transferDecision.decision === "accept" ? "Incoming stock accepted." : "Transfer rejected.");
-      await refresh();
-    } catch (e) {
-      setError(e.message || "Could not update transfer.");
-      throw e;
-    } finally { setSaving(false); }
   };
   const recordPayment = async (e) => {
     e.preventDefault();
@@ -556,7 +413,7 @@ export default function AgentOperationsPage() {
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#8875bd]">AFSANA · BUSINESS OPERATIONS</p><h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Employee Operations</h1><p className="mt-2 text-sm text-ink-muted">Welcome, {user?.name || "Team member"}. Your stock, sales, transfers and team work in one place.</p></div>
+        <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-[#8875bd]">AFSANA · BUSINESS OPERATIONS</p><h1 className="mt-2 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Employee Operations</h1><p className="mt-2 text-sm text-ink-muted">Welcome, {user?.name || "Team member"}. Your business operations and team work in one place.</p></div>
         <button type="button" onClick={refresh} className={secondary} disabled={loading}><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}/>Refresh</button>
       </header>
       {notice && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
@@ -565,86 +422,7 @@ export default function AgentOperationsPage() {
         {tabs.map(({ key, label, icon: Icon }) => <button type="button" key={key} onClick={() => setTab(key)} className={`inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition ${tab === key ? "bg-[#30224b] text-white shadow-sm" : "bg-surface text-ink-muted hover:bg-bg"}`}><Icon className="h-4 w-4"/>{label}</button>)}
       </div>
 
-      {tab === "commissions" && permissions.commissions && <AgentCommissionsPanel />}
-      {tab === "periods" && permissions.periods && <AgentPeriodClosePanel />}
-      {tab === "fixed-payroll" && permissions.fixedPayroll && <FixedSalaryPayrollPanel />}
       {tab === "attendance" && permissions.people && <EmployeeAttendancePanel />}
-
-      {tab === "inventory" && permissions.stock && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Stat icon={Package} title="Total perfume units" value={stock.summary?.perfumes || 0}/>
-            <Stat icon={ShoppingBag} title="Bags" value={stock.summary?.bags || 0}/>
-            <Stat icon={Boxes} title="Boxes" value={stock.summary?.boxes || 0}/>
-            <Stat icon={PackagePlus} title="Available units" value={stock.summary?.available || 0} note="Excludes items held for transfer"/>
-          </div>
-          {permissions.requestStock && <form onSubmit={requestStock} className={card + " space-y-4"}>
-            <div><h2 className="text-lg font-semibold text-ink">Request stock from AFSANA</h2><p className="mt-1 text-sm text-ink-muted">Choose a catalogue item and quantity. Stock is added only after admin approval.</p></div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_160px_auto]">
-              <Field label="Product / packaging"><select className={inputClass} value={requestLine.itemKey} onChange={(e) => { setRequestLine((v) => ({ ...v, itemKey: e.target.value })); chooseStockLine(e.target.value, "request"); }}><option value="">Select an item</option>{(catalog.products || []).map((p) => <option key={p.itemKey} value={p.itemKey}>{p.name} {p.size ? "· "+p.size : ""}</option>)}<optgroup label="Packaging">{(catalog.packaging || []).map((p) => <option key={p.itemKey} value={p.itemKey}>{p.name}</option>)}</optgroup></select></Field>
-              <Field label="Quantity"><input className={inputClass} type="number" min="1" max="10000" value={requestLine.quantity} onChange={(e) => setRequestLine((v) => ({ ...v, quantity: e.target.value }))}/></Field>
-              <div className="flex items-end"><button className={primary} disabled={saving || !requestLine.itemKey}><Plus className="h-4 w-4"/>Send request</button></div>
-            </div>
-          </form>}
-          <section className={card}><div className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold text-ink">My stock ledger</h2><p className="mt-1 text-sm text-ink-muted">Current stock, reserved units and approved acquisition cost.</p></div><span className="text-xs text-ink-muted">{stock.stock?.length || 0} item types</span></div>
-            {!stock.stock?.length ? <Empty title="No stock assigned yet" detail="Submit a stock request. It will appear here after approval."/> : <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="text-xs uppercase tracking-wide text-ink-muted"><tr><th className="pb-3">Assigned agent</th><th className="pb-3">Item</th><th className="pb-3">Type</th><th className="pb-3 text-right">Total</th><th className="pb-3 text-right">Reserved</th><th className="pb-3 text-right">Available</th>{stock.canSeeCosts && <th className="pb-3 text-right">Unit cost</th>}{permissions.reconcileStock && <th className="pb-3 text-right">Actions</th>}</tr></thead><tbody>{stock.stock.map((s) => <tr key={String(s.staffId)+":"+s.itemKey} className="border-t border-border"><td className="py-3 text-ink-muted">{s.staffName || user?.name || "—"}</td><td className="py-3 font-medium text-ink">{s.name}<span className="block text-xs text-ink-muted">{s.sku}</span></td><td className="py-3 capitalize text-ink-muted">{s.kind}</td><td className="py-3 text-right tabular-nums">{s.quantity}</td><td className="py-3 text-right tabular-nums">{s.reserved}</td><td className="py-3 text-right font-semibold tabular-nums">{s.available}</td>{stock.canSeeCosts && <td className="py-3 text-right tabular-nums">{money(s.unitCost)}</td>}{permissions.reconcileStock && <td className="py-3 text-right">{(stock.canReconcileAll || String(s.staffId) === String(user?.staffId)) && <button type="button" className="text-xs font-semibold text-[#7157b5] hover:underline" onClick={() => {setReconcile({staffId:s.staffId,itemKey:s.itemKey,staffName:s.staffName,itemName:s.name,currentQuantity:s.quantity,countedQuantity:String(s.quantity),note:""});setReconcilePassword("");}}>Reconcile</button>}</td>}</tr>)}</tbody></table></div>}
-          </section>
-          <section className={card}>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="text-lg font-semibold text-ink">Stock movement history</h2><p className="mt-1 text-sm text-ink-muted">Latest 100 receipts, sales, transfers, franchise supplies and physical count adjustments.</p></div>
-              <button type="button" className={secondary + " py-2"} onClick={() => downloadCsv("afsana-stock-movements.csv", movements.map((row) => ({date:date(row.createdAt),agent:row.staffName,item:row.itemName,type:row.type,change:row.delta,before:row.before,after:row.after,unitCost:row.unitCost,reference:row.refKind,note:row.note})))} disabled={!movements.length}><Download className="h-4 w-4"/>Export CSV</button>
-            </div>
-            {!movements.length ? <Empty title="No stock movements yet" detail="Every approved receipt, sale, transfer, supply and reconciliation will appear here."/> : <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead className="text-xs uppercase tracking-wide text-ink-muted"><tr><th className="pb-3">Date</th><th className="pb-3">Agent</th><th className="pb-3">Item</th><th className="pb-3">Movement</th><th className="pb-3 text-right">Change</th><th className="pb-3 text-right">Before</th><th className="pb-3 text-right">After</th><th className="pb-3">Reason / reference</th></tr></thead><tbody>{movements.map((m) => <tr key={m.id} className="border-t border-border"><td className="py-3 text-ink-muted">{date(m.createdAt)}</td><td className="py-3 text-ink-muted">{m.staffName || "—"}</td><td className="py-3 font-medium text-ink">{m.itemName}</td><td className="py-3"><span className="rounded-full bg-[#f1edfb] px-2 py-1 text-xs font-medium text-[#7157b5]">{m.type.replace(/_/g," ")}</span></td><td className={m.delta < 0 ? "py-3 text-right font-semibold tabular-nums text-rose-700" : "py-3 text-right font-semibold tabular-nums text-emerald-700"}>{m.delta > 0 ? "+" : ""}{m.delta}</td><td className="py-3 text-right tabular-nums">{m.before}</td><td className="py-3 text-right font-semibold tabular-nums">{m.after}</td><td className="py-3 text-xs text-ink-muted">{m.note || m.refKind || "—"}</td></tr>)}</tbody></table></div>}
-          </section>
-          <section className={card}><div className="mb-4"><h2 className="text-lg font-semibold text-ink">Stock requests</h2><p className="mt-1 text-sm text-ink-muted">Your requests and admin decisions.</p></div>
-            {!requests.length ? <Empty title="No stock requests" detail="New requests will appear here."/> : <div className="space-y-3">{requests.map((r) => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4"><div><p className="font-semibold text-ink">{(r.lines || []).map((l) => `${l.name} × ${l.quantity}`).join(", ")}</p><p className="mt-1 text-xs text-ink-muted">{date(r.createdAt)} · {r.reviewNote || r.requestNote || "No notes"}</p></div><Status value={r.status}/>{permissions.reviewStock && r.status === "Pending" && <button className={secondary} onClick={() => setReview({ request: r, decision: "approve", costs: (r.lines || []).map(() => ""), note: "" })}>Review</button>}</div>)}</div>}
-          </section>
-          {permissions.reviewStock && <section className={card}><div className="mb-3"><h2 className="text-lg font-semibold text-ink">Pending requests</h2><p className="mt-1 text-sm text-ink-muted">Admin approval adds stock to the employee's own ledger.</p></div>{requests.filter((r) => r.status === "Pending").length === 0 ? <Empty title="Nothing awaiting approval" detail="All stock requests have been reviewed."/> : requests.filter((r) => r.status === "Pending").map((r) => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3"><div><p className="font-semibold text-ink">{r.staffName}</p><p className="text-sm text-ink-muted">{(r.lines || []).map((l) => `${l.name} × ${l.quantity}`).join(", ")}</p></div><button className={primary} onClick={() => setReview({ request: r, decision: "approve", costs: (r.lines || []).map(() => ""), note: "" })}>Approve / reject</button></div>)}</section>}
-        </div>
-      )}
-
-      {tab === "sales" && permissions.sales && (
-        <div className="space-y-5">
-          {report && <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"><Stat icon={ShoppingBag} title="Direct sales" value={report.direct?.sales || 0} note="Transactions this month"/><Stat icon={Wallet} title="Revenue" value={money(report.total?.revenue)} />{report.canSeeProfit && <Stat icon={ArrowUpRight} title="Your gross profit" value={money(report.total?.profit)} note={`${report.total?.margin || 0}% margin`}/>}<Stat icon={Clock3} title="Franchise balance due" value={money(report.franchise?.outstanding)} /></div>}
-          {permissions.createSale && <form onSubmit={createSale} className={card + " space-y-4"}>
-            <div><h2 className="text-lg font-semibold text-ink">Record a customer sale</h2><p className="mt-1 text-sm text-ink-muted">Add several products to one sale. Cost and profit are calculated securely from your assigned stock.</p></div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <Field label="Customer name"><input required className={inputClass} value={sale.customerName} onChange={(e) => setSale((v) => ({ ...v, customerName: e.target.value }))}/></Field>
-              <Field label="Customer mobile"><input required className={inputClass} value={sale.customerPhone} onChange={(e) => setSale((v) => ({ ...v, customerPhone: e.target.value }))}/></Field>
-              <Field label="Customer email (optional)"><input type="email" className={inputClass} value={sale.customerEmail} onChange={(e) => setSale((v) => ({ ...v, customerEmail: e.target.value }))}/></Field>
-            </div>
-            <StockLinesEditor lines={sale.lines} onChange={(lines) => setSale((v) => ({ ...v, lines }))} items={availableSaleStock} showPrice/>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="Payment received now (Rs.)" hint="Leave blank when the full amount has been received."><input min="0" type="number" className={inputClass} value={sale.amountReceived} onChange={(e) => setSale((v) => ({ ...v, amountReceived: e.target.value }))}/></Field>
-              <div className="rounded-xl bg-[#f4f0fb] p-4 text-sm text-[#443564]"><div className="flex justify-between gap-2"><span>Estimated sale total</span><strong>{money(sale.lines.reduce((sum, line) => sum + Math.max(0, Number(line.quantity) || 0) * Math.max(0, Number(line.unitPrice) || 0), 0))}</strong></div><p className="mt-1 text-xs text-[#70638e]">Final totals and profit are recalculated by the server.</p></div>
-            </div>
-            <button className={primary} disabled={saving || !availableSaleStock.length}><ShoppingBag className="h-4 w-4"/>Save sale</button>
-          </form>}
-          <section className={card}>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="text-lg font-semibold text-ink">Sales history</h2><p className="mt-1 text-sm text-ink-muted">Customer details, revenue and actual profit from each sale.</p></div>
-              <button type="button" className={secondary + " py-2"} onClick={exportSales} disabled={!sales.length}><Download className="h-4 w-4"/>Export CSV</button>
-            </div>
-            {!sales.length ? <Empty title="No sales recorded" detail="Your completed sales will appear here."/> : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="text-xs uppercase tracking-wide text-ink-muted"><tr><th className="pb-3">Sale / customer</th><th className="pb-3">Date</th><th className="pb-3 text-right">Revenue</th>{salesAccess.canSeeCosts && <th className="pb-3 text-right">Cost</th>}{salesAccess.canSeeProfit && <th className="pb-3 text-right">Profit</th>}<th className="pb-3">Payment</th><th className="pb-3 text-right">Receipt</th></tr></thead><tbody>{sales.map((s) => <tr key={s.id} className="border-t border-border"><td className="py-3 font-medium text-ink">{s.saleNumber}<span className="block text-xs text-ink-muted">{s.customer?.name} · {s.customer?.phone}</span></td><td className="py-3 text-ink-muted">{date(s.soldAt)}</td><td className="py-3 text-right">{money(s.revenue)}</td>{salesAccess.canSeeCosts && <td className="py-3 text-right">{money(s.cost)}</td>}{salesAccess.canSeeProfit && <td className="py-3 text-right font-semibold text-emerald-700">{money(s.profit)}</td>}<td className="py-3"><Status value={s.paymentStatus}/></td><td className="py-3 text-right"><button type="button" className="text-xs font-semibold text-[#7157b5] hover:underline" onClick={() => openAgentSaleReceipt(s)}>Print / PDF</button></td></tr>)}</tbody></table></div>}
-          </section>
-        {report?.canSeeProfit && report?.agentPerformance?.length > 0 && <section className={card}><div className="mb-4"><h2 className="text-lg font-semibold text-ink">Monthly agent performance</h2><p className="mt-1 text-sm text-ink-muted">Direct sales, franchise supplies and profit by employee.</p></div><div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead className="text-xs uppercase tracking-wide text-ink-muted"><tr><th className="pb-3">Agent</th><th className="pb-3 text-right">Direct sales</th><th className="pb-3 text-right">Franchise supplies</th><th className="pb-3 text-right">Revenue</th>{report.canSeeCosts && <th className="pb-3 text-right">Cost</th>}<th className="pb-3 text-right">Profit</th><th className="pb-3 text-right">Margin</th><th className="pb-3 text-right">Outstanding</th></tr></thead><tbody>{report.agentPerformance.map((a) => <tr key={a.staffId} className="border-t border-border"><td className="py-3 font-semibold text-ink">{a.staffName}</td><td className="py-3 text-right">{a.directSales}</td><td className="py-3 text-right">{a.franchiseSupplies}</td><td className="py-3 text-right">{money(a.revenue)}</td>{report.canSeeCosts && <td className="py-3 text-right">{money(a.cost)}</td>}<td className="py-3 text-right font-semibold text-emerald-700">{money(a.profit)}</td><td className="py-3 text-right">{a.margin}%</td><td className="py-3 text-right">{money(a.outstanding)}</td></tr>)}</tbody></table></div></section>}
-        </div>
-      )}
-
-      {tab === "transfers" && permissions.transfers && (
-        <div className="space-y-5">
-          {permissions.createTransfer && <form onSubmit={createTransfer} className={card + " space-y-4"}>
-            <div><h2 className="text-lg font-semibold text-ink">Send stock to another employee</h2><p className="mt-1 text-sm text-ink-muted">Add multiple items to one transfer. Stock is reserved and moves only when accepted.</p></div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="Receiving employee"><select required className={inputClass} value={transfer.toStaffId} onChange={(e) => setTransfer((v) => ({ ...v, toStaffId: e.target.value }))}><option value="">Select employee</option>{employees.map((e) => <option key={e.id} value={e.id}>{e.name} {e.username ? "· @"+e.username : ""}</option>)}</select></Field>
-              <Field label="Note (optional)"><input className={inputClass} value={transfer.note} onChange={(e) => setTransfer((v) => ({ ...v, note: e.target.value }))}/></Field>
-            </div>
-            <StockLinesEditor lines={transfer.lines} onChange={(lines) => setTransfer((v) => ({ ...v, lines }))} items={availableSaleStock}/>
-            <button className={primary} disabled={saving || !employees.length}><ArrowLeftRight className="h-4 w-4"/>Create transfer</button>
-          </form>}
-          <section className={card}><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold text-ink">Transfer history</h2><button type="button" className={secondary + " py-2"} onClick={exportTransfers} disabled={!transfers.length}><Download className="h-4 w-4"/>Export CSV</button></div>{!transfers.length ? <Empty title="No stock transfers yet" detail="Transfers sent to you or by you will appear here."/> : <div className="space-y-3">{transfers.map((t) => <div key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4"><div><p className="font-semibold text-ink">{t.transferNumber} · {t.fromName} → {t.toName}</p><p className="mt-1 text-sm text-ink-muted">{(t.lines || []).map((l) => `${l.name} × ${l.quantity}`).join(", ")}</p><p className="mt-1 text-xs text-ink-muted">{date(t.createdAt)}</p></div><div className="flex items-center gap-2"><Status value={t.status}/>{t.status === "Pending" && t.toStaffId === user?.staffId && permissions.receiveTransfer && <><button className={secondary} disabled={saving} onClick={() => setTransferDecision({ id: t.id, decision: "accept" })}>Accept</button><button className="rounded-xl border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50" disabled={saving} onClick={() => setTransferDecision({ id: t.id, decision: "reject" })}>Reject</button></>}</div></div>)}</div>}</section>
-        </div>
-      )}
 
       {tab === "franchises" && (
         <div className="space-y-5">
@@ -652,7 +430,7 @@ export default function AgentOperationsPage() {
           {permissions.createSupply && <form onSubmit={createSupply} className={card + " space-y-4"}>
             <div><h2 className="text-lg font-semibold text-ink">Supply items to a franchise</h2><p className="mt-1 text-sm text-ink-muted">Create one wholesale supply with multiple products. Your cost, billed amount and profit are recorded per line.</p></div>
             <Field label="Franchise"><select required className={inputClass} value={supply.franchiseId} onChange={(e) => setSupply((v) => ({ ...v, franchiseId: e.target.value }))}><option value="">Select franchise</option>{franchises.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></Field>
-            <StockLinesEditor lines={supply.lines} onChange={(lines) => setSupply((v) => ({ ...v, lines }))} items={availableSaleStock} showPrice priceLabel="Franchise unit price (Rs.)"/>
+            <StockLinesEditor lines={supply.lines} onChange={(lines) => setSupply((v) => ({ ...v, lines }))} items={availableFranchiseStock} showPrice priceLabel="Franchise unit price (Rs.)"/>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Payment received now (Rs.)"><input type="number" min="0" className={inputClass} value={supply.paidAmount} onChange={(e) => setSupply((v) => ({ ...v, paidAmount: e.target.value }))}/></Field><div className="rounded-xl bg-[#f4f0fb] p-4 text-sm text-[#443564]"><div className="flex justify-between gap-2"><span>Estimated billed total</span><strong>{money(supply.lines.reduce((sum, line) => sum + Math.max(0, Number(line.quantity) || 0) * Math.max(0, Number(line.unitPrice) || 0), 0))}</strong></div><p className="mt-1 text-xs text-[#70638e]">The final balance is validated by the server.</p></div></div>
             <button className={primary} disabled={saving || !franchises.length}><Store className="h-4 w-4"/>Record supply</button>
           </form>}
@@ -801,27 +579,6 @@ export default function AgentOperationsPage() {
         </section>
       </div>}
 
-      {reconcile && permissions.reconcileStock && <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 p-4"><form onSubmit={submitReconcile} className="w-full max-w-lg space-y-4 rounded-2xl bg-surface p-6 shadow-2xl">
-        <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[.16em] text-[#8875bd]">STOCK CONTROL</p><h2 className="mt-1 text-xl font-semibold text-ink">Reconcile physical stock</h2><p className="mt-1 text-sm text-ink-muted">{reconcile.staffName || "Employee"} · {reconcile.itemName}</p></div><button type="button" onClick={() => {setReconcile(null);setReconcilePassword("");}} className="rounded-lg p-2 hover:bg-bg"><X className="h-5 w-5"/></button></div>
-        <div className="rounded-xl bg-bg p-3 text-sm"><div className="flex justify-between gap-2"><span className="text-ink-muted">Current ledger quantity</span><strong className="text-ink">{reconcile.currentQuantity}</strong></div><p className="mt-1 text-xs text-ink-muted">Pending transfer reservations cannot be reduced below reserved units.</p></div>
-        <Field label="Physical quantity counted"><input required min="0" max="1000000" type="number" className={inputClass} value={reconcile.countedQuantity} onChange={(e) => setReconcile((v) => ({...v,countedQuantity:e.target.value}))}/></Field>
-        <Field label="Reason for adjustment"><input required minLength="3" maxLength="500" className={inputClass} value={reconcile.note} onChange={(e) => setReconcile((v) => ({...v,note:e.target.value}))} placeholder="e.g. Physical stock count"/></Field>
-        <Field label="Confirm with your password"><input required type="password" autoComplete="current-password" className={inputClass} value={reconcilePassword} onChange={(e) => setReconcilePassword(e.target.value)}/></Field>
-        <div className="flex justify-end gap-2"><button type="button" className={secondary} onClick={() => {setReconcile(null);setReconcilePassword("");}}>Cancel</button><button className={primary} disabled={saving || !reconcilePassword || !reconcile.note.trim()}><ShieldCheck className="h-4 w-4"/>{saving ? "Saving…" : "Save reconciliation"}</button></div>
-      </form></div>}
-
-      <ConfirmPasswordModal
-        open={!!transferDecision}
-        title={transferDecision?.decision === "accept" ? "Confirm stock acceptance" : "Confirm transfer rejection"}
-        message={transferDecision?.decision === "accept"
-          ? "Confirm your password to accept this stock transfer and update your inventory."
-          : "Confirm your password to reject this stock transfer and release the reserved stock."}
-        confirmLabel={transferDecision?.decision === "accept" ? "Accept stock" : "Reject transfer"}
-        danger={transferDecision?.decision === "reject"}
-        onConfirm={decideTransfer}
-        onClose={() => setTransferDecision(null)}
-      />
-      {review && permissions.reviewStock && <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 p-4"><form onSubmit={submitReview} className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-surface p-6 shadow-2xl"><div className="flex items-start justify-between gap-4"><div><h2 className="text-xl font-semibold text-ink">Review stock request</h2><p className="mt-1 text-sm text-ink-muted">{review.request.staffName || "Employee"} · {review.request.lines?.length || 0} items</p></div><button type="button" onClick={() => setReview(null)} className="rounded-lg p-2 hover:bg-bg"><X className="h-5 w-5"/></button></div><Field label="Decision"><select className={inputClass} value={review.decision} onChange={(e) => setReview((v) => ({ ...v, decision: e.target.value }))}><option value="approve">Approve and issue stock</option><option value="reject">Reject request</option></select></Field>{review.decision === "approve" && (review.request.lines || []).map((line, index) => <Field key={line.itemKey} label={`${line.name} · ${line.quantity} units — cost per unit (Rs.)`}><input required min="0" type="number" className={inputClass} value={review.costs[index]} onChange={(e) => setReview((v) => ({ ...v, costs: v.costs.map((x, i) => i === index ? e.target.value : x) }))}/></Field>)}<Field label="Admin note (optional)"><input className={inputClass} value={review.note} onChange={(e) => setReview((v) => ({ ...v, note: e.target.value }))}/></Field><Field label="Confirm with your admin password"><input required type="password" autoComplete="current-password" className={inputClass} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}/></Field><div className="flex justify-end gap-2"><button type="button" className={secondary} onClick={() => {setReview(null);setConfirmPassword("");}}>Cancel</button><button className={primary} disabled={saving || !confirmPassword}>{saving ? "Saving…" : "Confirm decision"}</button></div></form></div>}
     </div>
   );
 }

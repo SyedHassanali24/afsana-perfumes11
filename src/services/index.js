@@ -76,19 +76,6 @@ export const analyticsApi = {
 export const employeeOpsApi = {
   catalog: () => api('/agent-operations/catalog'),
   stock: (query) => api('/agent-operations/stock', { query }),
-  stockMovements: (query) => api('/agent-operations/stock/movements', { query }),
-  reconcileStock: (body) => api('/agent-operations/stock/reconcile', { method: 'POST', body }),
-  stockRequests: (query) => api('/agent-operations/stock-requests', { query }),
-  requestStock: (body) => api('/agent-operations/stock-requests', { method: 'POST', body }),
-  reviewStockRequest: (id, body) => api(`/agent-operations/stock-requests/${id}/review`, { method: 'PATCH', body }),
-  sales: (query) => api('/agent-operations/sales', { query }),
-  createSale: (body) => api('/agent-operations/sales', { method: 'POST', body }),
-  monthlyReport: (query) => api('/agent-operations/reports/monthly', { query }),
-  employees: () => api('/agent-operations/directory'),
-  transfers: (query) => api('/agent-operations/transfers', { query }),
-  createTransfer: (body) => api('/agent-operations/transfers', { method: 'POST', body }),
-  decideTransfer: (id, body) => api(`/agent-operations/transfers/${id}/decision`, { method: 'PATCH', body }),
-  receiveTransfer: (id, body) => api(`/agent-operations/transfers/${id}/receive`, { method: 'PATCH', body }),
   franchises: (query) => api('/agent-operations/franchises', { query }),
   createFranchise: (body) => api('/agent-operations/franchises', { method: 'POST', body }),
   franchiseSupplies: (query) => api('/agent-operations/franchise-supplies', { query }),
@@ -104,18 +91,6 @@ export const employeeOpsApi = {
   updateMessage: (id, body) => api(`/agent-operations/team/messages/${id}`, { method: 'PATCH', body }),
   deleteMessage: (id, scope) => api(`/agent-operations/team/messages/${id}`, { method: 'DELETE', body: { scope } }),
   pinMessage: (id, pinned) => api(`/agent-operations/team/messages/${id}/pin`, { method: 'PATCH', body: { pinned } }),
-  closedPeriods: () => api('/agent-operations/periods'),
-  closePeriod: (period, body) => api(`/agent-operations/periods/${period}/close`, { method: 'POST', body }),
-};
-
-export const employeePayrollApi = {
-  overview: () => api('/employee-payroll/overview'),
-  payments: (period) => api('/employee-payroll/payments', { query: period ? { period } : {} }),
-  createSalaryRule: (body) => api('/employee-payroll/rules', { method: 'POST', body }),
-  generateRun: (period, body) => api(`/employee-payroll/runs/${period}/generate`, { method: 'POST', body }),
-  updateAdjustment: (period, staffId, body) => api(`/employee-payroll/runs/${period}/items/${staffId}`, { method: 'PATCH', body }),
-  approveRun: (period, body) => api(`/employee-payroll/runs/${period}/approve`, { method: 'POST', body }),
-  recordPayment: (period, body) => api(`/employee-payroll/runs/${period}/payments`, { method: 'POST', body }),
 };
 
 export const employeeAttendanceApi = {
@@ -136,15 +111,6 @@ export const employeeAttendanceApi = {
   createShift: (body) => api('/employee-attendance/shifts', { method: 'POST', body }),
   assignShift: (body) => api('/employee-attendance/shifts/assign', { method: 'POST', body }),
   endShiftAssignment: (id, body) => api(`/employee-attendance/shifts/assignments/${id}`, { method: 'PATCH', body }),
-};
-
-export const agentCommissionsApi = {
-  rules: () => api('/agent-commissions/rules'),
-  createRule: (body) => api('/agent-commissions/rules', { method: 'POST', body }),
-  updateRule: (id, body) => api(`/agent-commissions/rules/${id}`, { method: 'PATCH', body }),
-  ledger: (query) => api('/agent-commissions/ledger', { query }),
-  settlements: (query) => api('/agent-commissions/settlements', { query }),
-  settle: (body) => api('/agent-commissions/settlements', { method: 'POST', body }),
 };
 
 // ---- Phase 4: team & access (all writes need confirmPassword) ----
