@@ -616,6 +616,7 @@ export default function AgentOperationsPage() {
                         ? [...new Set([...current, String(member.id)])]
                         : current.filter((id) => id !== String(member.id)))}
                     />
+                    <TeamAvatar name={member.name} src={member.avatarUrl} size="h-9 w-9"/>
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium text-ink">{member.name}{member.role ? " · " + member.role : ""}</span>
                       {String(member.id) === String(user?.staffId || "") && <span className="block text-xs text-ink-muted">You · included automatically</span>}
@@ -647,6 +648,7 @@ export default function AgentOperationsPage() {
                   const added = selectedRoomMemberIds.has(String(member.id));
                   return (
                     <div key={member.id} className="flex items-center gap-3 rounded-lg border border-border bg-white px-3 py-2.5 text-sm">
+                      <TeamAvatar name={member.name} src={member.avatarUrl} size="h-9 w-9"/>
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium text-ink">{member.name}{member.role ? " · " + member.role : ""}</span>
                         {String(member.id) === String(user?.staffId || "") && <span className="block text-xs text-ink-muted">You</span>}
@@ -692,7 +694,7 @@ export default function AgentOperationsPage() {
               const readAll = recipients.length > 0 && recipients.every((id) => !!receiptMap.get(String(id))?.readAt);
               const selected = selectedMessageIds.includes(String(m.id));
               return <div key={m.id} className={`flex max-w-full items-end gap-2 ${own ? "flex-row-reverse self-end" : "self-start"}`}>
-                {!own && <TeamAvatar name={m.authorName} src={m.authorAvatarUrl} size="h-8 w-8"/>}
+                <TeamAvatar name={m.authorName} src={m.authorAvatarUrl} size="h-8 w-8"/>
                 <article className={`min-w-0 max-w-[88%] rounded-2xl border px-3 py-2 shadow-sm sm:max-w-[78%] ${own ? "rounded-br-sm border-[#c8eac4] bg-[#dcf8d6]" : "rounded-bl-sm border-[#ebe6df] bg-white"} ${selected ? "ring-2 ring-[#8b78cb]" : ""}`}>
                   {!own && <div className="mb-1 text-xs font-bold text-[#4b70b6]">{m.authorName}</div>}
                   <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-[#77736f]">
