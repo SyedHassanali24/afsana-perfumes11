@@ -284,6 +284,7 @@ export async function loadOfflineAuthSnapshot() {
     return null;
   }
   activeAccountId = String(snapshot.accountId);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("afsana:offline-auth-saved"));
   return {
     accountId: activeAccountId,
     user: snapshot.user,
