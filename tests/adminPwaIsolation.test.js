@@ -99,6 +99,8 @@ test("the only queued offline mutation is a versioned inventory alert-level edit
   assert.ok(store.includes("An alert-level change for this item is already pending"));
   assert.ok(store.includes("afsana:offline-auth-saved"));
   assert.ok(store.includes("removeOutboxForAccount"));
+  assert.ok(store.includes("invalidated: true"));
+  assert.ok(store.includes("snapshot.invalidated"));
   assert.ok(store.includes("const storageKey = activeAccountId + \"|\" + key"));
   assert.ok(store.includes("An alert-level change for this item is already pending"));
 
@@ -133,6 +135,7 @@ test("the only queued offline mutation is a versioned inventory alert-level edit
   assert.ok(drawer.includes("expectedUpdatedAt: item.updatedAt"));
   assert.ok(drawer.includes("Pending Sync"));
   assert.ok(auth.includes("syncPendingOfflineMutations(accountId)"));
+  assert.ok(auth.includes("invalidateOfflineAuthSnapshot"));
   assert.ok(app.includes("Pending Sync"));
   assert.ok(app.includes("Conflict"));
 });
