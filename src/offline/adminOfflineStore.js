@@ -128,18 +128,22 @@ export async function queueOfflineThreshold({ variantId, lowStockThreshold, expe
   if (!Number.isFinite(Date.parse(version))) throw new Error("Refresh inventory online once before editing this alert offline.");
   if (!/^[A-Za-z0-9._:-]{8,128}$/.test(key)) throw new Error("A valid sync request key is required.");
 
-  const existing = await readRecord(OUTBOX_STORE, key).catch(() => null);
-  if (existing) return { queued: true, status: existing.status, key };
+  const storageKey = activeAccountId + "|" + key;
+  const existing = await readRecord(OUTBOX_STORE, storageKey).catch(() => null);
+  if (existing) return { queued: true, status: existing.status, key: storageKey };
 
   const records = (await readAllRecords(OUTBOX_STORE).catch(() => []))
     .filter((item) => item.accountId === activeAccountId);
-  const pendingCount = records.filter((item) => ["pending", "syncing"].includes(item.status)).length;
-  if (pendingCount >= MAX_PENDING_MUTATIONS_PER_ACCOUNT) {
+  const activeRecords = records.filter((item) => ["pending", "syncing"].includes(item.status));
+  if (activeRecords.some((item) => item.kind === "inventory.threshold" && item.variantId === id)) {
+    throw new Error("An alert-level change for this item is already pending. Reconnect and sync it before editing again.");
+  }
+  if (activeRecords.length >= MAX_PENDING_MUTATIONS_PER_ACCOUNT) {
     throw new Error("Offline sync queue is full. Reconnect and sync before adding another change.");
   }
 
   const record = {
-    key,
+    key: storageKey,
     accountId: activeAccountId,
     kind: "inventory.threshold",
     variantId: id,
@@ -154,7 +158,7 @@ export async function queueOfflineThreshold({ variantId, lowStockThreshold, expe
   await writeRecord(OUTBOX_STORE, record);
   await pruneOutbox(activeAccountId);
   emitOfflineSyncChange();
-  return { queued: true, status: "pending", key };
+  return { queued: true, status: "pending", key: storageKey };
 }
 
 async function pruneOutbox(accountId) {
