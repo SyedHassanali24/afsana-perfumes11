@@ -82,6 +82,7 @@ export const employeeOpsApi = {
   createFranchiseSupply: (body) => api('/agent-operations/franchise-supplies', { method: 'POST', body }),
   addFranchisePayment: (id, body) => api(`/agent-operations/franchise-supplies/${id}/payments`, { method: 'POST', body }),
   rooms: () => api('/agent-operations/team/rooms'),
+  clearRoomMessages: (id, body) => api(`/agent-operations/team/rooms/${id}/clear`, { method: 'POST', body }),
   contacts: () => api('/agent-operations/team/contacts'),
   createDirect: (body) => api('/agent-operations/team/direct', { method: 'POST', body }),
   teamDirectory: () => api('/agent-operations/team/directory'),
@@ -332,3 +333,9 @@ export const settingsApi = {
   save: (key, body) => api(`/settings/admin/${key}`, { method: 'PUT', body }),      // key: store|bank|shipping|returns; body + confirmPassword
 };
 export const shopContentApi = { get: () => api('/cms/public') };                   // { banners, faqs, announcement }
+
+
+export const storageApi = {
+  get: () => api('/storage/admin'),
+  clearAllCaches: (body) => api('/storage/admin/cache/clear', { method: 'POST', body }),
+};

@@ -286,7 +286,8 @@ export class MongoDBConnectionV2 extends DurableObject {
           ctx: this.state
         }));
 
-        if (!isRead && response.status >= 200 && response.status < 300) {
+        const explicitPublicCacheClear = path[0] === 'storage' && path[1] === 'admin' && path[2] === 'cache' && path[3] === 'clear';
+        if (!isRead && response.status >= 200 && response.status < 300 && !explicitPublicCacheClear) {
           // Successful writes can affect CMS, products, settings, or related public data.
           // Clear the small public cache set before returning the write confirmation.
           try {

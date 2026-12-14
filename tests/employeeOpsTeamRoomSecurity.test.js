@@ -84,6 +84,7 @@ const TeamRoom = {
     for (const memberId of additions) {
       if (!(room.members || []).some((existing) => same(existing, memberId))) room.members.push(memberId);
     }
+    if (update.$set?.historyClearedAt) room.historyClearedAt = update.$set.historyClearedAt;
     return { matchedCount: 1 };
   },
   async findById(roomId) {
@@ -123,6 +124,28 @@ const TeamMessage = {
     };
     state.messageRows.push(message);
     return message;
+  },
+  async aggregate(pipeline = []) {
+    const match = pipeline.find((stage) => stage.$match)?.$match || {};
+    const roomFilter = match.roomId;
+    const roomIds = roomFilter?.$in || (roomFilter ? [roomFilter] : null);
+    const rows = state.messageRows.filter((message) => !roomIds || roomIds.some((roomId) => same(message.roomId, roomId)));
+    const grouped = new Map();
+    for (const message of rows) {
+      const key = String(message.roomId);
+      const current = grouped.get(key) || { _id: message.roomId, attachmentCount: 0, attachmentBytes: 0 };
+      for (const file of message.attachments || []) {
+        current.attachmentCount += 1;
+        current.attachmentBytes += Number(file.size || 0);
+      }
+      grouped.set(key, current);
+    }
+    return [...grouped.values()].filter((value) => value.attachmentCount > 0);
+  },
+  async deleteMany(filter = {}) {
+    const before = state.messageRows.length;
+    state.messageRows = state.messageRows.filter((message) => !same(message.roomId, filter.roomId));
+    return { deletedCount: before - state.messageRows.length };
   },
   async findById(messageId) {
     return state.messageRows.find((message) => same(message._id, messageId)) || null;
@@ -221,6 +244,7 @@ const staffRow = (staffId, name, allowTeamRoom = true) => ({
 const context = (scope, staff = { _id: ownId, name: 'Own employee', avatarUrl: `/api/media/avatar-${String(ownId)}` }) => ({
   user: { _id: new mongoose.Types.ObjectId(), storeId: 'main' },
   staff,
+  role: { isUnrestricted: false },
   perms: {
     can: (module, action) => module === 'teamRoom' && action === 'create'
       ? [{ kind: scope, values: [] }]
@@ -508,4 +532,78 @@ test('all-scope administrators cannot list or open a private chat unless they ar
   const participant = context('assigned', { _id: otherId, name: 'First participant' });
   const participantRooms = await Ops.listTeamRooms(participant);
   assert.equal(participantRooms.rooms.some((room) => String(room.id) === String(directId)), true);
+});
+
+
+test('each Team Room has a total 3 MB attachment quota enforced by the backend', async () => {
+  state.defaultRoom.members = [ownId, otherId];
+  state.messageRows.push({
+    _id: new mongoose.Types.ObjectId(),
+    roomId: state.defaultRoom._id,
+    attachments: [{ size: 3 * 1024 * 1024 - 10 }],
+  });
+  await assert.rejects(
+    () => Ops.postTeamMessage(context('assigned'), state.defaultRoom._id, {
+      kind: 'attachment',
+      text: 'extra file',
+      attachment: {
+        filename: 'small.pdf',
+        contentType: 'application/pdf',
+        data: Buffer.alloc(128, 65).toString('base64'),
+      },
+    }),
+    /3 MB total file-storage limit/i,
+  );
+  assert.equal(state.messageRows.length, 1);
+});
+
+test('owner password-confirmed chat clear physically deletes messages and attachment bytes for all members', async () => {
+  state.defaultRoom.members = [ownId, otherId];
+  state.messageRows.push(
+    { _id: new mongoose.Types.ObjectId(), roomId: state.defaultRoom._id, text: 'Old message', attachments: [] },
+    { _id: new mongoose.Types.ObjectId(), roomId: state.defaultRoom._id, text: 'Voice note', attachments: [{ size: 2048, data: Buffer.alloc(2048) }] },
+  );
+  const owner = context('all');
+  owner.role = { isUnrestricted: true };
+  const result = await Ops.clearTeamRoomMessages(owner, state.defaultRoom._id);
+  assert.equal(result.cleared, true);
+  assert.equal(result.deletedMessages, 2);
+  assert.equal(result.deletedAttachments, 1);
+  assert.equal(result.freedBytes, 2048);
+  assert.ok(result.historyClearedAt);
+  assert.equal(state.defaultRoom.historyClearedAt.toISOString(), result.historyClearedAt.toISOString());
+  assert.deepEqual(state.messageRows, []);
+  assert.equal(state.defaultRoom.members.length, 2);
+});
+
+test('all-scope Team Room managers without the Owner role cannot hard-delete chat history', async () => {
+  state.defaultRoom.members = [ownId, otherId];
+  state.messageRows.push({ _id: new mongoose.Types.ObjectId(), roomId: state.defaultRoom._id, text: 'Keep me', attachments: [] });
+  const manager = context('all');
+  manager.role = { isUnrestricted: false };
+  await assert.rejects(
+    () => Ops.clearTeamRoomMessages(manager, state.defaultRoom._id),
+    /Only the account owner/i,
+  );
+  assert.equal(state.messageRows.length, 1);
+});
+
+test('Owner cannot clear a one-to-one private conversation they are not a participant in', async () => {
+  const first = new mongoose.Types.ObjectId();
+  const second = new mongoose.Types.ObjectId();
+  const privateRoom = {
+    _id: new mongoose.Types.ObjectId(),
+    name: 'Private',
+    isDirect: true,
+    members: [first, second],
+  };
+  state.rooms.push(privateRoom);
+  state.messageRows.push({ _id: new mongoose.Types.ObjectId(), roomId: privateRoom._id, text: 'Private message', attachments: [] });
+  const owner = context('all');
+  owner.role = { isUnrestricted: true };
+  await assert.rejects(
+    () => Ops.clearTeamRoomMessages(owner, privateRoom._id),
+    /not a member/i,
+  );
+  assert.equal(state.messageRows.length, 1);
 });

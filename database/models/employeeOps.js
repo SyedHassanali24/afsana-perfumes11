@@ -168,6 +168,7 @@ const teamRoomSchema = new Schema({
   isDefault: { type: Boolean, default: false },
   isDirect: { type: Boolean, default: false, index: true },
   directPairKey: { type: String, default: undefined },
+  historyClearedAt: { type: Date, default: null },
   members: [{ type: ObjectId, ref: 'Staff' }],
   createdBy: { type: ObjectId, ref: 'User', required: true },
 }, { timestamps: true });

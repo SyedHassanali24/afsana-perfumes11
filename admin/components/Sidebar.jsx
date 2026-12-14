@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../../src/auth/AuthContext";
 import {
   LayoutDashboard, BarChart3, Package, Warehouse, Tags, ShoppingBag, Truck, RotateCcw,
-  Users, Star, Megaphone, LayoutTemplate, Landmark, ShieldCheck, Settings, DatabaseBackup, Gift,
+  Users, Star, Megaphone, LayoutTemplate, Landmark, ShieldCheck, Settings, DatabaseBackup, Database, Gift,
   ChevronsLeft, ChevronsRight, Menu, X, Target, Calculator, Mail, MessageCircle, UsersRound,
 } from "lucide-react";
 
@@ -37,6 +37,7 @@ const NAV_GROUPS = [
     { label: "Staff & roles", icon: ShieldCheck, href: "/admin/staff", permission: "staff.view" },
     { label: "Agent operations", icon: UsersRound, href: "/admin/agent-operations", permissions: ["agentInventory.view", "agentSales.view", "stockTransfers.view", "franchises.view", "franchiseSupplies.view", "teamRoom.view", "agentCommissions.view", "businessPeriods.view", "employeePayroll.view", "employeeAttendance.view", "leaveRequests.view", "leaveRequests.create", "leaveBalances.view", "workCalendar.view", "shiftSchedules.view"] },
     { label: "Backup", icon: DatabaseBackup, href: "/admin/backup", permission: "backup.export" },
+    { label: "Storage & cache", icon: Database, href: "/admin/storage", permission: "backup.export" },
     { label: "Settings", icon: Settings, href: "/admin/settings", permission: "settings.view" },
   ]},
 ];

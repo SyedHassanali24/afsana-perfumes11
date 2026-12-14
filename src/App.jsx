@@ -24,6 +24,7 @@ const FinancePage = lazy(() => import('../admin/finance/FinancePage'));
 const GrowthPage = lazy(() => import('../admin/growth/GrowthPage'));
 const VirtualAccountantPage = lazy(() => import('../admin/accountant/VirtualAccountantPage'));
 const BackupPage = lazy(() => import('../admin/backup/BackupPage'));
+const StoragePage = lazy(() => import('../admin/storage/StoragePage'));
 const SettingsPage = lazy(() => import('../admin/settings/SettingsPage'));
 const StaffPage = lazy(() => import('../admin/staff/StaffPage'));
 const AgentOperationsPage = lazy(() => import('../admin/agent-operations/AgentOperationsPage'));
@@ -347,6 +348,7 @@ export default function App() {
           <Route path="/admin/cms" element={page('homepage.view', <CmsPage />)} />
           <Route path="/admin/settings" element={page('settings.view', <SettingsPage />)} />
           <Route path="/admin/backup" element={page('backup.export', <BackupPage />)} />
+          <Route path="/admin/storage" element={page('backup.export', <StoragePage />)} />
           <Route path="/admin/staff" element={page(undefined, <StaffPage />)} />
           <Route path="/admin/agent-operations" element={page(undefined, <AgentOperationsPage />)} />
           <Route path="/admin/account" element={page(undefined, <MyAccountPage />)} />

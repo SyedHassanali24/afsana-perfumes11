@@ -35,6 +35,7 @@ const handlerLoaders = {
   settings: () => import("./api/settings/index.js"),
   shipping: () => import("./api/shipping/index.js"),
   staff: () => import("./api/staff/index.js"),
+  storage: () => import("./api/storage/index.js"),
   suppliers: () => import("./api/suppliers/index.js"),
   taxonomy: () => import("./api/taxonomy/index.js"),
   wishlist: () => import("./api/wishlist/index.js"),

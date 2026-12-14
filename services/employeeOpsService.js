@@ -738,6 +738,16 @@ async function listTeamRooms(ctx) {
     ? { $or: [{ isDirect: { $ne: true } }, { isDirect: true, members: staffId }] }
     : { members: staffId };
   const rooms = await TeamRoom.find(filter).populate('members', 'name avatarUrl jobTitle').sort({ isDefault: -1, name: 1 }).lean();
+  const usageRows = rooms.length ? await TeamMessage.aggregate([
+    { $match: { roomId: { $in: rooms.map((room) => room._id) } } },
+    { $unwind: '$attachments' },
+    { $group: {
+      _id: '$roomId',
+      attachmentCount: { $sum: 1 },
+      attachmentBytes: { $sum: { $ifNull: ['$attachments.size', 0] } },
+    } },
+  ]) : [];
+  const usageByRoom = new Map(usageRows.map((row) => [id(row._id), row]));
   return { rooms: rooms.map((r) => {
     const memberProfiles = (r.members || []).map((member) => ({
       id: id(member._id), name: member.name || 'Team member',
@@ -747,6 +757,7 @@ async function listTeamRooms(ctx) {
     const directPartner = isDirect
       ? memberProfiles.find((member) => member.id !== id(staffId)) || null
       : null;
+    const usage = usageByRoom.get(id(r._id)) || {};
     return {
       id: r._id,
       name: isDirect ? (directPartner?.name || 'Private chat') : r.name,
@@ -756,6 +767,9 @@ async function listTeamRooms(ctx) {
       isDefault: r.isDefault,
       members: memberProfiles.length,
       memberProfiles,
+      attachmentCount: Number(usage.attachmentCount || 0),
+      attachmentBytes: Number(usage.attachmentBytes || 0),
+      storageLimitBytes: 3 * 1024 * 1024,
       ...(manager && !isDirect ? { memberIds: (r.members || []).map((member) => id(member._id)) } : {}),
     };
   }) };
@@ -858,7 +872,7 @@ async function getRoomForMember(ctx, roomId) {
 }
 
 async function listTeamMessages(ctx, roomId, query) {
-  await getRoomForMember(ctx, roomId);
+  const room = await getRoomForMember(ctx, roomId);
   const staffId = currentAgent(ctx);
   const readNow = query.read === true;
   const now = new Date();
@@ -928,7 +942,7 @@ async function listTeamMessages(ctx, roomId, query) {
     };
   });
   if (receiptOps.length) await TeamMessage.bulkWrite(receiptOps, { ordered: false });
-  return { messages, syncAt: now.toISOString() };
+  return { messages, syncAt: now.toISOString(), historyClearedAt: room.historyClearedAt || null };
 }
 
 const TEAM_CHAT_FILE_TYPES = new Set([
@@ -982,6 +996,18 @@ async function postTeamMessage(ctx, roomId, body) {
   const authorStaffId = currentAgent(ctx);
   const attachment = teamAttachmentFromBody(body.attachment);
   const pollBody = body.kind === 'poll' ? body.poll : null;
+  if (attachment) {
+    const usageRows = await TeamMessage.aggregate([
+      { $match: { roomId: room._id } },
+      { $unwind: '$attachments' },
+      { $group: { _id: null, attachmentBytes: { $sum: { $ifNull: ['$attachments.size', 0] } } } },
+    ]);
+    const usedBytes = Number(usageRows[0]?.attachmentBytes || 0);
+    const roomLimit = 3 * 1024 * 1024;
+    if (usedBytes + attachment.size > roomLimit) {
+      throw E.badRequest('This chat has reached its 3 MB total file-storage limit. The owner can clear this chat after confirming their password to free space for everyone.');
+    }
+  }
   if (!String(body.text || '').trim() && !attachment && !pollBody) {
     throw E.badRequest('Write a message, attach a file or create a poll before sending.');
   }
@@ -1142,6 +1168,51 @@ async function deleteTeamMessage(ctx, messageId, body) {
   return { message: { id: id(message._id), scope: body.scope, deletedForEveryone: !!message.deletedForEveryone } };
 }
 
+async function clearTeamRoomMessages(ctx, roomId) {
+  if (ctx.role?.isUnrestricted !== true) {
+    throw E.forbidden('Only the account owner can permanently clear Team Room history.');
+  }
+  const room = await getRoomForMember(ctx, roomId);
+  const usageRows = await TeamMessage.aggregate([
+    { $match: { roomId: room._id } },
+    { $unwind: '$attachments' },
+    { $group: {
+      _id: null,
+      attachmentCount: { $sum: 1 },
+      attachmentBytes: { $sum: { $ifNull: ['$attachments.size', 0] } },
+    } },
+  ]);
+  const usage = usageRows[0] || {};
+  const { result, historyClearedAt } = await withTx(async (session) => {
+    const deleted = await TeamMessage.deleteMany({ roomId: room._id }, { session });
+    const clearedAt = new Date();
+    await TeamRoom.updateOne({ _id: room._id }, { $set: { historyClearedAt: clearedAt } }, { session });
+    return { result: deleted, historyClearedAt: clearedAt };
+  });
+  const deletedMessages = Number(result.deletedCount || 0);
+  const freedBytes = Number(usage.attachmentBytes || 0);
+  await audit(ctx, {
+    action: 'team_room.history_cleared',
+    module: 'teamRoom',
+    recordId: room._id,
+    newValue: {
+      deletedMessages,
+      deletedAttachments: Number(usage.attachmentCount || 0),
+      freedBytes,
+      permanent: true,
+    },
+  });
+  return {
+    cleared: true,
+    roomId: id(room._id),
+    deletedMessages,
+    deletedAttachments: Number(usage.attachmentCount || 0),
+    freedBytes,
+    storageLimitBytes: 3 * 1024 * 1024,
+    historyClearedAt,
+  };
+}
+
 async function pinTeamMessage(ctx, messageId, body) {
   const message = await TeamMessage.findById(messageId);
   if (!message) throw E.notFound('Message not found.');
@@ -1159,5 +1230,5 @@ module.exports = {
   createFranchise, listFranchises, createFranchiseSupply, listFranchiseSupplies, addFranchisePayment,
   listTeamRooms, listTeamContacts, createTeamDirectRoom, listTeamDirectory, createTeamRoom, addTeamRoomMembers, listTeamMessages, postTeamMessage,
   getTeamMessageInfo, getTeamMessageAttachment, toggleTeamMessageReaction, voteTeamPoll,
-  updateTeamMessage, deleteTeamMessage, pinTeamMessage,
+  updateTeamMessage, deleteTeamMessage, clearTeamRoomMessages, pinTeamMessage,
 };

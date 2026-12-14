@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Search, Sun, Moon, LogOut, ChevronDown, Database, Trash2 } from "lucide-react";
-import { CACHE_EVENT, clearApiCache, getApiCacheStats } from "../../src/services/api";
+import { Search, Sun, Moon, LogOut, ChevronDown, Database } from "lucide-react";
+import { CACHE_EVENT, getApiCacheStats } from "../../src/services/api";
 import NotificationBell from "./NotificationBell";
 import { useNavigate } from "react-router-dom";
 
@@ -67,11 +67,10 @@ export default function Topbar({
       </form>
 
       <div className="ml-auto flex items-center gap-1.5">
-        <div className="admin-cache-control admin-glass-control flex items-center gap-1 rounded-xl px-2 py-1.5" title={`${cacheStats.entries} cached requests · ${formatBytes(cacheStats.bytes)}`}>
+        <button type="button" onClick={() => navigate("/admin/storage")} className="admin-cache-control admin-glass-control flex items-center gap-1 rounded-xl px-2 py-1.5" title="Manage storage & cache" aria-label="Manage storage and cache">
           <Database className="w-3.5 h-3.5 text-[#4f46e5]" />
           <span className="cache-size text-[10px] font-semibold">{formatBytes(cacheStats.bytes)}</span><span className="cache-count hidden sm:inline text-[10px]">· {cacheStats.active} cached</span>
-          <button type="button" onClick={clearApiCache} className="cache-clear ml-1 p-1 rounded-md hover:bg-[#e11d48]/10 hover:text-[#fb7185]" aria-label="Clear dashboard cache" title="Clear cache"><Trash2 className="w-3.5 h-3.5" /></button>
-        </div>
+        </button>
         <button onClick={cycleTheme} className="admin-topbar-icon p-2.5 rounded-xl transition-colors" aria-label={`Theme: ${theme}. Click to change.`} title={`Theme: ${theme}`}>
           <ThemeIcon className="w-4.5 h-4.5" />
         </button>
