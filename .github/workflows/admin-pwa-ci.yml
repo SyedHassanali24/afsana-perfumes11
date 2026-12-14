@@ -1,26 +1,28 @@
 name: AFSANA Admin PWA Isolation Checks
 
 on:
-  push:
-    branches:
-      - feat/admin-pwa
   pull_request:
     branches:
       - main
     paths:
       - "admin-app/**"
       - "src/admin-app/**"
+      - "src/offline/**"
+      - "src/services/api.js"
+      - "src/auth/AuthContext.jsx"
+      - "src/hooks/useApi.js"
       - "public/admin-app/**"
       - "public/_headers"
       - "vite.config.js"
       - "tests/adminPwaIsolation.test.js"
+      - "docs/ADMIN_PWA_ROLLOUT.md"
       - ".github/workflows/admin-pwa-ci.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: afsana-admin-pwa-ci
+  group: afsana-admin-pwa-ci-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
