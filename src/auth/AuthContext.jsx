@@ -63,7 +63,10 @@ export function AuthProvider({ children }) {
           return;
         }
       }
-      if (isAdminPwaRuntime()) setActiveOfflineUser(null);
+      if (isAdminPwaRuntime()) {
+        setActiveOfflineUser(null);
+        if (error?.status === 401 || error?.status === 403) await clearOfflineAccount().catch(() => {});
+      }
       clearApiCache();
       setState({ status: 'guest', user: null, permissions: null, mustChangePassword: false, isOffline: false });
     }
@@ -97,6 +100,10 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (email, password, turnstileToken) => {
     clearApiCache();
+    if (isAdminPwaRuntime()) {
+      await clearOfflineAccount().catch(() => {});
+      setActiveOfflineUser(null);
+    }
     if (DEMO_ADMIN && email.toLowerCase() === DEMO_USER.email && password === 'AfsanaDemo123!') {
       localStorage.setItem(DEMO_SESSION_KEY, '1');
       setState({ status: 'authed', user: DEMO_USER, permissions: DEMO_PERMISSIONS, mustChangePassword: false });
