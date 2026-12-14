@@ -1021,8 +1021,9 @@ async function deleteTeamMessage(ctx, messageId, body) {
   if (!message) throw E.notFound('Message not found.');
   await getRoomForMember(ctx, message.roomId);
   if (body.scope === 'everyone') {
-    if (id(message.authorStaffId?._id || message.authorStaffId) !== id(currentAgent(ctx))) {
-      throw E.forbidden('You can delete for everyone only your own messages.');
+    const isAuthor = id(message.authorStaffId?._id || message.authorStaffId) === id(currentAgent(ctx));
+    if (!isAuthor && !canManageAllTeamRooms(ctx)) {
+      throw E.forbidden('Only the sender or a Team Room administrator can delete this message for everyone.');
     }
     if (!message.deletedForEveryone) {
       message.deletedForEveryone = true;
