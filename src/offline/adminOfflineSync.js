@@ -39,6 +39,7 @@ export async function syncPendingOfflineMutations(accountId) {
           {
             expectedUpdatedAt: mutation.expectedUpdatedAt,
             idempotencyKey: mutation.idempotencyKey,
+            syncAttempt: true,
           },
         );
         await updateOfflineMutation(mutation.key, {
