@@ -649,14 +649,18 @@ async function listTeamRooms(ctx) {
   await ensureDefaultTeamRoom(ctx);
   const manager = canManageAllTeamRooms(ctx);
   const filter = manager ? {} : { members: currentAgent(ctx) };
-  const rooms = await TeamRoom.find(filter).sort({ isDefault: -1, name: 1 }).lean();
+  const rooms = await TeamRoom.find(filter).populate('members', 'name avatarUrl jobTitle').sort({ isDefault: -1, name: 1 }).lean();
   return { rooms: rooms.map((r) => ({
     id: r._id,
     name: r.name,
     description: r.description,
     isDefault: r.isDefault,
     members: (r.members || []).length,
-    ...(manager ? { memberIds: (r.members || []).map(id) } : {}),
+    memberProfiles: (r.members || []).map((member) => ({
+      id: id(member._id), name: member.name || 'Team member',
+      avatarUrl: member.avatarUrl || '', jobTitle: member.jobTitle || '',
+    })),
+    ...(manager ? { memberIds: (r.members || []).map((member) => id(member._id)) } : {}),
   })) };
 }
 
@@ -669,6 +673,7 @@ async function listTeamDirectory(ctx) {
   const employees = active.map((staff) => ({
     id: staff._id,
     name: staff.name,
+    avatarUrl: staff.avatarUrl || '',
     role: staff.roleId?.name || '',
     // Membership is the authority for an individual room. Team Room view on the
     // employee's role is not required once an owner adds them to that room.
@@ -760,7 +765,8 @@ async function listTeamMessages(ctx, roomId, query) {
   if (query.after) filter.updatedAt = { $gt: query.after };
   // Incremental sync returns only changed/new messages. The initial history is
   // capped and no longer runs a separate countDocuments query on every poll.
-  const rows = await TeamMessage.find(filter)
+  const rows = await TeamMessage.find(filter).select('-attachments.data')
+    .populate('authorStaffId', 'name avatarUrl')
     .sort(query.after ? { updatedAt: 1 } : { pinned: -1, createdAt: -1 })
     .limit(Math.min(100, Math.max(1, Number(query.limit) || 100)))
     .lean();
@@ -793,7 +799,23 @@ async function listTeamMessages(ctx, roomId, query) {
     return {
       id: m._id, roomId: m.roomId, authorStaffId,
       authorName: m.authorName || m.authorStaffId?.name || 'Team member',
+      authorAvatarUrl: m.authorStaffId?.avatarUrl || '',
       kind: m.kind, text: m.deletedForEveryone ? '' : m.text,
+      attachments: (m.attachments || []).map((file) => ({
+        id: id(file._id), filename: file.filename, contentType: file.contentType, size: file.size,
+      })),
+      poll: m.poll ? {
+        question: m.poll.question, allowMultiple: !!m.poll.allowMultiple,
+        options: (m.poll.options || []).map((option) => ({
+          id: id(option._id), text: option.text,
+          votes: (option.voters || []).length,
+          votedByMe: (option.voters || []).some((voterId) => id(voterId) === id(staffId)),
+        })),
+        totalVotes: (m.poll.options || []).reduce((total, option) => total + (option.voters || []).length, 0),
+      } : null,
+      reactions: (m.reactions || []).map((reaction) => ({
+        staffId: id(reaction.staffId), emoji: reaction.emoji,
+      })),
       pinned: m.pinned, createdAt: m.createdAt, updatedAt: m.updatedAt,
       recipientStaffIds: (m.recipientStaffIds || []).map(id),
       receipts: receipts.map((receipt) => ({
@@ -808,23 +830,141 @@ async function listTeamMessages(ctx, roomId, query) {
   return { messages, syncAt: now.toISOString() };
 }
 
+const TEAM_CHAT_FILE_TYPES = new Set([
+  'application/pdf', 'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/plain', 'text/csv',
+  'image/jpeg', 'image/png', 'image/webp',
+  'audio/webm', 'audio/ogg', 'audio/mpeg', 'audio/mp4',
+  'video/mp4', 'video/webm',
+]);
+
+function teamAttachmentFromBody(input) {
+  if (!input) return null;
+  if (!TEAM_CHAT_FILE_TYPES.has(input.contentType)) {
+    throw E.badRequest('This file type is not supported in Team Room.');
+  }
+  if (typeof input.data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(input.data)) {
+    throw E.badRequest('The attachment could not be read.');
+  }
+  const data = Buffer.from(input.data, 'base64');
+  if (!data.length || data.length > 3 * 1024 * 1024 || data.toString('base64') !== input.data) {
+    throw E.badRequest('Team Room files must be 3 MB or smaller.');
+  }
+  const filename = String(input.filename || 'attachment')
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 160) || 'attachment';
+  return { filename, contentType: input.contentType, size: data.length, data };
+}
+
+function teamPollShape(poll, staffId) {
+  if (!poll) return null;
+  return {
+    question: poll.question, allowMultiple: !!poll.allowMultiple,
+    options: (poll.options || []).map((option) => ({
+      id: id(option._id), text: option.text,
+      votes: (option.voters || []).length,
+      votedByMe: (option.voters || []).some((voterId) => id(voterId) === id(staffId)),
+    })),
+    totalVotes: (poll.options || []).reduce((total, option) => total + (option.voters || []).length, 0),
+  };
+}
+
 async function postTeamMessage(ctx, roomId, body) {
   if (!currentAgent(ctx) || !ctx.staff?.name) {
     throw E.forbidden('Link this account to an employee profile before posting in Team Room.');
   }
   const room = await getRoomForMember(ctx, roomId);
   const authorStaffId = currentAgent(ctx);
+  const attachment = teamAttachmentFromBody(body.attachment);
+  const pollBody = body.kind === 'poll' ? body.poll : null;
+  if (!String(body.text || '').trim() && !attachment && !pollBody) {
+    throw E.badRequest('Write a message, attach a file or create a poll before sending.');
+  }
+  if (body.kind === 'poll' && !pollBody) throw E.badRequest('Add a question and at least two poll options.');
+  if (body.kind !== 'poll' && pollBody) throw E.badRequest('Poll details are only accepted for poll messages.');
   const recipientStaffIds = (room.members || []).filter((memberId) => id(memberId) !== id(authorStaffId));
   const message = await TeamMessage.create({
-    roomId, authorStaffId, authorName: ctx.staff.name, kind: body.kind, text: body.text,
+    roomId, authorStaffId, authorName: ctx.staff.name, kind: body.kind || 'message',
+    text: String(body.text || '').trim(),
+    attachments: attachment ? [attachment] : [],
+    poll: pollBody ? {
+      question: pollBody.question,
+      options: pollBody.options.map((text) => ({ text, voters: [] })),
+      allowMultiple: !!pollBody.allowMultiple,
+      createdBy: authorStaffId,
+    } : null,
     recipientStaffIds,
   });
   return { message: {
-    id: message._id, roomId, authorStaffId, authorName: message.authorName,
-    kind: message.kind, text: message.text, createdAt: message.createdAt,
-    updatedAt: message.updatedAt, recipientStaffIds: recipientStaffIds.map(id),
-    receipts: [], editedAt: null, deletedForEveryone: false,
+    id: id(message._id), roomId, authorStaffId: id(authorStaffId), authorName: message.authorName,
+    authorAvatarUrl: ctx.staff.avatarUrl || '', kind: message.kind, text: message.text,
+    attachments: (message.attachments || []).map((file) => ({
+      id: id(file._id), filename: file.filename, contentType: file.contentType, size: file.size,
+    })),
+    poll: teamPollShape(message.poll, authorStaffId), reactions: [],
+    createdAt: message.createdAt, updatedAt: message.updatedAt,
+    recipientStaffIds: recipientStaffIds.map(id), receipts: [],
+    editedAt: null, deletedForEveryone: false, sending: false,
   } };
+}
+
+async function getTeamMessageAttachment(ctx, messageId, attachmentId) {
+  const message = await TeamMessage.findById(messageId).select('roomId attachments');
+  if (!message) throw E.notFound('Message not found.');
+  await getRoomForMember(ctx, message.roomId);
+  const file = (message.attachments || []).find((item) => id(item._id) === id(attachmentId));
+  if (!file) throw E.notFound('Attachment not found.');
+  return {
+    attachment: {
+      filename: file.filename, contentType: file.contentType, size: file.size,
+      data: Buffer.from(file.data).toString('base64'),
+    },
+  };
+}
+
+async function toggleTeamMessageReaction(ctx, messageId, body) {
+  const message = await TeamMessage.findById(messageId);
+  if (!message) throw E.notFound('Message not found.');
+  await getRoomForMember(ctx, message.roomId);
+  const staffId = currentAgent(ctx);
+  if (!staffId) throw E.forbidden();
+  const existing = (message.reactions || []).find((row) => id(row.staffId) === id(staffId));
+  if (existing?.emoji === body.emoji) {
+    message.reactions = message.reactions.filter((row) => id(row.staffId) !== id(staffId));
+  } else {
+    message.reactions = message.reactions.filter((row) => id(row.staffId) !== id(staffId));
+    message.reactions.push({ staffId, emoji: body.emoji, createdAt: new Date() });
+  }
+  await message.save();
+  return { reactions: (message.reactions || []).map((reaction) => ({
+    staffId: id(reaction.staffId), emoji: reaction.emoji,
+  })) };
+}
+
+async function voteTeamPoll(ctx, messageId, body) {
+  const message = await TeamMessage.findById(messageId);
+  if (!message) throw E.notFound('Message not found.');
+  await getRoomForMember(ctx, message.roomId);
+  const staffId = currentAgent(ctx);
+  if (!staffId || !message.poll) throw E.badRequest('This message does not contain an active poll.');
+  const optionIds = [...new Set(body.optionIds.map(id))];
+  if (!message.poll.allowMultiple && optionIds.length > 1) {
+    throw E.badRequest('Choose one option for this poll.');
+  }
+  const validIds = new Set((message.poll.options || []).map((option) => id(option._id)));
+  if (optionIds.some((optionId) => !validIds.has(optionId))) {
+    throw E.badRequest('Choose a valid poll option.');
+  }
+  for (const option of message.poll.options) {
+    option.voters = (option.voters || []).filter((voterId) => id(voterId) !== id(staffId));
+    if (optionIds.includes(id(option._id))) option.voters.push(staffId);
+  }
+  await message.save();
+  return { poll: teamPollShape(message.poll, staffId) };
 }
 
 async function getTeamMessageInfo(ctx, messageId) {
@@ -839,14 +979,14 @@ async function getTeamMessageInfo(ctx, messageId) {
     ? message.recipientStaffIds
     : (room.members || []).filter((memberId) => id(memberId) !== id(authorStaffId))).map(id);
   const [staffRows] = await Promise.all([
-    Staff.find({ _id: { $in: recipientIds }, isDeleted: false }).select('_id name').lean(),
+    Staff.find({ _id: { $in: recipientIds }, isDeleted: false }).select('_id name avatarUrl').lean(),
   ]);
   const receipts = message.receipts || [];
   const recipients = recipientIds.map((staffId) => {
     const staff = staffRows.find((row) => id(row._id) === staffId);
     const receipt = receipts.find((row) => id(row.staffId) === staffId);
     return {
-      staffId, name: staff?.name || 'Team member',
+      staffId, name: staff?.name || 'Team member', avatarUrl: staff?.avatarUrl || '',
       deliveredAt: receipt?.deliveredAt || null, readAt: receipt?.readAt || null,
     };
   });
@@ -881,8 +1021,9 @@ async function deleteTeamMessage(ctx, messageId, body) {
   if (!message) throw E.notFound('Message not found.');
   await getRoomForMember(ctx, message.roomId);
   if (body.scope === 'everyone') {
-    if (id(message.authorStaffId?._id || message.authorStaffId) !== id(currentAgent(ctx))) {
-      throw E.forbidden('You can delete for everyone only your own messages.');
+    const isAuthor = id(message.authorStaffId?._id || message.authorStaffId) === id(currentAgent(ctx));
+    if (!isAuthor && !canManageAllTeamRooms(ctx)) {
+      throw E.forbidden('Only the sender or a Team Room administrator can delete this message for everyone.');
     }
     if (!message.deletedForEveryone) {
       message.deletedForEveryone = true;
@@ -916,5 +1057,6 @@ module.exports = {
   createSale, listSales, monthlyReport, listTransfers, listTransferRecipients, createTransfer, decideTransfer,
   createFranchise, listFranchises, createFranchiseSupply, listFranchiseSupplies, addFranchisePayment,
   listTeamRooms, listTeamDirectory, createTeamRoom, addTeamRoomMembers, listTeamMessages, postTeamMessage,
-  getTeamMessageInfo, updateTeamMessage, deleteTeamMessage, pinTeamMessage,
+  getTeamMessageInfo, getTeamMessageAttachment, toggleTeamMessageReaction, voteTeamPoll,
+  updateTeamMessage, deleteTeamMessage, pinTeamMessage,
 };

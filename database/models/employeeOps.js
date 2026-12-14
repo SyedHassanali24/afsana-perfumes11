@@ -172,12 +172,37 @@ const teamRoomSchema = new Schema({
 teamRoomSchema.index({ storeId: 1, name: 1 }, { unique: true });
 storeScoped(teamRoomSchema);
 
+const teamAttachmentSchema = new Schema({
+  filename: { type: String, required: true, maxlength: 160 },
+  contentType: { type: String, required: true, maxlength: 120 },
+  size: { type: Number, required: true, min: 1, max: 3 * 1024 * 1024 },
+  data: { type: Buffer, required: true },
+}, { timestamps: { createdAt: true, updatedAt: false } });
+const teamPollOptionSchema = new Schema({
+  text: { type: String, required: true, trim: true, maxlength: 100 },
+  voters: [{ type: ObjectId, ref: 'Staff' }],
+});
+const teamPollSchema = new Schema({
+  question: { type: String, required: true, trim: true, maxlength: 240 },
+  options: { type: [teamPollOptionSchema], required: true, validate: (v) => Array.isArray(v) && v.length >= 2 && v.length <= 8 },
+  allowMultiple: { type: Boolean, default: false },
+  createdBy: { type: ObjectId, ref: 'Staff', required: true },
+});
+const teamReactionSchema = new Schema({
+  staffId: { type: ObjectId, ref: 'Staff', required: true },
+  emoji: { type: String, required: true, maxlength: 12 },
+  createdAt: { type: Date, default: Date.now },
+}, { _id: false });
+
 const teamMessageSchema = new Schema({
   roomId: { type: ObjectId, ref: 'TeamRoom', required: true, index: true },
   authorStaffId: { type: ObjectId, ref: 'Staff', required: true, index: true },
   authorName: { type: String, required: true, maxlength: 100 },
-  kind: { type: String, enum: ['message', 'note', 'announcement'], default: 'message' },
-  text: { type: String, required: true, trim: true, maxlength: 3000 },
+  kind: { type: String, enum: ['message', 'note', 'announcement', 'attachment', 'audio', 'poll'], default: 'message' },
+  text: { type: String, trim: true, maxlength: 3000, default: '' },
+  attachments: { type: [teamAttachmentSchema], default: [] },
+  poll: { type: teamPollSchema, default: null },
+  reactions: { type: [teamReactionSchema], default: [] },
   recipientStaffIds: [{ type: ObjectId, ref: 'Staff' }],
   receipts: [{
     staffId: { type: ObjectId, ref: 'Staff', required: true },

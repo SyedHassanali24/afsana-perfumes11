@@ -62,7 +62,14 @@ const TeamRoom = {
   },
   find(filter) {
     state.roomFindFilter = filter;
-    return { sort() { return this; }, lean: async () => state.rooms.filter((room) => roomMatches(room, filter)) };
+    return {
+      populate() { return this; },
+      sort() { return this; },
+      lean: async () => state.rooms.filter((room) => roomMatches(room, filter)).map((room) => ({
+        ...room,
+        members: (room.members || []).map((memberId) => state.staffRows.find((staff) => same(staff._id, memberId)) || memberId),
+      })),
+    };
   },
   async updateOne(filter, update) {
     const room = state.rooms.find((candidate) => roomMatches(candidate, filter));
@@ -85,6 +92,7 @@ const TeamMessage = {
     let sort = null;
     let limit = 100;
     return {
+      select() { return this; },
       populate() { return this; },
       sort(value) { sort = value; return this; },
       skip() { return this; },
@@ -101,6 +109,9 @@ const TeamMessage = {
     const now = new Date();
     const message = {
       _id: new mongoose.Types.ObjectId(), ...doc, createdAt: now, updatedAt: now,
+      attachments: (doc.attachments || []).map((file) => ({ _id: new mongoose.Types.ObjectId(), ...file })),
+      poll: doc.poll ? { ...doc.poll, options: doc.poll.options.map((option) => ({ _id: new mongoose.Types.ObjectId(), ...option })) } : null,
+      reactions: doc.reactions || [],
       receipts: [], hiddenFor: [], deletedForEveryone: false,
       async save() { this.updatedAt = new Date(); return this; },
     };
@@ -198,9 +209,10 @@ test.beforeEach(() => {
 const staffRow = (staffId, name, allowTeamRoom = true) => ({
   _id: staffId, name, status: 'Active', isDeleted: false,
   roleId: { name: 'Staff', allowTeamRoom },
+  avatarUrl: `/api/media/avatar-${String(staffId)}`,
 });
 
-const context = (scope, staff = { _id: ownId, name: 'Own employee' }) => ({
+const context = (scope, staff = { _id: ownId, name: 'Own employee', avatarUrl: `/api/media/avatar-${String(ownId)}` }) => ({
   user: { _id: new mongoose.Types.ObjectId() },
   staff,
   perms: {
@@ -355,9 +367,82 @@ test('only the message author can edit or delete for everyone; delete for me is 
   assert.equal(otherList.messages.length, 1);
   await assert.rejects(
     () => Ops.deleteTeamMessage(otherContext, messageId, { scope: 'everyone' }),
-    /own messages/i,
+    /sender or a Team Room administrator/i,
   );
   await Ops.deleteTeamMessage(context('assigned'), messageId, { scope: 'everyone' });
   const visibleToOther = await Ops.listTeamMessages(otherContext, state.defaultRoom._id, { limit: 100 });
   assert.equal(visibleToOther.messages[0].deletedForEveryone, true);
+});
+
+test('Team Room includes each active member profile photo in the room directory', async () => {
+  state.staffRows = [staffRow(ownId, 'Owner'), staffRow(otherId, 'Other employee')];
+  state.defaultRoom.members = [ownId, otherId];
+  const result = await Ops.listTeamRooms(context('assigned'));
+  assert.deepEqual(result.rooms[0].memberProfiles.map((member) => member.name), ['Owner', 'Other employee']);
+  assert.equal(result.rooms[0].memberProfiles[0].avatarUrl, `/api/media/avatar-${String(ownId)}`);
+});
+
+test('Team Room accepts supported document and voice-note attachments and returns metadata only', async () => {
+  state.defaultRoom.members = [ownId, otherId];
+  const bytes = Buffer.alloc(128, 65);
+  const result = await Ops.postTeamMessage(context('assigned'), state.defaultRoom._id, {
+    kind: 'attachment', text: 'Product sheet',
+    attachment: { filename: 'product-sheet.pdf', contentType: 'application/pdf', data: bytes.toString('base64') },
+  });
+  assert.equal(result.message.attachments.length, 1);
+  assert.equal(result.message.attachments[0].filename, 'product-sheet.pdf');
+  assert.equal(result.message.attachments[0].size, 128);
+  assert.equal(result.message.authorAvatarUrl, `/api/media/avatar-${String(ownId)}`);
+  assert.equal(state.messageRows[0].attachments[0].data.length, 128);
+});
+
+test('Team Room rejects unsafe, oversized or unsupported attachments', async () => {
+  state.defaultRoom.members = [ownId];
+  await assert.rejects(() => Ops.postTeamMessage(context('assigned'), state.defaultRoom._id, {
+    kind: 'attachment', attachment: { filename: 'run.exe', contentType: 'application/octet-stream', data: Buffer.alloc(128, 65).toString('base64') },
+  }), /not supported/i);
+  await assert.rejects(() => Ops.postTeamMessage(context('assigned'), state.defaultRoom._id, {
+    kind: 'attachment', attachment: { filename: 'big.pdf', contentType: 'application/pdf', data: Buffer.alloc(3 * 1024 * 1024 + 1, 65).toString('base64') },
+  }), /3 MB or smaller/i);
+});
+
+test('Team Room polls accept votes only from room members and return aggregate counts', async () => {
+  state.defaultRoom.members = [ownId, otherId];
+  const posted = await Ops.postTeamMessage(context('assigned'), state.defaultRoom._id, {
+    kind: 'poll', text: '',
+    poll: { question: 'Which meeting time?', options: ['Morning', 'Evening'], allowMultiple: false },
+  });
+  const messageId = state.messageRows[0]._id;
+  const optionId = state.messageRows[0].poll.options[0]._id;
+  const vote = await Ops.voteTeamPoll(context('assigned'), messageId, { optionIds: [String(optionId)] });
+  assert.equal(vote.poll.totalVotes, 1);
+  assert.equal(vote.poll.options[0].votes, 1);
+  assert.equal(vote.poll.options[0].votedByMe, true);
+  await assert.rejects(() => Ops.voteTeamPoll(context('assigned', { _id: new mongoose.Types.ObjectId(), name: 'Intruder' }), messageId, { optionIds: [String(optionId)] }), /not a member/i);
+  assert.equal(posted.message.kind, 'poll');
+});
+
+test('Team Room reactions are limited to an active group member and toggle per member', async () => {
+  state.defaultRoom.members = [ownId, otherId];
+  await Ops.postTeamMessage(context('assigned'), state.defaultRoom._id, { kind: 'message', text: 'Good work' });
+  const messageId = state.messageRows[0]._id;
+  const first = await Ops.toggleTeamMessageReaction(context('assigned'), messageId, { emoji: '👍' });
+  assert.equal(first.reactions.length, 1);
+  const second = await Ops.toggleTeamMessageReaction(context('assigned'), messageId, { emoji: '👍' });
+  assert.equal(second.reactions.length, 0);
+  await assert.rejects(() => Ops.toggleTeamMessageReaction(context('assigned', { _id: new mongoose.Types.ObjectId(), name: 'Intruder' }), messageId, { emoji: '❤️' }), /not a member/i);
+});
+
+
+test('Team Room administrators with all-scope edit permission can delete another member message for everyone', async () => {
+  state.defaultRoom.members = [ownId, otherId];
+  await Ops.postTeamMessage(context('assigned'), state.defaultRoom._id, { kind: 'message', text: 'Moderator removal' });
+  const messageId = state.messageRows[0]._id;
+  const moderator = context('assigned', { _id: otherId, name: 'Moderator' });
+  moderator.perms.can = (module, action) => module === 'teamRoom' && action === 'edit'
+    ? [{ kind: 'all', values: [] }]
+    : null;
+  const result = await Ops.deleteTeamMessage(moderator, messageId, { scope: 'everyone' });
+  assert.equal(result.message.deletedForEveryone, true);
+  assert.equal(state.messageRows[0].deletedForEveryone, true);
 });

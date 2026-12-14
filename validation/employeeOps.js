@@ -78,9 +78,21 @@ const teamRoomBody = z.object({
 const teamRoomMembersBody = z.object({
   members: z.array(objectId).min(1).max(200),
 });
+const teamAttachmentBody = z.object({
+  filename: z.string().trim().min(1).max(160),
+  contentType: z.string().trim().min(3).max(120),
+  data: z.string().min(100).max(5400000),
+});
+const teamPollBody = z.object({
+  question: z.string().trim().min(3).max(240),
+  options: z.array(z.string().trim().min(1).max(100)).min(2).max(8),
+  allowMultiple: z.boolean().default(false),
+});
 const teamMessageBody = z.object({
-  text: z.string().trim().min(1).max(3000),
-  kind: z.enum(['message', 'note', 'announcement']).default('message'),
+  text: z.string().trim().max(3000).optional().default(''),
+  kind: z.enum(['message', 'note', 'announcement', 'attachment', 'audio', 'poll']).default('message'),
+  attachment: teamAttachmentBody.optional(),
+  poll: teamPollBody.optional(),
 });
 const teamMessageUpdateBody = z.object({
   text: z.string().trim().min(1).max(3000),
@@ -88,6 +100,8 @@ const teamMessageUpdateBody = z.object({
 const teamMessageDeleteBody = z.object({
   scope: z.enum(['me', 'everyone']),
 });
+const teamReactionBody = z.object({ emoji: z.enum(['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '👏']) });
+const teamPollVoteBody = z.object({ optionIds: z.array(objectId).max(8) });
 const pinBody = z.object({ pinned: z.boolean() });
 const query = z.object({
   q: z.string().trim().max(100).optional(),
@@ -107,5 +121,5 @@ const teamMessagesQuery = query.extend({
 module.exports = {
   stockRequestBody, stockReviewBody, stockReconcileBody, saleBody, transferBody, transferDecisionBody,
   franchiseBody, franchiseSupplyBody, paymentBody, teamRoomBody, teamRoomMembersBody, teamMessageBody,
-  teamMessagesQuery, teamMessageUpdateBody, teamMessageDeleteBody, pinBody, query,
+  teamMessagesQuery, teamMessageUpdateBody, teamMessageDeleteBody, teamAttachmentBody, teamPollBody, teamReactionBody, teamPollVoteBody, pinBody, query,
 };
