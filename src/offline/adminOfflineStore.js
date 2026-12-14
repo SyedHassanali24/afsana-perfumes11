@@ -32,6 +32,10 @@ export function setActiveOfflineUser(accountId) {
   activeAccountId = accountId ? String(accountId) : null;
 }
 
+export function getActiveOfflineAccountId() {
+  return activeAccountId;
+}
+
 function openDatabase() {
   if (typeof indexedDB === "undefined") return Promise.reject(new Error("IndexedDB is unavailable."));
   if (databasePromise) return databasePromise;
