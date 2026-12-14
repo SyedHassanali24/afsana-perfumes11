@@ -742,7 +742,7 @@ export default function AgentOperationsPage() {
                       {TEAM_REACTIONS.slice(0, 4).map((emoji) => <button key={emoji} type="button" title={`React ${emoji}`} className="rounded-md px-1 text-sm hover:bg-white/80" onClick={() => reactToMessage(m.id, emoji)}>{emoji}</button>)}
                     </div>
                   </div>
-                  {own && !m.deletedForEveryone && <button type="button" className="mt-1 text-[11px] font-semibold text-rose-600" onClick={() => deleteMessage(m, "everyone")}>Delete for everyone</button>}
+                  {(own || permissions.pinTeam) && !m.deletedForEveryone && <button type="button" className="mt-1 text-[11px] font-semibold text-rose-600" onClick={() => deleteMessage(m, "everyone")}>{own ? "Delete for everyone" : "Admin delete for everyone"}</button>}
                 </article>
               </div>;
             })}
