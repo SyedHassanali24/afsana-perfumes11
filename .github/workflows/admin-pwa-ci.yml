@@ -21,6 +21,7 @@ on:
       - "public/_headers"
       - "vite.config.js"
       - "tests/adminPwaIsolation.test.js"
+      - "tests/offlineInventoryThresholdService.test.js"
       - "docs/ADMIN_PWA_ROLLOUT.md"
       - ".github/workflows/admin-pwa-ci.yml"
 
