@@ -4,6 +4,7 @@ const { withTx } = require('./tx');
 const { audit } = require('./audit');
 const { scopeFilter } = require('../middleware/permissions');
 const { notifyAdmin } = require('./notificationService');
+const { withIdempotency } = require('./idempotency');
 
 const SCOPE_MAP = { stores: 'storeId' };
 
@@ -79,4 +80,56 @@ async function adjustStock(ctx, { variantId, type, quantity, reason }, scopes) {
   }
   return result;
 }
-module.exports = { reserveItems, releaseItems, commitItems, restockItems, receiveReturnedItems, adjustStock };
+
+async function setLowStockThreshold(ctx, { variantId, lowStockThreshold, expectedUpdatedAt }, scopes, requestKey) {
+  const key = String(requestKey || '').trim();
+  if (!key) throw E.badRequest('An Idempotency-Key is required for versioned threshold updates.');
+  const expected = expectedUpdatedAt instanceof Date ? expectedUpdatedAt : new Date(expectedUpdatedAt);
+  if (!Number.isFinite(expected.getTime())) throw E.badRequest('A valid inventory version is required.');
+
+  return withIdempotency({
+    scope: `inventory-threshold:${String(variantId)}`,
+    key,
+    actorId: ctx.user._id,
+    storeId: ctx.user.storeId || 'main',
+    payload: { variantId: String(variantId), lowStockThreshold, expectedUpdatedAt: expected.toISOString() },
+  }, async (session) => {
+    const filter = {
+      variantId,
+      updatedAt: expected,
+      ...scopeFilter(scopes, ctx.user._id, SCOPE_MAP),
+    };
+    // Keep the version monotonic even when a write happens in the same millisecond.
+    const nextUpdatedAt = new Date(Math.max(Date.now(), expected.getTime() + 1));
+    const before = await Inventory.findOneAndUpdate(
+      filter,
+      { $set: { lowStockThreshold, updatedAt: nextUpdatedAt } },
+      { new: false, session },
+    );
+
+    if (!before) {
+      const exists = await Inventory.exists({
+        variantId,
+        ...scopeFilter(scopes, ctx.user._id, SCOPE_MAP),
+      }).session(session);
+      if (!exists) throw E.notFound('No inventory record for this size.');
+      throw E.conflict(
+        'This stock record changed after it was saved offline. Refresh the inventory and review the alert level before trying again.',
+        { variantId: String(variantId) },
+        'STALE_WRITE',
+      );
+    }
+
+    await audit(ctx, {
+      action: 'inventory.threshold_changed',
+      module: 'inventory',
+      recordId: variantId,
+      oldValue: { lowStockThreshold: before.lowStockThreshold, updatedAt: before.updatedAt },
+      newValue: { lowStockThreshold, updatedAt: nextUpdatedAt },
+    }, session);
+
+    return { lowStockThreshold, updatedAt: nextUpdatedAt };
+  });
+}
+
+module.exports = { reserveItems, releaseItems, commitItems, restockItems, receiveReturnedItems, adjustStock, setLowStockThreshold };
