@@ -93,16 +93,6 @@ export const employeeOpsApi = {
   pinMessage: (id, pinned) => api(`/agent-operations/team/messages/${id}/pin`, { method: 'PATCH', body: { pinned } }),
 };
 
-export const employeePayrollApi = {
-  overview: () => api('/employee-payroll/overview'),
-  payments: (period) => api('/employee-payroll/payments', { query: period ? { period } : {} }),
-  createSalaryRule: (body) => api('/employee-payroll/rules', { method: 'POST', body }),
-  generateRun: (period, body) => api(`/employee-payroll/runs/${period}/generate`, { method: 'POST', body }),
-  updateAdjustment: (period, staffId, body) => api(`/employee-payroll/runs/${period}/items/${staffId}`, { method: 'PATCH', body }),
-  approveRun: (period, body) => api(`/employee-payroll/runs/${period}/approve`, { method: 'POST', body }),
-  recordPayment: (period, body) => api(`/employee-payroll/runs/${period}/payments`, { method: 'POST', body }),
-};
-
 export const employeeAttendanceApi = {
   attendance: (query) => api('/employee-attendance/attendance', { query }),
   checkIn: () => api('/employee-attendance/attendance/check-in', { method: 'POST', body: {} }),
@@ -121,15 +111,6 @@ export const employeeAttendanceApi = {
   createShift: (body) => api('/employee-attendance/shifts', { method: 'POST', body }),
   assignShift: (body) => api('/employee-attendance/shifts/assign', { method: 'POST', body }),
   endShiftAssignment: (id, body) => api(`/employee-attendance/shifts/assignments/${id}`, { method: 'PATCH', body }),
-};
-
-export const agentCommissionsApi = {
-  rules: () => api('/agent-commissions/rules'),
-  createRule: (body) => api('/agent-commissions/rules', { method: 'POST', body }),
-  updateRule: (id, body) => api(`/agent-commissions/rules/${id}`, { method: 'PATCH', body }),
-  ledger: (query) => api('/agent-commissions/ledger', { query }),
-  settlements: (query) => api('/agent-commissions/settlements', { query }),
-  settle: (body) => api('/agent-commissions/settlements', { method: 'POST', body }),
 };
 
 // ---- Phase 4: team & access (all writes need confirmPassword) ----
