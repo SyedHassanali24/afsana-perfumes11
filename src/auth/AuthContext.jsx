@@ -38,8 +38,8 @@ export function AuthProvider({ children }) {
     }
     try {
       const { user, permissions, mustChangePassword } = await authApi.me();
+      const accountId = String(user?.id || user?._id || '');
       if (isAdminPwaRuntime()) {
-        const accountId = String(user?.id || user?._id || '');
         if (mustChangePassword) {
           await clearOfflineAccount().catch(() => {});
           if (accountId) await clearOfflineAccount(accountId).catch(() => {});
