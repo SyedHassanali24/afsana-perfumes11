@@ -346,8 +346,9 @@ export async function api(path, { method = 'GET', body, query, idempotencyKey, c
         return data;
       })
       .catch(async (error) => {
-        // Offline fallback is read-only. Mutations, identity/session endpoints,
-        // and personal/financial records are never queued or replayed.
+        // Offline GET fallback uses only the narrow snapshot allowlist. The only queued
+        // mutation is the separately validated inventory-threshold operation below;
+        // identity/session, financial and other business writes are never queued.
         if (isAdminPwaRuntime() && error?.code === 'NETWORK' && isOfflineCacheablePath(path)) {
           const snapshotKey = url.pathname.replace(/^\/api/, '') + url.search;
           const snapshot = await loadOfflineReadSnapshot(snapshotKey, path).catch(() => null);
