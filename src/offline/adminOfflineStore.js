@@ -251,6 +251,7 @@ export async function saveOfflineAuthSnapshot({ user, permissions, mustChangePas
   const previous = await readRecord(META_STORE, AUTH_KEY).catch(() => null);
   if (previous?.accountId && previous.accountId !== accountId) {
     await removeSnapshotsForAccount(previous.accountId).catch(() => {});
+    await removeOutboxForAccount(previous.accountId).catch(() => {});
   }
 
   await writeRecord(META_STORE, {
