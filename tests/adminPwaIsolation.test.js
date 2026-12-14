@@ -37,6 +37,14 @@ test("PWA service worker never caches authenticated API responses", async () => 
   assert.match(worker, /url\.pathname\.startsWith\("\/admin-app\/"\)/);
   assert.doesNotMatch(worker, /caches\.open\([^)]*api/i);
 });
+test("PWA service worker discovers the multi-entry Vite Admin HTML manifest entry", async () => {
+  const worker = await read("public/admin-app/sw.js");
+  assert.match(worker, /key === "src\/admin-app\/main\.jsx"/);
+  assert.match(worker, /key === "admin-app\/index\.html"/);
+  assert.match(worker, /source === "admin-app\/index\.html"/);
+  assert.match(worker, /dynamicImports/);
+});
+
 
 test("offline snapshots are narrowly scoped to catalogue and inventory GET routes", async () => {
   const store = await read("src/offline/adminOfflineStore.js");
