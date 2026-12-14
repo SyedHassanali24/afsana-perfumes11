@@ -58,7 +58,7 @@ test("offline snapshots are narrowly scoped to catalogue and inventory GET route
   assert.match(store, /clearOfflineAccount/);
 });
 
-test("offline fallback is account-scoped, read-only and does not replay writes", async () => {
+test("offline fallback is account-scoped and unsupported writes remain read-only", async () => {
   const [api, auth, hook, app] = await Promise.all([
     read("src/services/api.js"),
     read("src/auth/AuthContext.jsx"),
@@ -75,4 +75,52 @@ test("offline fallback is account-scoped, read-only and does not replay writes",
   assert.match(hook, /window\.location\.pathname\.startsWith\("\/admin-app\/"\)/);
   assert.match(hook, /window\.addEventListener\("online", run\)/);
   assert.match(app, /Read-only offline cache/);
+});
+
+test("the only queued offline mutation is a versioned inventory alert-level edit", async () => {
+  const [store, api, sync, service, route, schema, services, drawer, auth, app] = await Promise.all([
+    read("src/offline/adminOfflineStore.js"),
+    read("src/services/api.js"),
+    read("src/offline/adminOfflineSync.js"),
+    read("services/inventoryService.js"),
+    read("cloudflare/api/inventory/index.js"),
+    read("validation/schemas.js"),
+    read("src/services/index.js"),
+    read("admin/inventory/StockAdjustDrawer.jsx"),
+    read("src/auth/AuthContext.jsx"),
+    read("src/admin-app/App.jsx"),
+  ]);
+
+  assert.ok(store.includes('OUTBOX_STORE = "outbox"'));
+  assert.ok(store.includes('kind: "inventory.threshold"'));
+  assert.ok(store.includes("expectedUpdatedAt"));
+  assert.ok(store.includes("idempotencyKey: key"));
+  assert.ok(store.includes("MAX_PENDING_MUTATIONS_PER_ACCOUNT"));
+  assert.ok(store.includes("removeOutboxForAccount"));
+
+  assert.ok(api.includes("offlineQueue === \'inventory.threshold\'"));
+  assert.ok(api.includes("queueOfflineThreshold("));
+  assert.ok(api.includes("OFFLINE_READ_ONLY"));
+
+  assert.ok(sync.includes('status: "syncing"'));
+  assert.ok(sync.includes('status: "synced"'));
+  assert.ok(sync.includes('status: "conflict"'));
+  assert.ok(sync.includes('status: "failed"'));
+  assert.ok(sync.includes("idempotencyKey: mutation.idempotencyKey"));
+  assert.ok(sync.includes("expectedUpdatedAt: mutation.expectedUpdatedAt"));
+
+  assert.ok(service.includes("withIdempotency("));
+  assert.ok(service.includes("updatedAt: expected"));
+  assert.ok(service.includes("STALE_WRITE"));
+  assert.ok(service.includes("inventory.threshold_changed"));
+  assert.ok(route.includes("if (body.expectedUpdatedAt)"));
+  assert.ok(route.includes("req.headers[\'idempotency-key\']"));
+  assert.ok(route.includes("updatedAt: i.updatedAt"));
+  assert.ok(schema.includes("expectedUpdatedAt: z.coerce.date().optional()"));
+  assert.ok(services.includes("offlineQueue: \'inventory.threshold\'"));
+  assert.ok(drawer.includes("expectedUpdatedAt: item.updatedAt"));
+  assert.ok(drawer.includes("Pending Sync"));
+  assert.ok(auth.includes("syncPendingOfflineMutations(accountId)"));
+  assert.ok(app.includes("Pending Sync"));
+  assert.ok(app.includes("Conflict"));
 });
