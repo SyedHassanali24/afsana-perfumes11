@@ -131,8 +131,10 @@ export default function AgentOperationsPage() {
     createFranchise: can("franchises.create"),
     supplies: can("franchiseSupplies.view"),
     createSupply: can("franchiseSupplies.create"),
-    team: can("teamRoom.view"),
-    postTeam: can("teamRoom.create"),
+    // Active linked staff can open rooms they belong to; the API enforces membership.
+    team: !!user?.staffId || can("teamRoom.view"),
+    manageTeam: can("teamRoom.create"),
+    postTeam: !!user?.staffId,
     pinTeam: can("teamRoom.edit"),
     commissions: can("agentCommissions.view"),
     periods: can("businessPeriods.view"),
@@ -188,6 +190,7 @@ export default function AgentOperationsPage() {
   const [groupName, setGroupName] = useState("");
   const [groupMembers, setGroupMembers] = useState([]);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [manageMembersOpen, setManageMembersOpen] = useState(false);
 
   const flash = (text) => { setNotice(text); window.setTimeout(() => setNotice(""), 3500); };
   const exportSales = () => downloadCsv("afsana-agent-sales.csv", sales.map((row) => ({
@@ -232,7 +235,13 @@ export default function AgentOperationsPage() {
     }
     if (permissions.franchises) take(employeeOpsApi.franchises({ limit: 50 }), (v) => setFranchises(v.franchises || []));
     if (permissions.supplies) take(employeeOpsApi.franchiseSupplies({ limit: 50 }), (v) => { setSupplies(v.supplies || []); setSupplyAccess({ canSeeProfit: !!v.canSeeProfit, canSeeCosts: !!v.canSeeCosts }); });
-    if (permissions.team) { take(employeeOpsApi.rooms(), (v) => { setRooms(v.rooms || []); setRoomId((old) => old || v.rooms?.[0]?.id || ""); }); if (permissions.postTeam) take(employeeOpsApi.teamDirectory(), (v) => setTeamDirectory(v.employees || [])); }
+    if (permissions.team) {
+      take(employeeOpsApi.rooms(), (v) => {
+        setRooms(v.rooms || []);
+        setRoomId((old) => (v.rooms || []).some((room) => String(room.id) === String(old)) ? old : (v.rooms?.[0]?.id || ""));
+      });
+      if (permissions.manageTeam) take(employeeOpsApi.teamDirectory(), (v) => setTeamDirectory(v.employees || []));
+    }
     const settled = await Promise.allSettled(tasks);
     const failed = settled.find((v) => v.status === "rejected");
     if (failed) setError(failed.reason?.message || "Some information could not be loaded.");
@@ -256,9 +265,14 @@ export default function AgentOperationsPage() {
     }), [stock, user?.staffId, catalogByKey]);
   const stockByKey = useMemo(() => new Map(ownStock.map((s) => [s.itemKey, s])), [ownStock]);
   const selectedRequestItem = productsAndPack.find((i) => i.itemKey === requestLine.itemKey);
-  const selectableTeamMembers = useMemo(
-    () => teamDirectory.filter((member) => String(member.id) !== String(user?.staffId || "")),
-    [teamDirectory, user?.staffId],
+  const selectableTeamMembers = useMemo(() => teamDirectory, [teamDirectory]);
+  const selectedRoom = useMemo(
+    () => rooms.find((room) => String(room.id) === String(roomId)) || null,
+    [rooms, roomId],
+  );
+  const selectedRoomMemberIds = useMemo(
+    () => new Set((selectedRoom?.memberIds || []).map((memberId) => String(memberId))),
+    [selectedRoom],
   );
   const availableSaleStock = ownStock.filter((s) => s.available > 0);
   const chooseStockLine = (key, target) => {
@@ -397,6 +411,19 @@ export default function AgentOperationsPage() {
     } catch (e2) { setError(e2.message || "Could not create the team group."); }
     finally { setSaving(false); }
   };
+  const addTeamRoomMember = async (staffId) => {
+    if (!roomId || !staffId || !permissions.manageTeam) return;
+    setSaving(true); setError("");
+    try {
+      await employeeOpsApi.addRoomMembers(roomId, { members: [String(staffId)] });
+      const v = await employeeOpsApi.rooms();
+      setRooms(v.rooms || []);
+      flash("Employee added to this team group.");
+    } catch (e) {
+      setError(e.message || "Could not add this employee to the team group.");
+    } finally { setSaving(false); }
+  };
+
   const pinMessage = async (id, pinned) => {
     try { await employeeOpsApi.pinMessage(id, pinned); const v = await employeeOpsApi.messages(roomId, { limit: 100 }); setMessages(v.messages || []); }
     catch (e) { setError(e.message || "Could not update note."); }
@@ -516,29 +543,37 @@ export default function AgentOperationsPage() {
       {tab === "team" && permissions.team && (
         <div className={card + " space-y-4"}>
           <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-ink">AFSANA Team Room</h2><p className="mt-1 text-sm text-ink-muted">Internal messages and shared notes. No push, SMS or email notifications.</p></div><span className="inline-flex items-center gap-2 rounded-full bg-[#f1edfb] px-3 py-1.5 text-xs font-semibold text-[#7157b5]"><Users className="h-4 w-4"/>Private team space</span></div>
-          <div className="flex flex-wrap items-center justify-between gap-3"><Field label="Team group"><select className={inputClass} value={roomId} onChange={(e) => setRoomId(e.target.value)}>{rooms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>{permissions.postTeam && <button type="button" className={secondary} onClick={() => setCreateGroupOpen((v) => !v)}><Plus className="h-4 w-4"/>New group</button>}</div>
-          {createGroupOpen && permissions.postTeam && <form onSubmit={createTeamRoom} className="space-y-3 rounded-2xl border border-border bg-bg p-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <Field label="Team group"><select className={inputClass} value={roomId} onChange={(e) => { setRoomId(e.target.value); setManageMembersOpen(false); }} disabled={!rooms.length}>
+              {rooms.map((r) => <option key={r.id} value={r.id}>{r.name} · {r.members} members</option>)}
+            </select></Field>
+            <div className="flex flex-wrap gap-2">
+              {permissions.manageTeam && roomId && <button type="button" className={secondary} onClick={() => setManageMembersOpen((v) => !v)}><Users className="h-4 w-4"/>Add to this group</button>}
+              {permissions.manageTeam && <button type="button" className={secondary} onClick={() => setCreateGroupOpen((v) => !v)}><Plus className="h-4 w-4"/>New group</button>}
+            </div>
+          </div>
+          {createGroupOpen && permissions.manageTeam && <form onSubmit={createTeamRoom} className="space-y-3 rounded-2xl border border-border bg-bg p-4">
             <h3 className="font-semibold text-ink">Create a team group</h3>
             <Field label="Group name"><input required className={inputClass} value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="e.g. AFSANA Sales Team"/></Field>
-            <Field label="Add members" hint="Active employees are shown below. A member needs Team Room → View permission on their role before they can be added.">
+            <Field label="Add members" hint="All active employees in your staff scope are listed. Select each person once; group membership gives them access to this group.">
               <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-border bg-surface p-3">
                 {selectableTeamMembers.length ? selectableTeamMembers.map((member) => (
-                  <label key={member.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition ${member.canJoin ? "border-border bg-white hover:border-[#b9a8dc]" : "border-dashed border-amber-200 bg-amber-50/60"}`}>
+                  <label key={member.id} className="flex cursor-pointer items-center gap-3 rounded-lg border border-border bg-white px-3 py-2.5 text-sm transition hover:border-[#b9a8dc]">
                     <input
                       type="checkbox"
                       className="h-4 w-4 accent-[#7157b5]"
-                      checked={groupMembers.includes(String(member.id))}
-                      disabled={!member.canJoin}
+                      checked={groupMembers.includes(String(member.id)) || String(member.id) === String(user?.staffId || "")}
+                      disabled={saving || String(member.id) === String(user?.staffId || "")}
                       onChange={(event) => setGroupMembers((current) => event.target.checked
                         ? [...new Set([...current, String(member.id)])]
                         : current.filter((id) => id !== String(member.id)))}
                     />
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium text-ink">{member.name}{member.role ? " · " + member.role : ""}</span>
-                      {!member.canJoin && <span className="block text-xs text-amber-700">Team Room → View is OFF for this employee's role</span>}
+                      {String(member.id) === String(user?.staffId || "") && <span className="block text-xs text-ink-muted">You · included automatically</span>}
                     </span>
-                    <span className={`shrink-0 text-xs font-semibold ${member.canJoin ? "text-[#7157b5]" : "text-amber-700"}`}>
-                      {member.canJoin ? "Available" : "Enable View"}
+                    <span className="shrink-0 text-xs font-semibold text-[#7157b5]">
+                      {String(member.id) === String(user?.staffId || "") ? "You" : groupMembers.includes(String(member.id)) ? "Selected" : "Tap to add"}
                     </span>
                   </label>
                 )) : (
@@ -549,10 +584,34 @@ export default function AgentOperationsPage() {
                   </p>
                 )}
               </div>
-              <p className="mt-1 text-xs text-ink-muted">{groupMembers.length} selected. Your own employee profile is included automatically when linked.</p>
+              <p className="mt-1 text-xs text-ink-muted">{groupMembers.length + (user?.staffId ? 1 : 0)} selected. Your own employee profile is included automatically when linked.</p>
             </Field>
             <div className="flex justify-end gap-2"><button type="button" className={secondary} onClick={() => setCreateGroupOpen(false)}>Cancel</button><button className={primary} disabled={saving || !groupName.trim()}><Users className="h-4 w-4"/>Create group</button></div>
           </form>}
+          {manageMembersOpen && permissions.manageTeam && roomId && (
+            <section className="space-y-3 rounded-2xl border border-border bg-bg p-4">
+              <div>
+                <h3 className="font-semibold text-ink">Add members to {selectedRoom?.name || "this group"}</h3>
+                <p className="mt-1 text-sm text-ink-muted">Every active employee is listed. Tap Add once to include them in this existing group.</p>
+              </div>
+              <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-border bg-surface p-3">
+                {teamDirectory.length ? teamDirectory.map((member) => {
+                  const added = selectedRoomMemberIds.has(String(member.id));
+                  return (
+                    <div key={member.id} className="flex items-center gap-3 rounded-lg border border-border bg-white px-3 py-2.5 text-sm">
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium text-ink">{member.name}{member.role ? " · " + member.role : ""}</span>
+                        {String(member.id) === String(user?.staffId || "") && <span className="block text-xs text-ink-muted">You</span>}
+                      </span>
+                      <button type="button" className={added ? secondary : primary} disabled={added || saving} onClick={() => addTeamRoomMember(member.id)}>
+                        {added ? "Added" : "Add"}
+                      </button>
+                    </div>
+                  );
+                }) : <p className="text-sm text-ink-muted">No active employees are available in your staff scope.</p>}
+              </div>
+            </section>
+          )}
           <div className="flex min-h-[350px] flex-col gap-3 rounded-2xl bg-[#f7f5fa] p-4">
             {!messages.length ? <div className="m-auto text-center"><MessageCircle className="mx-auto h-9 w-9 text-[#a99bc9]"/><p className="mt-3 font-semibold text-ink">Start the team conversation</p><p className="mt-1 text-sm text-ink-muted">Shared messages will be visible to this group's members.</p></div> : messages.map((m) => <div key={m.id} className={`max-w-[92%] rounded-2xl border border-[#e8e2f1] bg-white p-3 shadow-sm sm:max-w-[75%] ${m.authorName === user?.name ? "self-end" : "self-start"}`}><div className="flex flex-wrap items-center gap-2 text-xs"><strong className="text-[#473563]">{m.authorName}</strong><span className="rounded-full bg-[#f1edfb] px-2 py-0.5 text-[#7157b5]">{m.kind === "note" ? "Shared note" : m.kind === "announcement" ? "Announcement" : "Message"}</span><span className="text-ink-muted">{date(m.createdAt)}</span>{m.pinned && <span className="rounded-full bg-[#f1edfb] px-2 py-0.5 text-[#7157b5]">Pinned</span>}</div><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink">{m.text}</p>{permissions.pinTeam && <button className="mt-2 text-xs font-semibold text-[#7157b5]" onClick={() => pinMessage(m.id, !m.pinned)}>{m.pinned ? "Unpin" : "Pin note"}</button>}</div>)}
           </div>
