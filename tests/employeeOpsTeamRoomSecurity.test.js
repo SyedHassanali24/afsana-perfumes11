@@ -212,7 +212,7 @@ const staffRow = (staffId, name, allowTeamRoom = true) => ({
   avatarUrl: `/api/media/avatar-${String(staffId)}`,
 });
 
-const context = (scope, staff = { _id: ownId, name: 'Own employee' }) => ({
+const context = (scope, staff = { _id: ownId, name: 'Own employee', avatarUrl: `/api/media/avatar-${String(ownId)}` }) => ({
   user: { _id: new mongoose.Types.ObjectId() },
   staff,
   perms: {
@@ -354,7 +354,7 @@ test('only the message author can edit or delete for everyone; delete for me is 
   const messageId = state.messageRows[0]._id;
   await assert.rejects(
     () => Ops.updateTeamMessage(context('assigned', { _id: otherId, name: 'Other' }), messageId, { text: 'Not allowed' }),
-    /own messages/i,
+    /sender or a Team Room administrator/i,
   );
   const edited = await Ops.updateTeamMessage(context('assigned'), messageId, { text: 'Edited' });
   assert.equal(edited.message.text, 'Edited');
