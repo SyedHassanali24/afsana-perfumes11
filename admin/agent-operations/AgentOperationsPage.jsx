@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Building2, Clock3, MessageCircle, Camera, Download, Plus, RefreshCw, Send,
-  Store, Users, X,
+  Store, Users, X, Paperclip, Mic, MicOff, FileText, Image as ImageIcon,
+  Trash2, CheckSquare, Square, BarChart3, Video, Phone, Smile,
 } from "lucide-react";
 import { useAuth } from "../../src/auth/AuthContext";
 import { employeeOpsApi } from "../../src/services";
@@ -13,6 +14,19 @@ const money = (value) => `Rs. ${Number(value || 0).toLocaleString("en-PK", { max
 const date = (value) => value ? new Date(value).toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 const dateTime = (value) => value ? new Date(value).toLocaleString("en-PK", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
 const TEAM_EMOJIS = ["😀","😂","🥰","😍","😊","😉","😎","🤝","👏","🙏","👍","👎","❤️","💜","🔥","🎉","✅","💯","📌","🚀","☕","🌹","✨","🙌","😢","😮","🤔","💪","🎯","📦"];
+const TEAM_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "👏"];
+const fileToBase64 = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onerror = () => reject(new Error("The selected file could not be read."));
+  reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+  reader.readAsDataURL(file);
+});
+function TeamAvatar({ name, src, size = "h-9 w-9" }) {
+  const initials = String(name || "A").trim().split(/\\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  return <span className={` ${size} inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e9e2f2] text-xs font-bold text-[#58436f]`}>
+    {src ? <img src={src} alt={name || "Team member"} className="h-full w-full object-cover" loading="lazy"/> : initials}
+  </span>;
+}
 const inputClass = "w-full rounded-xl border border-border bg-bg px-3.5 py-3 text-sm text-ink outline-none transition focus:border-[#8b78cb] focus:ring-2 focus:ring-[#8b78cb]/15";
 const primary = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#30224b] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#46336c] disabled:cursor-not-allowed disabled:opacity-50";
 const secondary = "inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-ink transition hover:bg-bg disabled:opacity-50";
@@ -156,6 +170,14 @@ export default function AgentOperationsPage() {
   const [showEmoji, setShowEmoji] = useState(false);
   const [editingMessage, setEditingMessage] = useState(null);
   const [messageInfo, setMessageInfo] = useState(null);
+  const [selectedMessageIds, setSelectedMessageIds] = useState([]);
+  const [pollComposerOpen, setPollComposerOpen] = useState(false);
+  const [pollDraft, setPollDraft] = useState({ question: "", options: ["", ""], allowMultiple: false });
+  const [recordingVoice, setRecordingVoice] = useState(false);
+  const fileInputRef = useRef(null);
+  const recorderRef = useRef(null);
+  const recordedChunksRef = useRef([]);
+  const voiceUrlRef = useRef([]);
 
   const flash = (text) => { setNotice(text); window.setTimeout(() => setNotice(""), 3500); };
   const exportSupplies = () => downloadCsv("afsana-franchise-ledger.csv", supplies.map((row) => ({
@@ -193,6 +215,13 @@ export default function AgentOperationsPage() {
   }, [permissions, user?.staffId]);
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => {
+    setSelectedMessageIds([]);
+    return () => {
+      if (recorderRef.current?.state && recorderRef.current.state !== "inactive") recorderRef.current.stop();
+    };
+  }, [roomId]);
+  useEffect(() => () => voiceUrlRef.current.forEach((url) => URL.revokeObjectURL(url)), []);
+  useEffect(() => {
     if (!roomId || !permissions.team || tab !== "team") return;
     let live = true;
     let busy = false;
@@ -212,7 +241,7 @@ export default function AgentOperationsPage() {
           const merged = new Map((fullHistory ? [] : current).map((message) => [String(message.id), message]));
           for (const message of (result.messages || [])) merged.set(String(message.id), message);
           return [...merged.values()].sort((a, b) =>
-            Number(!!b.pinned) - Number(!!a.pinned) || new Date(b.createdAt) - new Date(a.createdAt));
+            new Date(a.createdAt) - new Date(b.createdAt));
         });
         syncCursor = result.syncAt || new Date().toISOString();
       } catch (e) {
@@ -286,34 +315,153 @@ export default function AgentOperationsPage() {
     catch (e2) { setError(e2.message || "Could not record the payment."); }
     finally { setSaving(false); }
   };
-  const postMessage = async (e) => {
-    e.preventDefault();
-    const text = messageText.trim();
-    if (!roomId || !text) return;
+  const sendTeamPayload = async (payload) => {
+    if (!roomId || (!String(payload.text || "").trim() && !payload.attachment && !payload.poll)) return false;
     const roomAtSend = roomId;
     const pendingId = `pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const optimistic = {
       id: pendingId, roomId: roomAtSend, authorStaffId: user?.staffId,
-      authorName: user?.name || "You", kind: messageKind, text,
-      createdAt: new Date().toISOString(), recipientStaffIds: [],
+      authorName: user?.name || "You", authorAvatarUrl: user?.avatarUrl || "",
+      kind: payload.kind || "message", text: payload.text || "",
+      attachments: payload.attachment ? [{ id: pendingId, filename: payload.attachment.filename, contentType: payload.attachment.contentType, size: payload.attachment.size }] : [],
+      poll: payload.poll ? { ...payload.poll, options: payload.poll.options.map((text, index) => ({ id: `pending-option-${index}`, text, votes: 0, votedByMe: false })), totalVotes: 0 } : null,
+      reactions: [], createdAt: new Date().toISOString(), recipientStaffIds: [],
       receipts: [], sending: true,
     };
     setError("");
-    setMessages((current) => [optimistic, ...current]);
-    setMessageText("");
-    setMessageKind("message");
-    setShowEmoji(false);
+    setMessages((current) => [...current, optimistic]);
     try {
-      const result = await employeeOpsApi.postMessage(roomAtSend, { text, kind: optimistic.kind });
+      const result = await employeeOpsApi.postMessage(roomAtSend, payload);
       if (roomAtSend === roomId) {
         setMessages((current) => current.map((message) =>
           String(message.id) === pendingId ? result.message : message));
       }
+      return true;
     } catch (e2) {
       setMessages((current) => current.filter((message) => String(message.id) !== pendingId));
-      setMessageText((current) => current || text);
-      setError(e2.message || "Could not send message.");
+      setError(e2.message || "Could not send this message.");
+      return false;
     }
+  };
+  const postMessage = async (e) => {
+    e.preventDefault();
+    const text = messageText.trim();
+    if (!text) return;
+    const saved = await sendTeamPayload({ text, kind: messageKind });
+    if (saved) { setMessageText(""); setMessageKind("message"); setShowEmoji(false); }
+  };
+  const sendChatFile = async (file, asVoice = false) => {
+    if (!file || !roomId) return;
+    if (file.size > 3 * 1024 * 1024) {
+      setError("Team Room attachments are limited to 3 MB each on the current storage setup.");
+      return;
+    }
+    const contentType = String(file.type || "application/octet-stream").split(";")[0].toLowerCase();
+    const allowed = /^(application\\/pdf|application\\/msword|application\\/vnd\\.openxmlformats-officedocument\\.(wordprocessingml\\.document|spreadsheetml\\.sheet|presentationml\\.presentation)|application\\/vnd\\.ms-excel|application\\/vnd\\.ms-powerpoint|text\\/(plain|csv)|image\\/(jpeg|png|webp)|audio\\/(webm|ogg|mpeg|mp4)|video\\/(mp4|webm))$/;
+    if (!allowed.test(contentType)) { setError("This file type is not supported. Choose a document, picture, audio or MP4/WebM video."); return; }
+    try {
+      const data = await fileToBase64(file);
+      await sendTeamPayload({
+        text: asVoice ? "Voice note" : "",
+        kind: asVoice ? "audio" : "attachment",
+        attachment: { filename: file.name || (asVoice ? "voice-note.webm" : "attachment"), contentType, data },
+      });
+    } catch (e) { setError(e.message || "Could not read this file."); }
+  };
+  const handleChatFileChange = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) await sendChatFile(file, false);
+  };
+  const startVoiceRecording = async () => {
+    if (recordingVoice) {
+      recorderRef.current?.stop();
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setError("Voice recording is not supported in this browser. Try a recent Chrome or Edge browser.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const supported = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((type) => MediaRecorder.isTypeSupported?.(type));
+      const recorder = supported ? new MediaRecorder(stream, { mimeType: supported }) : new MediaRecorder(stream);
+      recordedChunksRef.current = [];
+      recorderRef.current = recorder;
+      recorder.ondataavailable = (event) => { if (event.data?.size) recordedChunksRef.current.push(event.data); };
+      recorder.onerror = () => { stream.getTracks().forEach((track) => track.stop()); setRecordingVoice(false); setError("Voice recording failed."); };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        setRecordingVoice(false);
+        const mime = String(recorder.mimeType || "audio/webm").split(";")[0].toLowerCase();
+        const blob = new Blob(recordedChunksRef.current, { type: mime });
+        if (!blob.size) return;
+        const file = new File([blob], `voice-note-${Date.now()}.${mime === "audio/mp4" ? "m4a" : mime === "audio/ogg" ? "ogg" : "webm"}`, { type: mime });
+        await sendChatFile(file, true);
+      };
+      recorder.start();
+      setRecordingVoice(true);
+    } catch (e) {
+      setError(e.message || "Allow microphone access to record a voice note.");
+    }
+  };
+  const submitTeamPoll = async (event) => {
+    event.preventDefault();
+    const question = pollDraft.question.trim();
+    const options = pollDraft.options.map((item) => item.trim()).filter(Boolean);
+    if (!question || options.length < 2) { setError("A poll needs a question and at least two options."); return; }
+    const saved = await sendTeamPayload({ text: "", kind: "poll", poll: { question, options, allowMultiple: pollDraft.allowMultiple } });
+    if (saved) { setPollDraft({ question: "", options: ["", ""], allowMultiple: false }); setPollComposerOpen(false); }
+  };
+  const castPollVote = async (messageId, optionId, allowMultiple) => {
+    const target = messages.find((item) => String(item.id) === String(messageId));
+    if (!target?.poll) return;
+    const currentVotes = (target.poll.options || []).filter((option) => option.votedByMe).map((option) => String(option.id));
+    const selected = currentVotes.includes(String(optionId))
+      ? currentVotes.filter((id) => id !== String(optionId))
+      : allowMultiple ? [...currentVotes, String(optionId)] : [String(optionId)];
+    try {
+      const result = await employeeOpsApi.votePoll(messageId, selected);
+      setMessages((current) => current.map((message) => String(message.id) === String(messageId)
+        ? { ...message, poll: result.poll } : message));
+    } catch (e) { setError(e.message || "Could not submit your poll vote."); }
+  };
+  const reactToMessage = async (messageId, emoji) => {
+    try {
+      const result = await employeeOpsApi.toggleReaction(messageId, emoji);
+      setMessages((current) => current.map((message) => String(message.id) === String(messageId)
+        ? { ...message, reactions: result.reactions || [] } : message));
+    } catch (e) { setError(e.message || "Could not add your reaction."); }
+  };
+  const openTeamAttachment = async (messageId, attachment) => {
+    try {
+      const result = await employeeOpsApi.messageAttachment(messageId, attachment.id);
+      const bytes = Uint8Array.from(atob(result.attachment.data), (char) => char.charCodeAt(0));
+      const blob = new Blob([bytes], { type: result.attachment.contentType });
+      const url = URL.createObjectURL(blob);
+      voiceUrlRef.current.push(url);
+      if (String(attachment.contentType).startsWith("audio/")) {
+        const player = new Audio(url);
+        player.onended = () => { URL.revokeObjectURL(url); voiceUrlRef.current = voiceUrlRef.current.filter((item) => item !== url); };
+        await player.play();
+      } else {
+        const link = document.createElement("a");
+        link.href = url; link.download = attachment.filename || "team-attachment";
+        document.body.appendChild(link); link.click(); link.remove();
+        window.setTimeout(() => { URL.revokeObjectURL(url); voiceUrlRef.current = voiceUrlRef.current.filter((item) => item !== url); }, 30000);
+      }
+    } catch (e) { setError(e.message || "Could not open this attachment."); }
+  };
+  const toggleMessageSelection = (messageId) => setSelectedMessageIds((current) =>
+    current.includes(String(messageId)) ? current.filter((id) => id !== String(messageId)) : [...current, String(messageId)]);
+  const deleteSelectedMessages = async () => {
+    if (!selectedMessageIds.length || !window.confirm(`Delete ${selectedMessageIds.length} selected message(s) for you?`)) return;
+    const ids = [...selectedMessageIds];
+    try {
+      await Promise.all(ids.map((id) => employeeOpsApi.deleteMessage(id, "me")));
+      setMessages((current) => current.filter((message) => !ids.includes(String(message.id))));
+      setSelectedMessageIds([]);
+    } catch (e) { setError(e.message || "Could not delete the selected messages."); }
   };
   const createTeamRoom = async (e) => {
     e.preventDefault();
@@ -512,50 +660,116 @@ export default function AgentOperationsPage() {
               </div>
             </section>
           )}
-          <div className="flex min-h-[350px] flex-col gap-3 rounded-2xl bg-[#f7f5fa] p-4">
-            {!messages.length ? <div className="m-auto text-center"><MessageCircle className="mx-auto h-9 w-9 text-[#a99bc9]"/><p className="mt-3 font-semibold text-ink">Start the team conversation</p><p className="mt-1 text-sm text-ink-muted">Shared messages will be visible to this group's members.</p></div> : messages.map((m) => {
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e8e2f1] bg-white px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex -space-x-3">
+                {(selectedRoom?.memberProfiles || []).slice(0, 4).map((member) => <TeamAvatar key={member.id} name={member.name} src={member.avatarUrl} size="h-9 w-9 ring-2 ring-white"/>)}
+                {!selectedRoom?.memberProfiles?.length && <TeamAvatar name={user?.name} src={user?.avatarUrl} size="h-9 w-9 ring-2 ring-white"/>}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-semibold text-[#30224b]">{selectedRoom?.name || "AFSANA Team"}</div>
+                <div className="text-xs text-ink-muted">{selectedRoom?.members || 0} members · Team conversation</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" disabled title="Group calling needs a production call provider to be connected." className={secondary + " py-2 opacity-50"}><Phone className="h-4 w-4"/></button>
+              <button type="button" disabled title="Group video calling needs a production call provider to be connected." className={secondary + " py-2 opacity-50"}><Video className="h-4 w-4"/></button>
+            </div>
+          </div>
+          {selectedMessageIds.length > 0 && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#d9cbed] bg-[#f4eff9] px-3 py-2">
+            <span className="mr-auto text-sm font-semibold text-[#473563]">{selectedMessageIds.length} selected</span>
+            {selectedMessageIds.length === 1 && messages.find((message) => String(message.id) === selectedMessageIds[0] && String(message.authorStaffId) === String(user?.staffId))
+              && <button type="button" className={secondary + " py-2"} onClick={() => openMessageInfo(selectedMessageIds[0])}>Info</button>}
+            <button type="button" className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-3 py-2 text-sm font-semibold text-white" onClick={deleteSelectedMessages}><Trash2 className="h-4 w-4"/>Delete</button>
+            <button type="button" className={secondary + " py-2"} onClick={() => setSelectedMessageIds([])}>Cancel</button>
+          </div>}
+          <div className="flex min-h-[430px] max-h-[70vh] flex-col gap-3 overflow-y-auto rounded-2xl border border-[#eee8df] bg-[#f6f2eb] p-3 sm:p-5" style={{ backgroundImage: "radial-gradient(#e8e1d8 0.7px, transparent 0.7px)", backgroundSize: "16px 16px" }}>
+            {!messages.length ? <div className="m-auto max-w-sm rounded-2xl bg-white/90 p-6 text-center shadow-sm"><MessageCircle className="mx-auto h-9 w-9 text-[#8b78cb]"/><p className="mt-3 font-semibold text-[#30224b]">Start the team conversation</p><p className="mt-1 text-sm text-ink-muted">Messages, voice notes, documents and polls will appear here.</p></div> : messages.map((m) => {
               const own = String(m.authorStaffId || "") === String(user?.staffId || "");
               const recipients = (m.recipientStaffIds || []).filter((id) => String(id) !== String(m.authorStaffId));
               const receiptMap = new Map((m.receipts || []).map((receipt) => [String(receipt.staffId), receipt]));
               const deliveredAll = recipients.length > 0 && recipients.every((id) => !!receiptMap.get(String(id))?.deliveredAt);
               const readAll = recipients.length > 0 && recipients.every((id) => !!receiptMap.get(String(id))?.readAt);
-              return <div key={m.id} className={`max-w-[92%] rounded-2xl border border-[#e8e2f1] bg-white p-3 shadow-sm sm:max-w-[75%] ${own ? "self-end" : "self-start"}`}>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <strong className="text-[#473563]">{m.authorName}</strong>
-                  <span className="rounded-full bg-[#f1edfb] px-2 py-0.5 text-[#7157b5]">{m.kind === "note" ? "Shared note" : m.kind === "announcement" ? "Announcement" : "Message"}</span>
-                  <span className="text-ink-muted">{date(m.createdAt)}</span>
-                  {m.editedAt && <span className="text-ink-muted">Edited</span>}
-                  {m.pinned && <span className="rounded-full bg-[#f1edfb] px-2 py-0.5 text-[#7157b5]">Pinned</span>}
-                </div>
-                {m.deletedForEveryone
-                  ? <p className="mt-2 text-sm italic text-ink-muted">This message was deleted.</p>
-                  : editingMessage?.id === m.id
-                    ? <form onSubmit={saveEditedMessage} className="mt-2 space-y-2">
-                        <textarea rows="3" className={inputClass} value={editingMessage.text} onChange={(event) => setEditingMessage((current) => ({ ...current, text: event.target.value }))}/>
-                        <div className="flex gap-2"><button className={primary} type="submit">Save edit</button><button className={secondary} type="button" onClick={() => setEditingMessage(null)}>Cancel</button></div>
-                      </form>
-                    : <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink">{m.text}</p>}
-                <div className="mt-2 flex flex-wrap items-center gap-3">
-                  {own && <span title={readAll ? "Read by everyone" : deliveredAll ? "Delivered to everyone" : m.sending ? "Sending" : "Sent"} className={`text-sm font-semibold ${readAll ? "text-sky-600" : "text-slate-400"}`}>{m.sending ? "◷" : readAll || deliveredAll ? "✓✓" : "✓"}</span>}
-                  {own && <button type="button" className="text-xs font-semibold text-[#7157b5]" onClick={() => openMessageInfo(m.id)}>Info</button>}
-                  {permissions.pinTeam && <button type="button" className="text-xs font-semibold text-[#7157b5]" onClick={() => pinMessage(m.id, !m.pinned)}>{m.pinned ? "Unpin" : "Pin"}</button>}
-                  {own && !m.deletedForEveryone && <button type="button" className="text-xs font-semibold text-[#7157b5]" onClick={() => setEditingMessage({ id: m.id, text: m.text || "" })}>Edit</button>}
-                  <button type="button" className="text-xs font-semibold text-rose-600" onClick={() => deleteMessage(m, "me")}>Delete for me</button>
-                  {own && !m.deletedForEveryone && <button type="button" className="text-xs font-semibold text-rose-600" onClick={() => deleteMessage(m, "everyone")}>Delete for everyone</button>}
-                </div>
+              const selected = selectedMessageIds.includes(String(m.id));
+              return <div key={m.id} className={`flex max-w-full items-end gap-2 ${own ? "flex-row-reverse self-end" : "self-start"}`}>
+                {!own && <TeamAvatar name={m.authorName} src={m.authorAvatarUrl} size="h-8 w-8"/>}
+                <article className={`min-w-0 max-w-[88%] rounded-2xl border px-3 py-2 shadow-sm sm:max-w-[78%] ${own ? "rounded-br-sm border-[#c8eac4] bg-[#dcf8d6]" : "rounded-bl-sm border-[#ebe6df] bg-white"} ${selected ? "ring-2 ring-[#8b78cb]" : ""}`}>
+                  {!own && <div className="mb-1 text-xs font-bold text-[#4b70b6]">{m.authorName}</div>}
+                  <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] text-[#77736f]">
+                    {m.kind !== "message" && <span className="font-semibold text-[#7157b5]">{m.kind === "note" ? "Shared note" : m.kind === "announcement" ? "Announcement" : m.kind === "poll" ? "Poll" : m.kind === "audio" ? "Voice note" : "Attachment"}</span>}
+                    {m.editedAt && <span>Edited</span>}
+                    {m.pinned && <span className="text-[#7157b5]">Pinned</span>}
+                  </div>
+                  {m.deletedForEveryone
+                    ? <p className="text-sm italic text-[#77736f]">This message was deleted.</p>
+                    : editingMessage?.id === m.id
+                      ? <form onSubmit={saveEditedMessage} className="space-y-2">
+                          <textarea rows="3" className={inputClass} value={editingMessage.text} onChange={(event) => setEditingMessage((current) => ({ ...current, text: event.target.value }))}/>
+                          <div className="flex gap-2"><button className={primary} type="submit">Save</button><button className={secondary} type="button" onClick={() => setEditingMessage(null)}>Cancel</button></div>
+                        </form>
+                      : <>
+                        {m.text && <p className="whitespace-pre-wrap break-words text-sm leading-6 text-[#252421]">{m.text}</p>}
+                        {(m.attachments || []).map((attachment) => <div key={attachment.id} className="mt-2 flex min-w-[210px] items-center gap-3 rounded-xl border border-black/5 bg-white/70 p-3">
+                          <span className="rounded-lg bg-[#eee8f5] p-2 text-[#594477]">{String(attachment.contentType).startsWith("image/") ? <ImageIcon className="h-5 w-5"/> : String(attachment.contentType).startsWith("audio/") ? <Mic className="h-5 w-5"/> : <FileText className="h-5 w-5"/>}</span>
+                          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-[#30224b]">{attachment.filename}</span><span className="text-xs text-ink-muted">{(attachment.size / 1024).toFixed(0)} KB</span></span>
+                          <button type="button" className="rounded-lg p-2 text-[#7157b5] hover:bg-[#f3eff8]" title={String(attachment.contentType).startsWith("audio/") ? "Play voice note" : "Download file"} onClick={() => openTeamAttachment(m.id, attachment)}>{String(attachment.contentType).startsWith("audio/") ? <Mic className="h-4 w-4"/> : <Download className="h-4 w-4"/>}</button>
+                        </div>)}
+                        {m.poll && <div className="mt-2 min-w-[220px] rounded-xl border border-[#e7e0ee] bg-white/90 p-3">
+                          <div className="mb-2 flex items-center gap-2 font-semibold text-[#30224b]"><BarChart3 className="h-4 w-4"/> {m.poll.question}</div>
+                          {(m.poll.options || []).map((option) => {
+                            const total = Number(m.poll.totalVotes || 0);
+                            const percent = total ? Math.round(Number(option.votes || 0) / total * 100) : 0;
+                            return <button key={option.id} type="button" className={`mb-2 block w-full rounded-lg border px-3 py-2 text-left text-sm ${option.votedByMe ? "border-[#7157b5] bg-[#f3eff8]" : "border-[#e8e2ef] bg-white"}`} onClick={() => castPollVote(m.id, option.id, !!m.poll.allowMultiple)}>
+                              <span className="flex items-center justify-between gap-2"><span>{option.votedByMe ? "✓ " : ""}{option.text}</span><span className="text-xs text-ink-muted">{percent}% · {option.votes}</span></span>
+                              <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#eeeaf2]"><span className="block h-full rounded-full bg-[#8b78cb]" style={{ width: `${percent}%` }}/></span>
+                            </button>;
+                          })}
+                          <div className="text-[11px] text-ink-muted">{m.poll.totalVotes || 0} votes {m.poll.allowMultiple ? "· multiple choices allowed" : ""}</div>
+                        </div>}
+                      </>}
+                  {(m.reactions || []).length > 0 && <div className="mt-2 flex flex-wrap gap-1">{TEAM_REACTIONS.filter((emoji) => m.reactions.some((reaction) => reaction.emoji === emoji)).map((emoji) => <button key={emoji} type="button" className="rounded-full border border-[#e6dfee] bg-white px-2 py-0.5 text-xs" onClick={() => reactToMessage(m.id, emoji)}>{emoji} {m.reactions.filter((reaction) => reaction.emoji === emoji).length}</button>)}</div>}
+                  <div className="mt-1 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[11px] text-[#77736f]">
+                    {own && <span title={readAll ? "Read by everyone" : deliveredAll ? "Delivered to everyone" : m.sending ? "Sending" : "Sent"} className={readAll ? "font-bold text-sky-600" : ""}>{m.sending ? "◷" : readAll || deliveredAll ? "✓✓" : "✓"}</span>}
+                    <span>{new Date(m.createdAt).toLocaleTimeString("en-PK", { hour: "2-digit", minute: "2-digit" })}</span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-black/5 pt-2">
+                    <button type="button" className="text-[11px] font-semibold text-[#7157b5]" onClick={() => toggleMessageSelection(m.id)}>{selected ? "Selected" : "Select"}</button>
+                    {own && <button type="button" className="text-[11px] font-semibold text-[#7157b5]" onClick={() => openMessageInfo(m.id)}>Info</button>}
+                    {permissions.pinTeam && <button type="button" className="text-[11px] font-semibold text-[#7157b5]" onClick={() => pinMessage(m.id, !m.pinned)}>{m.pinned ? "Unpin" : "Pin"}</button>}
+                    {own && !m.deletedForEveryone && m.kind !== "poll" && <button type="button" className="text-[11px] font-semibold text-[#7157b5]" onClick={() => setEditingMessage({ id: m.id, text: m.text || "" })}>Edit</button>}
+                    <button type="button" className="text-[11px] font-semibold text-rose-600" onClick={() => deleteMessage(m, "me")}>Delete</button>
+                    <div className="ml-auto flex items-center gap-1">
+                      {TEAM_REACTIONS.slice(0, 4).map((emoji) => <button key={emoji} type="button" title={`React ${emoji}`} className="rounded-md px-1 text-sm hover:bg-white/80" onClick={() => reactToMessage(m.id, emoji)}>{emoji}</button>)}
+                    </div>
+                  </div>
+                  {own && !m.deletedForEveryone && <button type="button" className="mt-1 text-[11px] font-semibold text-rose-600" onClick={() => deleteMessage(m, "everyone")}>Delete for everyone</button>}
+                </article>
               </div>;
             })}
           </div>
-          {permissions.postTeam && <div className="space-y-2">
+          {permissions.postTeam && <div className="space-y-3 rounded-2xl border border-[#e8e2f1] bg-white p-3">
             <div className="flex flex-wrap items-center gap-2">
               <select className={inputClass + " sm:w-44"} value={messageKind} onChange={(e) => setMessageKind(e.target.value)}><option value="message">Message</option><option value="note">Shared note</option><option value="announcement">Announcement</option></select>
-              <button type="button" className={secondary + " py-2"} onClick={() => setShowEmoji((value) => !value)}>😊 Emoji</button>
+              <button type="button" className={secondary + " py-2"} onClick={() => setShowEmoji((value) => !value)}><Smile className="h-4 w-4"/> Emoji</button>
+              <button type="button" className={secondary + " py-2"} onClick={() => fileInputRef.current?.click()}><Paperclip className="h-4 w-4"/> Document</button>
+              <input ref={fileInputRef} type="file" className="hidden" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,image/jpeg,image/png,image/webp,audio/*,video/mp4,video/webm" onChange={handleChatFileChange}/>
+              <button type="button" className={secondary + " py-2"} onClick={() => setPollComposerOpen((value) => !value)}><BarChart3 className="h-4 w-4"/> Poll</button>
+              <button type="button" className={recordingVoice ? "inline-flex items-center gap-2 rounded-xl bg-rose-600 px-3 py-2 text-sm font-semibold text-white" : secondary + " py-2"} onClick={startVoiceRecording}><Mic className="h-4 w-4"/>{recordingVoice ? "Stop & send voice" : "Voice note"}</button>
             </div>
+            {recordingVoice && <p className="text-xs font-semibold text-rose-600">● Recording… tap “Stop & send voice” when finished.</p>}
             {showEmoji && <div className="flex flex-wrap gap-1 rounded-xl border border-border bg-surface p-3">{TEAM_EMOJIS.map((emoji) => <button key={emoji} type="button" className="rounded-lg p-2 text-xl hover:bg-bg" onClick={() => setMessageText((value) => value + emoji)}>{emoji}</button>)}</div>}
-            <form onSubmit={postMessage} className="flex flex-col gap-2 sm:flex-row">
-              <textarea required rows="2" className={inputClass + " min-h-[56px] flex-1 resize-y"} placeholder="Write a message or shared note…" value={messageText} onChange={(e) => setMessageText(e.target.value)}/>
-              <button className={primary} disabled={!roomId || !messageText.trim()}><Send className="h-4 w-4"/>Send</button>
+            {pollComposerOpen && <form onSubmit={submitTeamPoll} className="space-y-3 rounded-xl border border-[#e8e2f1] bg-[#faf8fc] p-3">
+              <div className="font-semibold text-[#30224b]">Create a group poll</div>
+              <input required maxLength="240" className={inputClass} placeholder="Ask a question…" value={pollDraft.question} onChange={(e) => setPollDraft((old) => ({ ...old, question: e.target.value }))}/>
+              {pollDraft.options.map((option, index) => <div key={index} className="flex gap-2"><input maxLength="100" className={inputClass} placeholder={`Option ${index + 1}`} value={option} onChange={(e) => setPollDraft((old) => ({ ...old, options: old.options.map((value, i) => i === index ? e.target.value : value) }))}/>{pollDraft.options.length > 2 && <button type="button" className={secondary} onClick={() => setPollDraft((old) => ({ ...old, options: old.options.filter((_, i) => i !== index) }))}>×</button>}</div>)}
+              <div className="flex flex-wrap items-center justify-between gap-2"><button type="button" className={secondary + " py-2"} disabled={pollDraft.options.length >= 8} onClick={() => setPollDraft((old) => ({ ...old, options: [...old.options, ""] }))}>Add option</button><label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" checked={pollDraft.allowMultiple} onChange={(e) => setPollDraft((old) => ({ ...old, allowMultiple: e.target.checked }))}/>Allow multiple answers</label></div>
+              <div className="flex justify-end gap-2"><button type="button" className={secondary} onClick={() => setPollComposerOpen(false)}>Cancel</button><button className={primary} disabled={!pollDraft.question.trim() || pollDraft.options.filter((value) => value.trim()).length < 2}>Create poll</button></div>
+            </form>}
+            <form onSubmit={postMessage} className="flex items-end gap-2">
+              <textarea rows="2" className={inputClass + " min-h-[52px] flex-1 resize-y"} placeholder="Type a message…" value={messageText} onChange={(e) => setMessageText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}/>
+              <button className={primary + " h-[48px]"} disabled={!roomId || !messageText.trim()}><Send className="h-4 w-4"/>Send</button>
             </form>
+            <p className="text-[11px] text-ink-muted">Files up to 3 MB · Documents, photos and voice notes stay inside the selected private group.</p>
           </div>}
         </div>
       )}
@@ -567,7 +781,7 @@ export default function AgentOperationsPage() {
             <div className="flex gap-4 text-sm"><span><strong>{messageInfo.deliveredCount || 0}</strong> delivered</span><span className="text-sky-600"><strong>{messageInfo.readCount || 0}</strong> read</span></div>
             <div className="max-h-80 space-y-2 overflow-y-auto">
               {(messageInfo.recipients || []).map((person) => <div key={person.staffId} className="rounded-xl border border-border bg-bg p-3">
-                <div className="font-medium text-ink">{person.name}</div>
+                <div className="flex items-center gap-2"><TeamAvatar name={person.name} src={person.avatarUrl} size="h-8 w-8"/><span className="font-medium text-ink">{person.name}</span></div>
                 <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">
                   <span className={person.deliveredAt ? "text-ink" : "text-ink-muted"}>✓✓ Delivered {person.deliveredAt ? dateTime(person.deliveredAt) : "—"}</span>
                   <span className={person.readAt ? "font-semibold text-sky-600" : "text-ink-muted"}>✓✓ Read {person.readAt ? dateTime(person.readAt) : "—"}</span>
