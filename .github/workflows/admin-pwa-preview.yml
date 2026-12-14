@@ -17,6 +17,7 @@ on:
       - "cloudflare/api/inventory/**"
       - "services/inventoryService.js"
       - "validation/schemas.js"
+      - "tests/offlineInventoryThresholdService.test.js"
       - "src/hooks/useApi.js"
       - "public/admin-app/**"
       - "cloudflare/wrangler.toml"
