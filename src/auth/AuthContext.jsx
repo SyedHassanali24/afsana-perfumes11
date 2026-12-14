@@ -3,6 +3,7 @@ import { authApi } from '../services';
 import { clearApiCache } from '../services/api';
 import { can as canFn } from './permissions';
 import { clearOfflineAccount, isAdminPwaRuntime, loadOfflineAuthSnapshot, saveOfflineAuthSnapshot, setActiveOfflineUser } from '../offline/adminOfflineStore';
+import { syncPendingOfflineMutations } from '../offline/adminOfflineSync';
 
 const AuthContext = createContext(null);
 
@@ -49,6 +50,9 @@ export function AuthProvider({ children }) {
         }
       }
       setState({ status: 'authed', user, permissions, mustChangePassword: !!mustChangePassword, isOffline: false });
+      if (isAdminPwaRuntime() && !mustChangePassword && accountId) {
+        void syncPendingOfflineMutations(accountId).catch(() => {});
+      }
     } catch (error) {
       if (isAdminPwaRuntime() && (typeof navigator !== 'undefined' && navigator.onLine === false || error?.code === 'NETWORK')) {
         const snapshot = await loadOfflineAuthSnapshot().catch(() => null);
