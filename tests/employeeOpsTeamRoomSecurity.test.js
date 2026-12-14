@@ -432,3 +432,17 @@ test('Team Room reactions are limited to an active group member and toggle per m
   assert.equal(second.reactions.length, 0);
   await assert.rejects(() => Ops.toggleTeamMessageReaction(context('assigned', { _id: new mongoose.Types.ObjectId(), name: 'Intruder' }), messageId, { emoji: '❤️' }), /not a member/i);
 });
+
+
+test('Team Room administrators with all-scope edit permission can delete another member message for everyone', async () => {
+  state.defaultRoom.members = [ownId, otherId];
+  await Ops.postTeamMessage(context('assigned'), state.defaultRoom._id, { kind: 'message', text: 'Moderator removal' });
+  const messageId = state.messageRows[0]._id;
+  const moderator = context('assigned', { _id: otherId, name: 'Moderator' });
+  moderator.perms.can = (module, action) => module === 'teamRoom' && action === 'edit'
+    ? [{ kind: 'all', values: [] }]
+    : null;
+  const result = await Ops.deleteTeamMessage(moderator, messageId, { scope: 'everyone' });
+  assert.equal(result.message.deletedForEveryone, true);
+  assert.equal(state.messageRows[0].deletedForEveryone, true);
+});
