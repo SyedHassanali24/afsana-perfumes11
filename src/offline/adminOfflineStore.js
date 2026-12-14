@@ -127,6 +127,7 @@ export async function saveOfflineAuthSnapshot({ user, permissions, mustChangePas
     savedAt: Date.now(),
   });
   activeAccountId = accountId;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("afsana:offline-auth-saved"));
   return true;
 }
 
