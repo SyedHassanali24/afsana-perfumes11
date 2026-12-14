@@ -106,7 +106,9 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (email, password, turnstileToken) => {
     clearApiCache();
     if (isAdminPwaRuntime()) {
-      await clearOfflineAccount().catch(() => {});
+      // Pause use of the previous local identity during sign-in, but retain its
+      // queued operations until the newly authenticated account is known.
+      // saveOfflineAuthSnapshot removes the prior account only when identity changes.
       setActiveOfflineUser(null);
     }
     if (DEMO_ADMIN && email.toLowerCase() === DEMO_USER.email && password === 'AfsanaDemo123!') {
