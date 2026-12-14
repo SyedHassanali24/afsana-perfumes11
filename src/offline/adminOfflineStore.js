@@ -1,11 +1,14 @@
 const DB_NAME = "afsana-admin-offline-v1";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const META_STORE = "meta";
 const SNAPSHOT_STORE = "snapshots";
+const OUTBOX_STORE = "outbox";
 const AUTH_KEY = "last-auth";
 const AUTH_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 const SNAPSHOT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_SNAPSHOTS_PER_ACCOUNT = 60;
+const MAX_PENDING_MUTATIONS_PER_ACCOUNT = 60;
+const MAX_OUTBOX_RECORDS_PER_ACCOUNT = 100;
 
 let databasePromise = null;
 let activeAccountId = null;
@@ -39,6 +42,7 @@ function openDatabase() {
       const db = request.result;
       if (!db.objectStoreNames.contains(META_STORE)) db.createObjectStore(META_STORE, { keyPath: "key" });
       if (!db.objectStoreNames.contains(SNAPSHOT_STORE)) db.createObjectStore(SNAPSHOT_STORE, { keyPath: "key" });
+      if (!db.objectStoreNames.contains(OUTBOX_STORE)) db.createObjectStore(OUTBOX_STORE, { keyPath: "key" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error("Could not open offline storage."));
@@ -72,6 +76,137 @@ function writeRecord(storeName, record) {
     tx.onerror = () => reject(tx.error || new Error("Offline storage write failed."));
     tx.onabort = () => reject(tx.error || new Error("Offline storage write was aborted."));
   }));
+}
+
+
+function emitOfflineSyncChange() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("afsana:offline-sync-queue-changed"));
+}
+
+function readAllRecords(storeName) {
+  return openDatabase().then((db) => new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, "readonly");
+    const request = tx.objectStore(storeName).getAll();
+    let rows = [];
+    request.onsuccess = () => { rows = request.result || []; };
+    request.onerror = () => reject(request.error || new Error("Offline storage read failed."));
+    tx.oncomplete = () => resolve(rows);
+    tx.onerror = () => reject(tx.error || new Error("Offline storage read failed."));
+    tx.onabort = () => reject(tx.error || new Error("Offline storage read was aborted."));
+  }));
+}
+
+async function removeOutboxForAccount(accountId) {
+  if (!accountId) return;
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(OUTBOX_STORE, "readwrite");
+    const store = tx.objectStore(OUTBOX_STORE);
+    const request = store.getAll();
+    request.onsuccess = () => {
+      (request.result || []).filter((item) => item.accountId === String(accountId))
+        .forEach((item) => store.delete(item.key));
+    };
+    request.onerror = () => reject(request.error || new Error("Could not clear offline changes."));
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error || new Error("Could not clear offline changes."));
+    tx.onabort = () => reject(tx.error || new Error("Offline change cleanup was aborted."));
+  });
+}
+
+export async function queueOfflineThreshold({ variantId, lowStockThreshold, expectedUpdatedAt, idempotencyKey } = {}) {
+  if (!isAdminPwaRuntime() || !activeAccountId) throw new Error("An active Admin PWA account is required for offline changes.");
+  const id = String(variantId || "");
+  const key = String(idempotencyKey || "");
+  const version = expectedUpdatedAt instanceof Date ? expectedUpdatedAt.toISOString() : String(expectedUpdatedAt || "");
+  if (!/^[a-f0-9]{24}$/i.test(id)) throw new Error("A valid inventory variant is required.");
+  if (!Number.isInteger(lowStockThreshold) || lowStockThreshold < 0 || lowStockThreshold > 100000) throw new Error("Enter a valid low-stock alert level.");
+  if (!Number.isFinite(Date.parse(version))) throw new Error("Refresh inventory online once before editing this alert offline.");
+  if (!/^[A-Za-z0-9._:-]{8,128}$/.test(key)) throw new Error("A valid sync request key is required.");
+
+  const existing = await readRecord(OUTBOX_STORE, key).catch(() => null);
+  if (existing) return { queued: true, status: existing.status, key };
+
+  const records = (await readAllRecords(OUTBOX_STORE).catch(() => []))
+    .filter((item) => item.accountId === activeAccountId);
+  const pendingCount = records.filter((item) => ["pending", "syncing"].includes(item.status)).length;
+  if (pendingCount >= MAX_PENDING_MUTATIONS_PER_ACCOUNT) {
+    throw new Error("Offline sync queue is full. Reconnect and sync before adding another change.");
+  }
+
+  const record = {
+    key,
+    accountId: activeAccountId,
+    kind: "inventory.threshold",
+    variantId: id,
+    lowStockThreshold,
+    expectedUpdatedAt: new Date(version).toISOString(),
+    idempotencyKey: key,
+    status: "pending",
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    error: "",
+  };
+  await writeRecord(OUTBOX_STORE, record);
+  await pruneOutbox(activeAccountId);
+  emitOfflineSyncChange();
+  return { queued: true, status: "pending", key };
+}
+
+async function pruneOutbox(accountId) {
+  const all = (await readAllRecords(OUTBOX_STORE).catch(() => []))
+    .filter((item) => item.accountId === String(accountId));
+  if (all.length <= MAX_OUTBOX_RECORDS_PER_ACCOUNT) return;
+  const removable = all
+    .filter((item) => ["synced", "failed", "conflict"].includes(item.status))
+    .sort((a, b) => Number(a.updatedAt || a.createdAt) - Number(b.updatedAt || b.createdAt));
+  const removeCount = all.length - MAX_OUTBOX_RECORDS_PER_ACCOUNT;
+  const db = await openDatabase();
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(OUTBOX_STORE, "readwrite");
+    removable.slice(0, removeCount).forEach((item) => tx.objectStore(OUTBOX_STORE).delete(item.key));
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error("Could not prune offline changes."));
+    tx.onabort = () => reject(tx.error || new Error("Offline change pruning was aborted."));
+  });
+}
+
+export async function getPendingOfflineMutations(accountId = activeAccountId) {
+  if (!accountId) return [];
+  return (await readAllRecords(OUTBOX_STORE).catch(() => []))
+    .filter((item) => item.accountId === String(accountId) && ["pending", "syncing"].includes(item.status))
+    .sort((a, b) => Number(a.createdAt) - Number(b.createdAt));
+}
+
+export async function updateOfflineMutation(key, patch = {}) {
+  const record = await readRecord(OUTBOX_STORE, String(key)).catch(() => null);
+  if (!record || record.accountId !== activeAccountId) return false;
+  const allowed = ["pending", "syncing", "synced", "conflict", "failed"];
+  const status = allowed.includes(patch.status) ? patch.status : record.status;
+  const updated = {
+    ...record,
+    status,
+    updatedAt: Date.now(),
+    ...(patch.error !== undefined ? { error: String(patch.error).slice(0, 180) } : {}),
+    ...(patch.syncedAt ? { syncedAt: Number(patch.syncedAt) } : {}),
+    ...(patch.serverUpdatedAt ? { serverUpdatedAt: String(patch.serverUpdatedAt) } : {}),
+  };
+  await writeRecord(OUTBOX_STORE, updated);
+  emitOfflineSyncChange();
+  return true;
+}
+
+export async function getOfflineSyncSummary(accountId = activeAccountId) {
+  const summary = { pending: 0, syncing: 0, synced: 0, conflict: 0, failed: 0, lastSyncedAt: null };
+  if (!accountId) return summary;
+  const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const records = (await readAllRecords(OUTBOX_STORE).catch(() => []))
+    .filter((item) => item.accountId === String(accountId) && Number(item.updatedAt || item.createdAt) >= cutoff);
+  for (const item of records) {
+    if (Object.prototype.hasOwnProperty.call(summary, item.status) && typeof summary[item.status] === "number") summary[item.status] += 1;
+    if (item.status === "synced") summary.lastSyncedAt = Math.max(summary.lastSyncedAt || 0, Number(item.syncedAt || item.updatedAt || 0));
+  }
+  return summary;
 }
 
 async function removeSnapshotsForAccount(accountId) {
@@ -235,7 +370,10 @@ export async function clearOfflineAccount(accountId) {
     : [...new Set([activeAccountId, auth?.accountId].filter(Boolean).map(String))];
   if (!targets.length) return false;
 
-  for (const target of targets) await removeSnapshotsForAccount(target).catch(() => {});
+  for (const target of targets) {
+    await removeSnapshotsForAccount(target).catch(() => {});
+    await removeOutboxForAccount(target).catch(() => {});
+  }
   if (auth?.accountId && targets.includes(String(auth.accountId))) {
     const db = await openDatabase().catch(() => null);
     if (db) {
@@ -249,5 +387,7 @@ export async function clearOfflineAccount(accountId) {
     }
   }
   if (activeAccountId && targets.includes(String(activeAccountId))) activeAccountId = null;
+  emitOfflineSyncChange();
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("afsana:offline-cache-cleared"));
   return true;
 }
