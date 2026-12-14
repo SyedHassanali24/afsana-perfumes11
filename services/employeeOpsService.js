@@ -655,8 +655,15 @@ async function listTeamDirectory(ctx) {
   const filter = { isDeleted: false, status: 'Active', ...(staffId ? { _id: staffId } : {}) };
   const active = await Staff.find(filter).populate('roleId').sort({ name: 1 }).limit(500).lean();
   const { resolve } = require('../middleware/permissions');
-  const employees = active.filter((staff) => resolve({ role: staff.roleId, staff }).can('teamRoom', 'view'))
-    .map((staff) => ({ id: staff._id, name: staff.name, role: staff.roleId?.name || '' }));
+  // Show the scoped active directory to team managers, but keep members without
+  // Team Room view permission visibly ineligible. The create endpoint re-checks
+  // this permission, so the directory can never grant access by itself.
+  const employees = active.map((staff) => ({
+    id: staff._id,
+    name: staff.name,
+    role: staff.roleId?.name || '',
+    canJoin: !!resolve({ role: staff.roleId, staff }).can('teamRoom', 'view'),
+  }));
   return { employees };
 }
 
