@@ -135,6 +135,13 @@ test('assigned Team Room directory returns only the linked employee', async () =
   assert.deepEqual(result.employees.map((employee) => employee.name), ['Own employee']);
 });
 
+test('all-scope Team Room directory shows active employees and marks members who still need view access', async () => {
+  state.staffRows = [staffRow(ownId, 'Enabled employee'), staffRow(otherId, 'View disabled employee', false)];
+  const result = await Ops.listTeamDirectory(context('all', null));
+  assert.deepEqual(result.employees.map((employee) => employee.name), ['Enabled employee', 'View disabled employee']);
+  assert.deepEqual(result.employees.map((employee) => employee.canJoin), [true, false]);
+});
+
 test('assigned-scope employee cannot add a different employee to a Team Room', async () => {
   state.createdRoom = null;
   state.staffRows = [staffRow(ownId, 'Own employee'), staffRow(otherId, 'Other employee')];
