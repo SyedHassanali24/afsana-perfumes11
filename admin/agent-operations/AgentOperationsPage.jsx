@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeDollarSign, Boxes,
-  Building2, Check, Clock3, FileBarChart, MessageCircle, Package, PackagePlus,
-  Camera, Download, Plus, RefreshCw, Send, ShieldCheck, ShoppingBag, Store, Users, Wallet, X,
+  Building2, Clock3, MessageCircle, Camera, Download, Plus, RefreshCw, Send,
+  Store, Users, X,
 } from "lucide-react";
 import { useAuth } from "../../src/auth/AuthContext";
 import { employeeOpsApi } from "../../src/services";
