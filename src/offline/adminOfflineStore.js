@@ -228,12 +228,15 @@ export async function getOfflineCacheStatus() {
   });
 }
 
-export async function clearOfflineAccount(accountId = activeAccountId) {
-  if (!accountId) return false;
-  const normalized = String(accountId);
-  await removeSnapshotsForAccount(normalized).catch(() => {});
+export async function clearOfflineAccount(accountId) {
   const auth = await readRecord(META_STORE, AUTH_KEY).catch(() => null);
-  if (auth?.accountId === normalized) {
+  const targets = accountId
+    ? [String(accountId)]
+    : [...new Set([activeAccountId, auth?.accountId].filter(Boolean).map(String))];
+  if (!targets.length) return false;
+
+  for (const target of targets) await removeSnapshotsForAccount(target).catch(() => {});
+  if (auth?.accountId && targets.includes(String(auth.accountId))) {
     const db = await openDatabase().catch(() => null);
     if (db) {
       await new Promise((resolve) => {
@@ -245,6 +248,6 @@ export async function clearOfflineAccount(accountId = activeAccountId) {
       });
     }
   }
-  if (activeAccountId === normalized) activeAccountId = null;
+  if (activeAccountId && targets.includes(String(activeAccountId))) activeAccountId = null;
   return true;
 }
