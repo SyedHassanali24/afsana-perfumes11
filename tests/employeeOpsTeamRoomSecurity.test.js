@@ -319,6 +319,7 @@ test('opening a room records delivery and focused reading for each recipient', a
 
 test('message info returns recipient names with delivery and read timestamps', async () => {
   state.defaultRoom.members = [ownId, otherId];
+  state.staffRows = [staffRow(ownId, 'Owner'), staffRow(otherId, 'Reader')];
   await Ops.postTeamMessage(context('assigned'), state.defaultRoom._id, { kind: 'message', text: 'Receipt detail' });
   const reader = context('assigned');
   reader.staff = { _id: otherId, name: 'Reader' };
