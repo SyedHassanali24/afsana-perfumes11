@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Building2, Clock3, MessageCircle, Camera, Download, Plus, RefreshCw, Send,
   Store, Users, X, Paperclip, Mic, MicOff, FileText, Image as ImageIcon,
-  Trash2, CheckSquare, Square, BarChart3, Video, Phone, Smile,
+  Trash2, BarChart3, Video, Phone, Smile,
 } from "lucide-react";
 import { useAuth } from "../../src/auth/AuthContext";
 import { employeeOpsApi } from "../../src/services";
@@ -22,7 +22,7 @@ const fileToBase64 = (file) => new Promise((resolve, reject) => {
   reader.readAsDataURL(file);
 });
 function TeamAvatar({ name, src, size = "h-9 w-9" }) {
-  const initials = String(name || "A").trim().split(/\\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  const initials = String(name || "A").trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   return <span className={` ${size} inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e9e2f2] text-xs font-bold text-[#58436f]`}>
     {src ? <img src={src} alt={name || "Team member"} className="h-full w-full object-cover" loading="lazy"/> : initials}
   </span>;
@@ -357,7 +357,7 @@ export default function AgentOperationsPage() {
       return;
     }
     const contentType = String(file.type || "application/octet-stream").split(";")[0].toLowerCase();
-    const allowed = /^(application\\/pdf|application\\/msword|application\\/vnd\\.openxmlformats-officedocument\\.(wordprocessingml\\.document|spreadsheetml\\.sheet|presentationml\\.presentation)|application\\/vnd\\.ms-excel|application\\/vnd\\.ms-powerpoint|text\\/(plain|csv)|image\\/(jpeg|png|webp)|audio\\/(webm|ogg|mpeg|mp4)|video\\/(mp4|webm))$/;
+    const allowed = /^(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet|presentationml\.presentation)|application\/vnd\.ms-excel|application\/vnd\.ms-powerpoint|text\/(plain|csv)|image\/(jpeg|png|webp)|audio\/(webm|ogg|mpeg|mp4)|video\/(mp4|webm))$/;
     if (!allowed.test(contentType)) { setError("This file type is not supported. Choose a document, picture, audio or MP4/WebM video."); return; }
     try {
       const data = await fileToBase64(file);
