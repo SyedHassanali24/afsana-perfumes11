@@ -40,7 +40,8 @@ export function AuthProvider({ children }) {
       if (isAdminPwaRuntime()) {
         const accountId = String(user?.id || user?._id || '');
         if (mustChangePassword) {
-          await clearOfflineAccount(accountId || undefined).catch(() => {});
+          await clearOfflineAccount().catch(() => {});
+          if (accountId) await clearOfflineAccount(accountId).catch(() => {});
           setActiveOfflineUser(null);
         } else {
           setActiveOfflineUser(accountId);
@@ -64,8 +65,8 @@ export function AuthProvider({ children }) {
         }
       }
       if (isAdminPwaRuntime()) {
-        setActiveOfflineUser(null);
         if (error?.status === 401 || error?.status === 403) await clearOfflineAccount().catch(() => {});
+        setActiveOfflineUser(null);
       }
       clearApiCache();
       setState({ status: 'guest', user: null, permissions: null, mustChangePassword: false, isOffline: false });
