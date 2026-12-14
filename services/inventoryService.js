@@ -104,7 +104,7 @@ async function setLowStockThreshold(ctx, { variantId, lowStockThreshold, expecte
     const before = await Inventory.findOneAndUpdate(
       filter,
       { $set: { lowStockThreshold, updatedAt: nextUpdatedAt } },
-      { new: false, session },
+      { new: false, session, timestamps: false },
     );
 
     if (!before) {
