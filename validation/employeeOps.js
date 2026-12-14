@@ -101,7 +101,7 @@ const teamMessageDeleteBody = z.object({
   scope: z.enum(['me', 'everyone']),
 });
 const teamReactionBody = z.object({ emoji: z.enum(['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '👏']) });
-const teamPollVoteBody = z.object({ optionIds: z.array(objectId).min(1).max(8) });
+const teamPollVoteBody = z.object({ optionIds: z.array(objectId).max(8) });
 const pinBody = z.object({ pinned: z.boolean() });
 const query = z.object({
   q: z.string().trim().max(100).optional(),
