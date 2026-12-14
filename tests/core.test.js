@@ -191,7 +191,7 @@ test('public API cache: persists small responses, expires, and clears only its o
   assert.equal(rows.has('unrelated:keep'), true, 'invalidation leaves unrelated Durable Object data alone');
   assert.equal(await PublicApiCache.readPublicApiCache(storage, request, 400001), null);
 
-  // Simulate an earlier GET finishing after a successful write invalidated the cache.
-  assert.equal(await PublicApiCache.writePublicApiCache(storage, request, response, 400002, inFlightEpoch), true);
-  assert.equal(await PublicApiCache.readPublicApiCache(storage, request, 400003), null, 'old in-flight response stays under its old epoch');
+  // An earlier GET that completes after a purge cannot recreate a stale cache entry.
+  assert.equal(await PublicApiCache.writePublicApiCache(storage, request, response, 400002, inFlightEpoch), false);
+  assert.equal([...rows.keys()].some((key) => key.startsWith(PublicApiCache.PREFIX) && key !== PublicApiCache.EPOCH_KEY), false, 'no old in-flight cache entry is written after clear');
 });

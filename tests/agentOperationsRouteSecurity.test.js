@@ -42,8 +42,10 @@ test('permanent Team Room history deletion requires the Owner password confirmat
 
 test('central project cache purge requires backup owner access and password re-confirmation', () => {
   const source = fs.readFileSync(path.join(__dirname, '../cloudflare/api/storage/index.js'), 'utf8');
-  const route = source.split('\n').find((line) => line.includes("path: '/admin/cache/clear'"));
-  assert.ok(route, 'central cache clear route exists');
+  const start = source.indexOf("path: '/admin/cache/clear'");
+  assert.notEqual(start, -1, 'central cache clear route exists');
+  const end = source.indexOf('handler:', start);
+  const route = source.slice(start, end > -1 ? end : undefined);
   assert.match(route, /permission: \['backup', 'export'\]/);
   assert.match(route, /reauth: true/);
 });
