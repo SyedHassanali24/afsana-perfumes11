@@ -20,14 +20,25 @@
 - Offline caching of the PWA app shell and its Vite-built JavaScript/CSS/font dependencies.
 - A static-only Service Worker policy. API and authenticated business responses are never stored in CacheStorage.
 
+### Included: limited read-only offline snapshots
+
+- After a successful online staff session, the PWA stores a minimal account identity and existing permission snapshot in IndexedDB for at most 12 hours.
+- The app caches only successful reads for the existing admin product list, product categories, inventory list and inventory summary endpoints. Query strings remain part of the snapshot key, so filtered pages do not overwrite each other.
+- The snapshot key is scoped to the staff account. A different account sign-in removes the prior account's cached business snapshots; logout, a server 401/403, or forced password change clears the local offline identity and its snapshots.
+- Product/stock snapshots expire after 7 days, and the UI shows the number of still-valid saved views and last sync time.
+- When the browser reports offline, API mutations are blocked locally with an explicit read-only error. No mutation is stored or replayed later.
+- The storefront does not enter this code path; the existing service-worker rule still excludes /api/*.
+
+IndexedDB is local browser storage and is not application-level encrypted. Offline access is a convenience for the same trusted, unlocked device, not a replacement for server authentication or a secure device lock. Do not use this offline cache on shared/public devices.
+
 ### Explicitly not enabled yet
 
-- Offline re-authentication or offline access to cached business records.
-- IndexedDB persistence of orders, products, customer information, finance or staff data.
-- Offline write queue or automatic mutation replay.
-- Claims that any offline change was saved or synchronized.
+- Offline re-authentication or offline access to orders, customers, customer contacts, finance, staff, messages, security, backups, marketing campaigns or other personal/sensitive business records.
+- Offline edits to products, stock, orders, CMS, finance or any other business data.
+- Offline write queue, automatic mutation replay, pending-sync states or conflict resolution.
+- Any claim that a change made offline was saved or synchronized.
 
-These capabilities must not be enabled until identity-bound local data retention, logout/account-switch cleanup, endpoint-level idempotency, optimistic concurrency/version checks, and conflict resolution have been implemented and tested. Passwords, OTPs, reauthentication inputs, session cookies, tokens, and secret values must never be written to IndexedDB or an offline queue.
+A future offline-write phase must first add endpoint-level idempotency, optimistic concurrency/version checks, per-operation permission validation, clear conflict handling and audit logging. Passwords, OTPs, reauthentication inputs, session cookies, tokens and secret values must never be written to IndexedDB or an offline queue.
 
 ## Build and test
 
@@ -35,4 +46,4 @@ The isolated CI workflow runs syntax checks, the existing unit suite, and a prod
 
 ## Release rule
 
-Do not merge or deploy this branch as a fully offline-capable application. First test the separate PWA URL in an isolated preview, then implement and test the IndexedDB read snapshot and safe mutation-sync phases. The storefront and existing admin remain unchanged unless a separate, reviewed change explicitly authorizes otherwise.
+Do not merge or deploy this branch as a fully offline-capable application. First test the separate PWA URL in an isolated preview, then test the limited read-only snapshots and separately design the guarded mutation-sync phase. The storefront and existing admin remain unchanged unless a separate, reviewed change explicitly authorizes otherwise.
