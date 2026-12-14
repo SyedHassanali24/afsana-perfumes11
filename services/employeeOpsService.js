@@ -625,13 +625,21 @@ async function addFranchisePayment(ctx, supplyId, body, requestKey) {
   });
 }
 
+function canManageAllTeamRooms(ctx) {
+  return hasAll(ctx, 'teamRoom', 'create') || hasAll(ctx, 'teamRoom', 'edit');
+}
+
 async function ensureDefaultTeamRoom(ctx) {
+  const staffId = currentAgent(ctx);
+  if (!staffId || !ctx.staff?.name) {
+    throw E.forbidden('Link this account to an active employee profile to use Team Room.');
+  }
   let room = await TeamRoom.findOne({ isDefault: true });
   if (!room) {
     const members = await Staff.find({ isDeleted: false, status: 'Active' }).distinct('_id');
     room = await TeamRoom.create({ name: 'AFSANA Team', description: 'Shared internal team room', isDefault: true, members, createdBy: ctx.user._id });
-  } else if (currentAgent(ctx) && !(room.members || []).some((m) => id(m) === id(currentAgent(ctx)))) {
-    await TeamRoom.updateOne({ _id: room._id }, { $addToSet: { members: currentAgent(ctx) } });
+  } else if (!(room.members || []).some((m) => id(m) === id(staffId))) {
+    await TeamRoom.updateOne({ _id: room._id }, { $addToSet: { members: staffId } });
     room = await TeamRoom.findById(room._id);
   }
   return room;
@@ -639,32 +647,34 @@ async function ensureDefaultTeamRoom(ctx) {
 
 async function listTeamRooms(ctx) {
   await ensureDefaultTeamRoom(ctx);
-  // A missing staff profile must never be queried as members:null: MongoDB can match
-  // rooms with a missing/null members field. Such accounts may see only the shared room.
-  const membershipFilter = currentAgent(ctx)
-    ? { $or: [{ isDefault: true }, { members: currentAgent(ctx) }] }
-    : { isDefault: true };
-  const rooms = await TeamRoom.find(membershipFilter).sort({ isDefault: -1, name: 1 }).lean();
-  return { rooms: rooms.map((r) => ({ id: r._id, name: r.name, description: r.description, isDefault: r.isDefault, members: (r.members || []).length })) };
+  const manager = canManageAllTeamRooms(ctx);
+  const filter = manager ? {} : { members: currentAgent(ctx) };
+  const rooms = await TeamRoom.find(filter).sort({ isDefault: -1, name: 1 }).lean();
+  return { rooms: rooms.map((r) => ({
+    id: r._id,
+    name: r.name,
+    description: r.description,
+    isDefault: r.isDefault,
+    members: (r.members || []).length,
+    ...(manager ? { memberIds: (r.members || []).map(id) } : {}),
+  })) };
 }
 
 async function listTeamDirectory(ctx) {
-  // Directory results are selected by the caller's create scope, not by each
-  // employee's own role. Assigned-scope users can only discover themselves.
+  // Directory results are selected by the caller's create scope. Owners/managers
+  // with all-scope access see every active employee; assigned users see themselves.
   const staffId = scopedAgent(ctx, null, 'teamRoom', 'create');
   const filter = { isDeleted: false, status: 'Active', ...(staffId ? { _id: staffId } : {}) };
   const active = await Staff.find(filter).populate('roleId').sort({ name: 1 }).limit(500).lean();
-  const { resolve } = require('../middleware/permissions');
-  // Show the scoped active directory to team managers, but keep members without
-  // Team Room view permission visibly ineligible. The create endpoint re-checks
-  // this permission, so the directory can never grant access by itself.
   const employees = active.map((staff) => ({
     id: staff._id,
     name: staff.name,
     role: staff.roleId?.name || '',
-    canJoin: !!resolve({ role: staff.roleId, staff }).can('teamRoom', 'view'),
+    // Membership is the authority for an individual room. Team Room view on the
+    // employee's role is not required once an owner adds them to that room.
+    canJoin: true,
   }));
-  return { employees };
+  return { employees, canManageAllRooms: hasAll(ctx, 'teamRoom', 'create') };
 }
 
 async function createTeamRoom(ctx, body) {
@@ -679,23 +689,61 @@ async function createTeamRoom(ctx, body) {
     : [id(createScope)]).filter(Boolean))].map(objectId);
   if (!memberIds.length) throw E.badRequest('Select at least one active team member.');
   const active = await Staff.find({ _id: { $in: memberIds }, isDeleted: false, status: 'Active' })
-    .populate('roleId').select('_id roleId overrides deniedFields').lean();
-  if (active.length !== memberIds.length) throw E.badRequest('One or more selected team members are not active.');
-  const { resolve } = require('../middleware/permissions');
-  if (active.some((staff) => !resolve({ role: staff.roleId, staff }).can('teamRoom', 'view'))) {
-    throw E.badRequest('Only employees with Team Room access can be added.');
-  }
+    .select('_id').lean();
+  if (active.length !== memberIds.length) throw E.badRequest('One or more selected employees are not active.');
   const room = await TeamRoom.create({ name: body.name, description: body.description || '', members: memberIds, createdBy: ctx.user._id });
   await audit(ctx, { action: 'team_room.created', module: 'teamRoom', recordId: room._id, newValue: { name: room.name, members: memberIds.length } });
   return { room: { id: room._id, name: room.name, description: room.description, members: memberIds.length } };
 }
 
+async function addTeamRoomMembers(ctx, roomId, body) {
+  const createScopes = ctx.perms.can('teamRoom', 'create') || [];
+  const editScopes = ctx.perms.can('teamRoom', 'edit') || [];
+  const scopes = [...createScopes, ...editScopes];
+  if (!scopes.length) throw E.forbidden('You do not have permission to add Team Room members.');
+  const canAddAnyEmployee = scopes.some((scope) => scope.kind === 'all');
+  const staffId = currentAgent(ctx);
+  if (!canAddAnyEmployee && !staffId) {
+    throw E.forbidden('Link this account to an employee profile before adding Team Room members.');
+  }
+  const requestedIds = [...new Set((body.members || []).map(id).filter(Boolean))];
+  if (!requestedIds.length) throw E.badRequest('Select at least one active employee to add.');
+  if (!canAddAnyEmployee && requestedIds.some((memberId) => memberId !== id(staffId))) {
+    throw E.forbidden('You can add only your own employee profile within the assigned Team Room scope.');
+  }
+  const roomFilter = canAddAnyEmployee ? { _id: roomId } : { _id: roomId, members: staffId };
+  const room = await TeamRoom.findOne(roomFilter).lean();
+  if (!room) throw E.notFound('Team group not found or outside your Team Room access.');
+  const memberIds = requestedIds.map(objectId);
+  const active = await Staff.find({ _id: { $in: memberIds }, isDeleted: false, status: 'Active' }).select('_id').lean();
+  if (active.length !== memberIds.length) throw E.badRequest('One or more selected employees are not active.');
+  await TeamRoom.updateOne({ _id: room._id }, { $addToSet: { members: { $each: memberIds } } });
+  const updated = await TeamRoom.findOne({ _id: room._id }).lean();
+  await audit(ctx, {
+    action: 'team_room.members_added',
+    module: 'teamRoom',
+    recordId: room._id,
+    newValue: { addedStaffIds: memberIds, members: (updated?.members || room.members || []).length },
+  });
+  return {
+    room: {
+      id: room._id,
+      name: room.name,
+      description: room.description,
+      members: (updated?.members || room.members || []).length,
+      memberIds: (updated?.members || room.members || []).map(id),
+    },
+  };
+}
+
 async function getRoomForMember(ctx, roomId) {
-  const accessFilter = currentAgent(ctx)
-    ? { $or: [{ isDefault: true }, { members: currentAgent(ctx) }] }
-    : { isDefault: true };
-  const room = await TeamRoom.findOne({ _id: roomId, ...accessFilter }).lean();
-  if (!room) throw E.notFound('Team room not found.');
+  const staffId = currentAgent(ctx);
+  if (!staffId) throw E.forbidden('Link this account to an employee profile before opening a Team Room.');
+  const accessFilter = canManageAllTeamRooms(ctx)
+    ? { _id: roomId }
+    : { _id: roomId, members: staffId };
+  const room = await TeamRoom.findOne(accessFilter).lean();
+  if (!room) throw E.notFound('Team room not found or you are not a member.');
   return room;
 }
 
@@ -736,5 +784,5 @@ module.exports = {
   listProductCatalog, listStock, listStockMovements, reconcileStock, requestStock, listStockRequests, reviewStockRequest,
   createSale, listSales, monthlyReport, listTransfers, listTransferRecipients, createTransfer, decideTransfer,
   createFranchise, listFranchises, createFranchiseSupply, listFranchiseSupplies, addFranchisePayment,
-  listTeamRooms, listTeamDirectory, createTeamRoom, listTeamMessages, postTeamMessage, pinTeamMessage,
+  listTeamRooms, listTeamDirectory, createTeamRoom, addTeamRoomMembers, listTeamMessages, postTeamMessage, pinTeamMessage,
 };
