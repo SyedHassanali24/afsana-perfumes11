@@ -4,7 +4,7 @@ import { AuthProvider } from "../auth/AuthContext";
 import RequireAuth from "../auth/RequireAuth";
 import LoginPage from "../auth/LoginPage";
 import ChangePasswordPage from "../auth/ChangePasswordPage";
-import { getOfflineCacheStatus } from "../offline/adminOfflineStore";
+import { getOfflineCacheStatus, getOfflineSyncSummary } from "../offline/adminOfflineStore";
 
 const AdminLayout = lazy(() => import("../../admin/components/AdminLayout"));
 const Dashboard = lazy(() => import("../../admin/dashboard/Dashboard"));
@@ -47,23 +47,34 @@ function AdminAppStatus() {
   const [installPrompt, setInstallPrompt] = useState(null);
   const [dismissed, setDismissed] = useState(false);
   const [cacheStatus, setCacheStatus] = useState({ entries: 0, lastSavedAt: null });
+  const [syncStatus, setSyncStatus] = useState({ pending: 0, syncing: 0, synced: 0, conflict: 0, failed: 0, lastSyncedAt: null });
 
   useEffect(() => {
     let cancelled = false;
     const refreshCacheStatus = async () => {
-      const next = await getOfflineCacheStatus().catch(() => ({ entries: 0, lastSavedAt: null }));
-      if (!cancelled) setCacheStatus(next);
+      const [cache, sync] = await Promise.all([
+        getOfflineCacheStatus().catch(() => ({ entries: 0, lastSavedAt: null })),
+        getOfflineSyncSummary().catch(() => ({ pending: 0, syncing: 0, synced: 0, conflict: 0, failed: 0, lastSyncedAt: null })),
+      ]);
+      if (!cancelled) {
+        setCacheStatus(cache);
+        setSyncStatus(sync);
+      }
     };
     const onCacheChange = () => { void refreshCacheStatus(); };
     void refreshCacheStatus();
-    window.addEventListener("afsana:offline-auth-saved", onCacheChange);
-    window.addEventListener("afsana:offline-snapshot-saved", onCacheChange);
-    window.addEventListener("afsana:offline-snapshot-used", onCacheChange);
+    const events = [
+      "afsana:offline-auth-saved",
+      "afsana:offline-snapshot-saved",
+      "afsana:offline-snapshot-used",
+      "afsana:offline-sync-queue-changed",
+      "afsana:offline-cache-cleared",
+      "afsana:offline-sync-complete",
+    ];
+    events.forEach((eventName) => window.addEventListener(eventName, onCacheChange));
     return () => {
       cancelled = true;
-      window.removeEventListener("afsana:offline-auth-saved", onCacheChange);
-      window.removeEventListener("afsana:offline-snapshot-saved", onCacheChange);
-      window.removeEventListener("afsana:offline-snapshot-used", onCacheChange);
+      events.forEach((eventName) => window.removeEventListener(eventName, onCacheChange));
     };
   }, []);
 
@@ -91,7 +102,9 @@ function AdminAppStatus() {
     setInstallPrompt(null);
   };
 
-  const visible = !online || (installPrompt && !dismissed);
+  const hasSyncIssues = syncStatus.pending > 0 || syncStatus.syncing > 0 || syncStatus.conflict > 0 || syncStatus.failed > 0;
+  const recentlySynced = syncStatus.lastSyncedAt && Date.now() - syncStatus.lastSyncedAt < 30000;
+  const visible = !online || (installPrompt && !dismissed) || hasSyncIssues || recentlySynced;
   if (!visible) return null;
 
   return (
@@ -102,10 +115,15 @@ function AdminAppStatus() {
         {!online && (
           <small>
             {cacheStatus.entries > 0
-              ? `Read-only offline cache: ${cacheStatus.entries} product/stock views available.${cacheStatus.lastSavedAt ? ` Last synced ${new Date(cacheStatus.lastSavedAt).toLocaleString()}.` : ""} Editing and other modules need internet.`
-              : "No product or stock records have been synced to this device yet. Connect and open Products or Inventory once. Offline mode is read-only."}
+              ? `Read-only offline cache: ${cacheStatus.entries} product/stock views available.${cacheStatus.lastSavedAt ? ` Last synced ${new Date(cacheStatus.lastSavedAt).toLocaleString()}.` : ""} Other modules need internet.`
+              : "No product or stock records have been synced to this device yet. Connect and open Products or Inventory once. Only low-stock alert levels can be saved offline."}
           </small>
         )}
+        {online && syncStatus.pending > 0 && <small>{syncStatus.pending} low-stock alert change(s) pending sync.</small>}
+        {online && syncStatus.syncing > 0 && <small>Syncing low-stock alert changes with AFSANA.</small>}
+        {syncStatus.conflict > 0 && <small>{syncStatus.conflict} conflict(s): inventory changed elsewhere; review before applying.</small>}
+        {syncStatus.failed > 0 && <small>{syncStatus.failed} failed sync item(s): review access or validation before retrying.</small>}
+        {online && recentlySynced && syncStatus.synced > 0 && <small>Synced successfully at {new Date(syncStatus.lastSyncedAt).toLocaleTimeString()}.</small>}
       </div>
       {installPrompt && (
         <button type="button" className="afsana-pwa-install" onClick={install}>Install app</button>
