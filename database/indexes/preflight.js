@@ -68,6 +68,7 @@ const CHECKS = [
   ['franchiseStocks.store/franchise/itemKey', models.FranchiseStock, { storeId: 1, franchiseId: 1, itemKey: 1 }, {}],
   ['franchiseSupplies.supplyNumber', models.FranchiseSupply, { supplyNumber: 1 }, {}],
   ['teamRooms.store/name', models.TeamRoom, { storeId: 1, name: 1 }, {}],
+  ['teamRooms.store/directPair', models.TeamRoom, { storeId: 1, directPairKey: 1 }, { isDirect: true, directPairKey: { $type: 'string' } }],
   ['payrollExpenses.store/sourceType/sourceId', models.Expense, { storeId: 1, sourceType: 1, sourceId: 1 }, { sourceType: 'employee_payroll' }],
 ];;
 

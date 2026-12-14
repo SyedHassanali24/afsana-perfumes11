@@ -162,6 +162,9 @@ export default function AgentOperationsPage() {
   const [messageText, setMessageText] = useState("");
   const [messageKind, setMessageKind] = useState("message");
   const [teamDirectory, setTeamDirectory] = useState([]);
+  const [teamContacts, setTeamContacts] = useState([]);
+  const [createDirectOpen, setCreateDirectOpen] = useState(false);
+  const [contactSearch, setContactSearch] = useState("");
   const [groupName, setGroupName] = useState("");
   const [groupMembers, setGroupMembers] = useState([]);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
@@ -206,6 +209,7 @@ export default function AgentOperationsPage() {
         setRooms(v.rooms || []);
         setRoomId((old) => (v.rooms || []).some((room) => String(room.id) === String(old)) ? old : (v.rooms?.[0]?.id || ""));
       });
+      if (user?.staffId) take(employeeOpsApi.contacts(), (v) => setTeamContacts(v.contacts || []));
       if (permissions.manageTeam) take(employeeOpsApi.teamDirectory(), (v) => setTeamDirectory(v.employees || []));
     }
     const settled = await Promise.allSettled(tasks);
@@ -478,6 +482,28 @@ export default function AgentOperationsPage() {
     } catch (e2) { setError(e2.message || "Could not create the team group."); }
     finally { setSaving(false); }
   };
+  const openDirectChat = async (contact) => {
+    if (!contact?.id || !user?.staffId || saving) return;
+    setSaving(true); setError("");
+    try {
+      const result = await employeeOpsApi.createDirect({ staffId: contact.id });
+      const nextId = result.room?.id;
+      const v = await employeeOpsApi.rooms();
+      setRooms(v.rooms || []);
+      if (nextId) setRoomId(nextId);
+      setMessages([]);
+      setCreateDirectOpen(false);
+      setCreateGroupOpen(false);
+      setManageMembersOpen(false);
+      setContactSearch("");
+      flash("Private chat opened.");
+    } catch (e) {
+      setError(e.message || "Could not open this private chat.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const addTeamRoomMember = async (staffId) => {
     if (!roomId || !staffId || !permissions.manageTeam || addingMemberId) return;
     const targetRoomId = roomId;
@@ -590,16 +616,41 @@ export default function AgentOperationsPage() {
 
       {tab === "team" && permissions.team && (
         <div className={card + " space-y-4"}>
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-ink">AFSANA Team Room</h2><p className="mt-1 text-sm text-ink-muted">Internal messages and shared notes. No push, SMS or email notifications.</p></div><span className="inline-flex items-center gap-2 rounded-full bg-[#f1edfb] px-3 py-1.5 text-xs font-semibold text-[#7157b5]"><Users className="h-4 w-4"/>Private team space</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3">{selectedRoom?.isDirect && <TeamAvatar name={selectedRoom.name} src={selectedRoom.directPartner?.avatarUrl} size="h-11 w-11"/>}<div className="min-w-0"><h2 className="text-lg font-semibold text-ink">{selectedRoom?.isDirect ? selectedRoom.name : "AFSANA Team Room"}</h2><p className="mt-1 text-sm text-ink-muted">{selectedRoom?.isDirect ? "Private one-to-one conversation" : "Internal messages and shared notes. No push, SMS or email notifications."}</p></div></div><span className="inline-flex items-center gap-2 rounded-full bg-[#f1edfb] px-3 py-1.5 text-xs font-semibold text-[#7157b5]"><Users className="h-4 w-4"/>Private team space</span></div>
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <Field label="Team group"><select className={inputClass} value={roomId} onChange={(e) => { setRoomId(e.target.value); setManageMembersOpen(false); }} disabled={!rooms.length}>
-              {rooms.map((r) => <option key={r.id} value={r.id}>{r.name} · {r.members} members</option>)}
+            <Field label="Conversation"><select className={inputClass} value={roomId} onChange={(e) => { setRoomId(e.target.value); setManageMembersOpen(false); }} disabled={!rooms.length}>
+              {rooms.map((r) => <option key={r.id} value={r.id}>{r.isDirect ? r.name + " · Private" : r.name + " · " + r.members + " members"}</option>)}
             </select></Field>
             <div className="flex flex-wrap gap-2">
-              {permissions.manageTeam && roomId && <button type="button" className={secondary} onClick={() => setManageMembersOpen((v) => !v)}><Users className="h-4 w-4"/>Add to this group</button>}
-              {permissions.manageTeam && <button type="button" className={secondary} onClick={() => setCreateGroupOpen((v) => !v)}><Plus className="h-4 w-4"/>New group</button>}
+              {user?.staffId && <button type="button" className={secondary} onClick={() => { setCreateDirectOpen((v) => !v); setCreateGroupOpen(false); setManageMembersOpen(false); }}><MessageCircle className="h-4 w-4"/>New private chat</button>}
+              {permissions.manageTeam && roomId && !selectedRoom?.isDirect && <button type="button" className={secondary} onClick={() => setManageMembersOpen((v) => !v)}><Users className="h-4 w-4"/>Add to this group</button>}
+              {permissions.manageTeam && <button type="button" className={secondary} onClick={() => { setCreateGroupOpen((v) => !v); setCreateDirectOpen(false); }}><Plus className="h-4 w-4"/>New group</button>}
             </div>
           </div>
+          {createDirectOpen && user?.staffId && (
+            <section className="space-y-3 rounded-2xl border border-[#e8e2f1] bg-[#faf8fc] p-4">
+              <div>
+                <h3 className="font-semibold text-[#30224b]">Start a private chat</h3>
+                <p className="mt-1 text-sm text-ink-muted">Select an active AFSANA team member. Only you and that employee can read this conversation.</p>
+              </div>
+              <input className={inputClass} value={contactSearch} onChange={(e) => setContactSearch(e.target.value)} placeholder="Search employees by name or department…"/>
+              <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-border bg-white p-2">
+                {teamContacts.filter((contact) => (contact.name + " " + contact.department + " " + contact.jobTitle).toLowerCase().includes(contactSearch.trim().toLowerCase())).map((contact) => (
+                  <div key={contact.id} className="flex items-center gap-3 rounded-lg border border-border px-3 py-2.5">
+                    <TeamAvatar name={contact.name} src={contact.avatarUrl} size="h-10 w-10"/>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-sm font-semibold text-ink">{contact.name}</div>
+                      <div className="truncate text-xs text-ink-muted">{contact.jobTitle || contact.department || "AFSANA team member"}</div>
+                    </div>
+                    <button type="button" className={primary + " py-2"} onClick={() => openDirectChat(contact)} disabled={saving}>Chat</button>
+                  </div>
+                ))}
+                {!teamContacts.length && <p className="px-3 py-4 text-center text-sm text-ink-muted">No other active team members are available.</p>}
+                {!!teamContacts.length && !teamContacts.some((contact) => (contact.name + " " + contact.department + " " + contact.jobTitle).toLowerCase().includes(contactSearch.trim().toLowerCase())) && <p className="px-3 py-4 text-center text-sm text-ink-muted">No employees match this search.</p>}
+              </div>
+              <div className="flex justify-end"><button type="button" className={secondary} onClick={() => { setCreateDirectOpen(false); setContactSearch(""); }}>Close</button></div>
+            </section>
+          )}
           {createGroupOpen && permissions.manageTeam && <form onSubmit={createTeamRoom} className="space-y-3 rounded-2xl border border-border bg-bg p-4">
             <h3 className="font-semibold text-ink">Create a team group</h3>
             <Field label="Group name"><input required className={inputClass} value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="e.g. AFSANA Sales Team"/></Field>

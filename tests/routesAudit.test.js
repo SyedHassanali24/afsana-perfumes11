@@ -41,8 +41,10 @@ const STAFF_NO_PERMISSION = new Set([
   'analytics GET /insights',   // handler enforces one of the four analytics-specific view permissions
   'media POST /admin',          // checks "can upload for any content module" inside the handler
   'media POST /profile',        // signed-in staff may upload their own avatar only
-  // Team Room reads and posting are authorized by active employee membership in the service layer.
+  // Team Room reads, posting and direct-chat creation are authorized by active employee identity and membership in the service layer.
   'agent-operations GET /team/rooms',
+  'agent-operations GET /team/contacts',
+  'agent-operations POST /team/direct',
   'agent-operations GET /team/rooms/:id/messages',
   'agent-operations POST /team/rooms/:id/messages',
   'agent-operations GET /team/messages/:id/info',

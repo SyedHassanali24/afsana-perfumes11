@@ -24,6 +24,7 @@ const matches = (staff, filter) => {
   }
   if (filter.isDeleted !== undefined && staff.isDeleted !== filter.isDeleted) return false;
   if (filter.status && staff.status !== filter.status) return false;
+  if (filter.storeId && (staff.storeId || 'main') !== filter.storeId) return false;
   return true;
 };
 
@@ -42,7 +43,12 @@ const Staff = {
   },
 };
 const roomMatches = (room, filter) => {
+  if (filter.$or && !filter.$or.some((part) => roomMatches(room, part))) return false;
   if (filter.isDefault !== undefined && room.isDefault !== filter.isDefault) return false;
+  if (filter.isDirect && typeof filter.isDirect === 'object' && filter.isDirect.$ne !== undefined
+    && Boolean(room.isDirect) === Boolean(filter.isDirect.$ne)) return false;
+  if (filter.isDirect !== undefined && typeof filter.isDirect !== 'object' && room.isDirect !== filter.isDirect) return false;
+  if (filter.directPairKey && room.directPairKey !== filter.directPairKey) return false;
   if (filter._id && !same(room._id, filter._id)) return false;
   if (filter.members && !(room.members || []).some((memberId) => same(memberId, filter.members))) return false;
   return true;
@@ -207,13 +213,13 @@ test.beforeEach(() => {
   state.messageRows = [];
 });
 const staffRow = (staffId, name, allowTeamRoom = true) => ({
-  _id: staffId, name, status: 'Active', isDeleted: false,
+  _id: staffId, name, storeId: 'main', status: 'Active', isDeleted: false,
   roleId: { name: 'Staff', allowTeamRoom },
   avatarUrl: `/api/media/avatar-${String(staffId)}`,
 });
 
 const context = (scope, staff = { _id: ownId, name: 'Own employee', avatarUrl: `/api/media/avatar-${String(ownId)}` }) => ({
-  user: { _id: new mongoose.Types.ObjectId() },
+  user: { _id: new mongoose.Types.ObjectId(), storeId: 'main' },
   staff,
   perms: {
     can: (module, action) => module === 'teamRoom' && action === 'create'
@@ -288,7 +294,12 @@ test('Team Room list gives members their rooms and all-scope managers can see ev
   const otherRoom = { _id: new mongoose.Types.ObjectId(), name: 'Other group', members: [otherId], isDefault: false };
   state.rooms.push(otherRoom);
   const managerResult = await Ops.listTeamRooms(context('all'));
-  assert.deepEqual(state.roomFindFilter, {});
+  assert.deepEqual(state.roomFindFilter, {
+    $or: [
+      { isDirect: { $ne: true } },
+      { isDirect: true, members: ownId },
+    ],
+  });
   assert(managerResult.rooms.some((room) => String(room.id) === String(otherRoom._id)));
   assert(managerResult.rooms.every((room) => Array.isArray(room.memberIds)));
 });
@@ -445,4 +456,56 @@ test('Team Room administrators with all-scope edit permission can delete another
   const result = await Ops.deleteTeamMessage(moderator, messageId, { scope: 'everyone' });
   assert.equal(result.message.deletedForEveryone, true);
   assert.equal(state.messageRows[0].deletedForEveryone, true);
+});
+
+
+test('employees can start one-to-one private chats and reuse the same conversation', async () => {
+  state.staffRows = [staffRow(ownId, 'Owner'), staffRow(otherId, 'Other employee')];
+  const contacts = await Ops.listTeamContacts(context('assigned'));
+  assert.deepEqual(contacts.contacts.map((contact) => contact.name), ['Other employee']);
+  assert.equal(String(state.staffFilter.storeId), 'main');
+
+  const first = await Ops.createTeamDirectRoom(context('assigned'), { staffId: String(otherId) });
+  const second = await Ops.createTeamDirectRoom(context('assigned'), { staffId: String(otherId) });
+  assert.equal(String(first.room.id), String(second.room.id));
+  const directRoom = state.rooms.find((room) => String(room._id) === String(first.room.id));
+  assert.equal(directRoom.isDirect, true);
+  assert.equal(directRoom.members.length, 2);
+  assert.deepEqual(directRoom.members.map(String).sort(), [String(ownId), String(otherId)].sort());
+
+  const list = await Ops.listTeamRooms(context('assigned'));
+  const direct = list.rooms.find((room) => String(room.id) === String(first.room.id));
+  assert.equal(direct.name, 'Other employee');
+  assert.equal(direct.isDirect, true);
+  assert.equal(direct.directPartner.avatarUrl, '/api/media/avatar-' + String(otherId));
+});
+
+test('all-scope administrators cannot list or open a private chat unless they are one of its two members', async () => {
+  const thirdId = new mongoose.Types.ObjectId();
+  const directId = new mongoose.Types.ObjectId();
+  state.staffRows = [
+    staffRow(ownId, 'Admin'),
+    staffRow(otherId, 'First participant'),
+    staffRow(thirdId, 'Second participant'),
+  ];
+  state.rooms.push({
+    _id: directId,
+    name: 'Direct private',
+    isDirect: true,
+    directPairKey: [String(otherId), String(thirdId)].sort().join(':'),
+    members: [otherId, thirdId],
+    createdBy: new mongoose.Types.ObjectId(),
+  });
+
+  const administrator = context('all');
+  const rooms = await Ops.listTeamRooms(administrator);
+  assert.equal(rooms.rooms.some((room) => String(room.id) === String(directId)), false);
+  await assert.rejects(
+    () => Ops.listTeamMessages(administrator, directId, { limit: 100 }),
+    /not a member/i,
+  );
+
+  const participant = context('assigned', { _id: otherId, name: 'First participant' });
+  const participantRooms = await Ops.listTeamRooms(participant);
+  assert.equal(participantRooms.rooms.some((room) => String(room.id) === String(directId)), true);
 });

@@ -47,6 +47,9 @@ const routes = [
 
   // Room reads and messages are authorized by active staff membership inside the service.
   { method: 'GET', path: '/team/rooms', handler: ({ ctx }) => T.listTeamRooms(ctx) },
+  { method: 'GET', path: '/team/contacts', handler: ({ ctx }) => T.listTeamContacts(ctx) },
+  { method: 'POST', path: '/team/direct', body: S.teamDirectBody,
+    handler: async ({ ctx, body }) => res(201, await T.createTeamDirectRoom(ctx, body)) },
   { method: 'GET', path: '/team/directory', permission: ['teamRoom', 'create'], handler: ({ ctx }) => T.listTeamDirectory(ctx) },
   { method: 'POST', path: '/team/rooms', permission: ['teamRoom', 'create'], body: S.teamRoomBody,
     handler: async ({ ctx, body }) => res(201, await T.createTeamRoom(ctx, body)) },
