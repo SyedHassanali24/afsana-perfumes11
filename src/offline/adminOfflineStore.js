@@ -275,12 +275,28 @@ export async function saveOfflineAuthSnapshot({ user, permissions, mustChangePas
   return true;
 }
 
+export async function invalidateOfflineAuthSnapshot() {
+  const snapshot = await readRecord(META_STORE, AUTH_KEY).catch(() => null);
+  if (!snapshot?.accountId) {
+    activeAccountId = null;
+    return false;
+  }
+  await writeRecord(META_STORE, {
+    ...snapshot,
+    invalidated: true,
+    invalidatedAt: Date.now(),
+  }).catch(() => {});
+  if (activeAccountId === String(snapshot.accountId)) activeAccountId = null;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("afsana:offline-cache-cleared"));
+  return true;
+}
+
 export async function loadOfflineAuthSnapshot() {
   if (!isAdminPwaRuntime()) return null;
   const snapshot = await readRecord(META_STORE, AUTH_KEY).catch(() => null);
-  if (!snapshot?.accountId || !snapshot?.user || !snapshot?.permissions) return null;
+  if (!snapshot?.accountId || !snapshot?.user || !snapshot?.permissions || snapshot.invalidated) return null;
   if (snapshot.mustChangePassword || Date.now() - Number(snapshot.savedAt || 0) > AUTH_MAX_AGE_MS) {
-    await clearOfflineAccount(snapshot.accountId).catch(() => {});
+    await invalidateOfflineAuthSnapshot().catch(() => {});
     return null;
   }
   activeAccountId = String(snapshot.accountId);
