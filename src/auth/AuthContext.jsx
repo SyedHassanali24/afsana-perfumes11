@@ -48,8 +48,8 @@ export function AuthProvider({ children }) {
         }
       }
       setState({ status: 'authed', user, permissions, mustChangePassword: !!mustChangePassword, isOffline: false });
-    } catch {
-      if (isAdminPwaRuntime() && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    } catch (error) {
+      if (isAdminPwaRuntime() && (typeof navigator !== 'undefined' && navigator.onLine === false || error?.code === 'NETWORK')) {
         const snapshot = await loadOfflineAuthSnapshot().catch(() => null);
         if (snapshot) {
           setActiveOfflineUser(snapshot.accountId);
