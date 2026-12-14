@@ -23,7 +23,11 @@ export default function useApi(fn, deps = []) {
     const isAdminPwa = typeof window !== "undefined" && (window.location.pathname === "/admin-app" || window.location.pathname.startsWith("/admin-app/"));
     if (!isAdminPwa) return undefined;
     window.addEventListener("online", run);
-    return () => window.removeEventListener("online", run);
+    window.addEventListener("afsana:offline-sync-complete", run);
+    return () => {
+      window.removeEventListener("online", run);
+      window.removeEventListener("afsana:offline-sync-complete", run);
+    };
   }, [run]);
   return { ...state, reload: run };
 }
