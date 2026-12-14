@@ -294,7 +294,12 @@ test('Team Room list gives members their rooms and all-scope managers can see ev
   const otherRoom = { _id: new mongoose.Types.ObjectId(), name: 'Other group', members: [otherId], isDefault: false };
   state.rooms.push(otherRoom);
   const managerResult = await Ops.listTeamRooms(context('all'));
-  assert.deepEqual(state.roomFindFilter, {});
+  assert.deepEqual(state.roomFindFilter, {
+    $or: [
+      { isDirect: { $ne: true } },
+      { isDirect: true, members: ownId },
+    ],
+  });
   assert(managerResult.rooms.some((room) => String(room.id) === String(otherRoom._id)));
   assert(managerResult.rooms.every((room) => Array.isArray(room.memberIds)));
 });
