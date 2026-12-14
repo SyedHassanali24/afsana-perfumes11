@@ -12,6 +12,7 @@ const state = {
   roomAccessFilter: null,
   defaultRoom: { _id: new mongoose.Types.ObjectId(), isDefault: true, name: 'AFSANA Team', members: [] },
   rooms: [],
+  messageRows: [],
 };
 
 const same = (a, b) => String(a || '') === String(b || '');
@@ -77,16 +78,66 @@ const TeamRoom = {
   },
 };
 const TeamMessage = {
-  find() {
+  find(filter = {}) {
+    let rows = state.messageRows.filter((message) => same(message.roomId, filter.roomId));
+    if (filter.hiddenFor?.$ne) rows = rows.filter((message) => !(message.hiddenFor || []).some((staffId) => same(staffId, filter.hiddenFor.$ne)));
+    if (filter.updatedAt?.$gt) rows = rows.filter((message) => new Date(message.updatedAt) > new Date(filter.updatedAt.$gt));
+    let sort = null;
+    let limit = 100;
     return {
       populate() { return this; },
-      sort() { return this; },
+      sort(value) { sort = value; return this; },
       skip() { return this; },
-      limit() { return this; },
-      lean: async () => [],
+      limit(value) { limit = value; return this; },
+      lean: async () => {
+        const copy = rows.slice();
+        if (sort?.updatedAt) copy.sort((a, b) => new Date(a.updatedAt) - new Date(b.updatedAt));
+        else if (sort?.pinned) copy.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || new Date(b.createdAt) - new Date(a.createdAt));
+        return copy.slice(0, limit);
+      },
     };
   },
-  countDocuments: async () => 0,
+  async create(doc) {
+    const now = new Date();
+    const message = {
+      _id: new mongoose.Types.ObjectId(), ...doc, createdAt: now, updatedAt: now,
+      receipts: [], hiddenFor: [], deletedForEveryone: false,
+      async save() { this.updatedAt = new Date(); return this; },
+    };
+    state.messageRows.push(message);
+    return message;
+  },
+  async findById(messageId) {
+    return state.messageRows.find((message) => same(message._id, messageId)) || null;
+  },
+  async updateOne(filter, update) {
+    const message = state.messageRows.find((row) => same(row._id, filter._id));
+    if (!message) return { matchedCount: 0 };
+    if (update.$addToSet?.hiddenFor && !(message.hiddenFor || []).some((value) => same(value, update.$addToSet.hiddenFor))) {
+      message.hiddenFor = [...(message.hiddenFor || []), update.$addToSet.hiddenFor];
+    }
+    if (update.$push?.receipts) message.receipts.push(update.$push.receipts);
+    message.updatedAt = new Date();
+    return { matchedCount: 1 };
+  },
+  async bulkWrite(operations) {
+    for (const operation of operations) {
+      const { filter, update, arrayFilters } = operation.updateOne;
+      const message = state.messageRows.find((row) => same(row._id, filter._id));
+      if (!message) continue;
+      const missingStaff = filter['receipts.staffId']?.$ne;
+      if (update.$push?.receipts && !(message.receipts || []).some((r) => same(r.staffId, missingStaff))) {
+        message.receipts.push(update.$push.receipts);
+      }
+      if (update.$set?.['receipts.$[receipt].readAt']) {
+        const staffId = arrayFilters?.[0]?.['receipt.staffId'];
+        const receipt = (message.receipts || []).find((r) => same(r.staffId, staffId) && !r.readAt);
+        if (receipt) receipt.readAt = update.$set['receipts.$[receipt].readAt'];
+      }
+      message.updatedAt = new Date();
+    }
+    return { ok: 1 };
+  },
 };
 
 const stub = (relativePath, exports) => {
@@ -142,6 +193,7 @@ test.beforeEach(() => {
   state.roomAccessFilter = null;
   state.defaultRoom.members = [];
   state.rooms = [state.defaultRoom];
+  state.messageRows = [];
 });
 const staffRow = (staffId, name, allowTeamRoom = true) => ({
   _id: staffId, name, status: 'Active', isDeleted: false,
@@ -241,4 +293,66 @@ test('accounts without a linked employee profile cannot post Team Room messages'
     () => Ops.postTeamMessage(context('all', null), state.defaultRoom._id, { kind: 'message', text: 'Hello' }),
     /employee profile/i,
   );
+});
+
+test('messages appear immediately in storage with a fixed recipient list and empty receipts', async () => {
+  state.defaultRoom.members = [ownId, otherId];
+  const result = await Ops.postTeamMessage(context('assigned'), state.defaultRoom._id, { kind: 'message', text: 'Hello team' });
+  assert.equal(result.message.text, 'Hello team');
+  assert.deepEqual(result.message.recipientStaffIds, [String(otherId)]);
+  assert.deepEqual(result.message.receipts, []);
+});
+
+test('opening a room records delivery and focused reading for each recipient', async () => {
+  state.defaultRoom.members = [ownId, otherId];
+  await Ops.postTeamMessage(context('assigned'), state.defaultRoom._id, { kind: 'message', text: 'Read me' });
+  const reader = context('assigned');
+  reader.staff = { _id: otherId, name: 'Reader' };
+
+  const delivered = await Ops.listTeamMessages(reader, state.defaultRoom._id, { limit: 100, read: false });
+  assert.ok(delivered.messages[0].receipts[0].deliveredAt);
+  assert.equal(delivered.messages[0].receipts[0].readAt, null);
+
+  const read = await Ops.listTeamMessages(reader, state.defaultRoom._id, { limit: 100, read: true });
+  assert.ok(read.messages[0].receipts[0].readAt);
+});
+
+test('message info returns recipient names with delivery and read timestamps', async () => {
+  state.defaultRoom.members = [ownId, otherId];
+  await Ops.postTeamMessage(context('assigned'), state.defaultRoom._id, { kind: 'message', text: 'Receipt detail' });
+  const reader = context('assigned');
+  reader.staff = { _id: otherId, name: 'Reader' };
+  await Ops.listTeamMessages(reader, state.defaultRoom._id, { limit: 100, read: true });
+  const info = await Ops.getTeamMessageInfo(context('assigned'), state.messageRows[0]._id);
+  assert.equal(info.recipients.length, 1);
+  assert.equal(info.recipients[0].name, 'Reader');
+  assert.ok(info.recipients[0].deliveredAt);
+  assert.ok(info.recipients[0].readAt);
+  assert.equal(info.readCount, 1);
+});
+
+test('only the message author can edit or delete for everyone; delete for me is private', async () => {
+  state.defaultRoom.members = [ownId, otherId];
+  await Ops.postTeamMessage(context('assigned'), state.defaultRoom._id, { kind: 'message', text: 'Original' });
+  const messageId = state.messageRows[0]._id;
+  await assert.rejects(
+    () => Ops.updateTeamMessage(context('assigned', { _id: otherId, name: 'Other' }), messageId, { text: 'Not allowed' }),
+    /own messages/i,
+  );
+  const edited = await Ops.updateTeamMessage(context('assigned'), messageId, { text: 'Edited' });
+  assert.equal(edited.message.text, 'Edited');
+  await Ops.deleteTeamMessage(context('assigned'), messageId, { scope: 'me' });
+  const ownList = await Ops.listTeamMessages(context('assigned'), state.defaultRoom._id, { limit: 100 });
+  assert.deepEqual(ownList.messages, []);
+  const otherContext = context('assigned');
+  otherContext.staff = { _id: otherId, name: 'Other' };
+  const otherList = await Ops.listTeamMessages(otherContext, state.defaultRoom._id, { limit: 100 });
+  assert.equal(otherList.messages.length, 1);
+  await assert.rejects(
+    () => Ops.deleteTeamMessage(otherContext, messageId, { scope: 'everyone' }),
+    /own messages/i,
+  );
+  await Ops.deleteTeamMessage(context('assigned'), messageId, { scope: 'everyone' });
+  const visibleToOther = await Ops.listTeamMessages(otherContext, state.defaultRoom._id, { limit: 100 });
+  assert.equal(visibleToOther.messages[0].deletedForEveryone, true);
 });
