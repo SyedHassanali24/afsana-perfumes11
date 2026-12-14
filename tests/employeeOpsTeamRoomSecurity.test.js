@@ -325,6 +325,10 @@ test('message info returns recipient names with delivery and read timestamps', a
   reader.staff = { _id: otherId, name: 'Reader' };
   await Ops.listTeamMessages(reader, state.defaultRoom._id, { limit: 100, read: true });
   const info = await Ops.getTeamMessageInfo(context('assigned'), state.messageRows[0]._id);
+  await assert.rejects(
+    () => Ops.getTeamMessageInfo(context('assigned', { _id: otherId, name: 'Reader' }), state.messageRows[0]._id),
+    /only the message sender/i,
+  );
   assert.equal(info.recipients.length, 1);
   assert.equal(info.recipients[0].name, 'Reader');
   assert.ok(info.recipients[0].deliveredAt);
