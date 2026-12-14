@@ -206,10 +206,10 @@ test('added employee can read the existing group, while a non-member cannot', as
   state.rooms.push({ _id: roomId, name: 'Private group', members: [otherId], isDefault: false });
   const memberContext = context('assigned');
   memberContext.staff = { _id: otherId, name: 'Member' };
-  const result = await Ops.getRoomForMember(memberContext, roomId);
-  assert.equal(String(result._id), String(roomId));
+  const result = await Ops.listTeamMessages(memberContext, roomId, {});
+  assert.deepEqual(result.messages, []);
   await assert.rejects(
-    () => Ops.getRoomForMember(context('assigned'), roomId),
+    () => Ops.listTeamMessages(context('assigned'), roomId, {}),
     /not a member/i,
   );
 });
