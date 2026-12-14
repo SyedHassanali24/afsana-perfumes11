@@ -1,8 +1,9 @@
-import test from "node:test";
-import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { readFile } = require("node:fs/promises");
+const path = require("node:path");
 
-const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
+const read = (filePath) => readFile(path.resolve(__dirname, "..", filePath), "utf8");
 
 test("PWA has its own HTML entry and standalone manifest", async () => {
   const [html, manifest] = await Promise.all([
