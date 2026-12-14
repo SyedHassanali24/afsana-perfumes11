@@ -1,6 +1,6 @@
 import { sendAnalyticsEvent } from '../shop/trafficTracking';
 import { safeApiPath, shouldCaptureApiError } from './apiTelemetry';
-import { isAdminPwaRuntime, isOfflineCacheablePath, loadOfflineReadSnapshot, saveOfflineReadSnapshot } from '../offline/adminOfflineStore';
+import { isAdminPwaRuntime, isOfflineCacheablePath, loadOfflineReadSnapshot, saveOfflineReadSnapshot, queueOfflineThreshold } from '../offline/adminOfflineStore';
 // Single fetch wrapper for the whole frontend. Cookies carry the session (HTTP-only), never tokens in JS.
 export class ApiError extends Error {
   constructor(status, code, message, details) { super(message); this.status = status; this.code = code; this.details = details; }
@@ -293,9 +293,30 @@ async function executeRequest(url, path, options) {
   }
   return data;
 }
-export async function api(path, { method = 'GET', body, query, idempotencyKey, cacheTtl = 0, retryable } = {}) {
+export async function api(path, { method = 'GET', body, query, idempotencyKey, cacheTtl = 0, retryable, offlineQueue } = {}) {
   const url = new URL(`/api${path}`, API_ORIGIN);
   Object.entries(query || {}).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v); });
+
+  const thresholdMatch = String(path || '').match(/^\/inventory\/([a-f0-9]{24})\/threshold$/i);
+  const queueThreshold = isAdminPwaRuntime() &&
+    offlineQueue === 'inventory.threshold' &&
+    method === 'PATCH' &&
+    Boolean(thresholdMatch) &&
+    Boolean(body && body.expectedUpdatedAt !== undefined);
+
+  if (queueThreshold && !idempotencyKey) idempotencyKey = newIdempotencyKey();
+
+  if (method !== 'GET' && isAdminPwaRuntime() && typeof navigator !== 'undefined' && navigator.onLine === false) {
+    if (queueThreshold) {
+      return queueOfflineThreshold({
+        variantId: thresholdMatch[1],
+        lowStockThreshold: body.lowStockThreshold,
+        expectedUpdatedAt: body.expectedUpdatedAt,
+        idempotencyKey,
+      });
+    }
+    throw new ApiError(0, 'OFFLINE_READ_ONLY', 'Offline mode is read-only. Only low-stock alert levels can be saved for automatic sync; reconnect for other changes.', { path });
+  }
 
   if (method === 'GET') {
     const effectiveCacheTtl = isNeverCachePath(path) ? 0 : Math.max(Number(cacheTtl) || 0, defaultCacheTtl(path));
@@ -347,10 +368,25 @@ export async function api(path, { method = 'GET', body, query, idempotencyKey, c
     ? await pendingIdempotencyKey(path, body)
     : null;
   const effectiveIdempotencyKey = idempotencyKey || pending?.key;
-  const result = await executeRequest(url, path, {
-    method, body, idempotencyKey: effectiveIdempotencyKey,
-    retryable: retryable ?? (Boolean(effectiveIdempotencyKey) || method === 'GET'),
-  });
+  let result;
+  try {
+    result = await executeRequest(url, path, {
+      method, body, idempotencyKey: effectiveIdempotencyKey,
+      retryable: retryable ?? (Boolean(effectiveIdempotencyKey) || method === 'GET'),
+    });
+  } catch (error) {
+    // A network interruption can happen after the server committed the write.
+    // Re-queue with the same idempotency key so reconnect replay cannot duplicate it.
+    if (queueThreshold && error?.code === 'NETWORK') {
+      return queueOfflineThreshold({
+        variantId: thresholdMatch[1],
+        lowStockThreshold: body.lowStockThreshold,
+        expectedUpdatedAt: body.expectedUpdatedAt,
+        idempotencyKey: effectiveIdempotencyKey,
+      });
+    }
+    throw error;
+  }
   clearPendingIdempotencyKey(pending);
   // Mutations can make cached GET data stale. Keep the UI correct and still fast.
   clearApiCache();
