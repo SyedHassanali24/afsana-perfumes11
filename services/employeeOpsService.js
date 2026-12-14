@@ -645,23 +645,120 @@ async function ensureDefaultTeamRoom(ctx) {
   return room;
 }
 
+async function listTeamContacts(ctx) {
+  const staffId = currentAgent(ctx);
+  if (!staffId || !ctx.staff?.name) {
+    throw E.forbidden('Link this account to an active employee profile to use Team Room.');
+  }
+  const storeId = String(ctx.user?.storeId || 'main');
+  const active = await Staff.find({ storeId, isDeleted: false, status: 'Active' })
+    .select('_id name avatarUrl jobTitle department')
+    .sort({ name: 1 })
+    .limit(500)
+    .lean();
+  return {
+    contacts: active
+      .filter((staff) => id(staff._id) !== id(staffId))
+      .map((staff) => ({
+        id: id(staff._id),
+        name: staff.name || 'Team member',
+        avatarUrl: staff.avatarUrl || '',
+        jobTitle: staff.jobTitle || '',
+        department: staff.department || '',
+      })),
+  };
+}
+
+async function createTeamDirectRoom(ctx, body) {
+  const staffId = currentAgent(ctx);
+  if (!staffId || !ctx.staff?.name) {
+    throw E.forbidden('Link this account to an active employee profile before starting a private chat.');
+  }
+  const otherStaffId = id(body.staffId);
+  if (!otherStaffId || otherStaffId === id(staffId)) {
+    throw E.badRequest('Choose another active employee to start a private chat.');
+  }
+  const storeId = String(ctx.user?.storeId || 'main');
+  const targets = await Staff.find({
+    _id: objectId(otherStaffId),
+    storeId,
+    isDeleted: false,
+    status: 'Active',
+  }).select('_id name').limit(1).lean();
+  const target = targets[0];
+  if (!target) throw E.notFound('The selected active employee could not be found.');
+
+  const pair = [id(staffId), id(target._id)].sort();
+  const directPairKey = pair.join(':');
+  const filter = { storeId, isDirect: true, directPairKey };
+  let room = await TeamRoom.findOne(filter).lean();
+  let created = false;
+  if (!room) {
+    try {
+      room = await TeamRoom.create({
+        storeId,
+        name: 'Direct ' + directPairKey,
+        description: 'Private one-to-one conversation',
+        isDirect: true,
+        directPairKey,
+        members: [staffId, target._id],
+        createdBy: ctx.user._id,
+      });
+      created = true;
+    } catch (error) {
+      // If both employees start the conversation at once, the unique pair index
+      // allows only one record; the other request reuses the record created first.
+      if (error?.code !== 11000) throw error;
+      room = await TeamRoom.findOne(filter).lean();
+      if (!room) throw error;
+    }
+  }
+  const actualMembers = (room.members || []).map(id);
+  if (actualMembers.length !== 2 || !pair.every((memberId) => actualMembers.includes(memberId))) {
+    throw E.conflict('This private conversation has inconsistent membership. Contact an administrator.');
+  }
+  if (created) {
+    await audit(ctx, {
+      action: 'team_direct_chat.created',
+      module: 'teamRoom',
+      recordId: room._id,
+      newValue: { staffIds: pair },
+    });
+  }
+  return { room: { id: id(room._id), isDirect: true, name: target.name || 'Private chat' } };
+}
+
 async function listTeamRooms(ctx) {
   await ensureDefaultTeamRoom(ctx);
   const manager = canManageAllTeamRooms(ctx);
-  const filter = manager ? {} : { members: currentAgent(ctx) };
+  const staffId = currentAgent(ctx);
+  // Team managers retain group-room oversight, but direct conversations remain
+  // visible only to the two participating employees.
+  const filter = manager
+    ? { $or: [{ isDirect: { $ne: true } }, { isDirect: true, members: staffId }] }
+    : { members: staffId };
   const rooms = await TeamRoom.find(filter).populate('members', 'name avatarUrl jobTitle').sort({ isDefault: -1, name: 1 }).lean();
-  return { rooms: rooms.map((r) => ({
-    id: r._id,
-    name: r.name,
-    description: r.description,
-    isDefault: r.isDefault,
-    members: (r.members || []).length,
-    memberProfiles: (r.members || []).map((member) => ({
+  return { rooms: rooms.map((r) => {
+    const memberProfiles = (r.members || []).map((member) => ({
       id: id(member._id), name: member.name || 'Team member',
       avatarUrl: member.avatarUrl || '', jobTitle: member.jobTitle || '',
-    })),
-    ...(manager ? { memberIds: (r.members || []).map((member) => id(member._id)) } : {}),
-  })) };
+    }));
+    const isDirect = r.isDirect === true;
+    const directPartner = isDirect
+      ? memberProfiles.find((member) => member.id !== id(staffId)) || null
+      : null;
+    return {
+      id: r._id,
+      name: isDirect ? (directPartner?.name || 'Private chat') : r.name,
+      description: isDirect ? 'Private one-to-one conversation' : r.description,
+      isDirect,
+      directPartner,
+      isDefault: r.isDefault,
+      members: memberProfiles.length,
+      memberProfiles,
+      ...(manager && !isDirect ? { memberIds: (r.members || []).map((member) => id(member._id)) } : {}),
+    };
+  }) };
 }
 
 async function listTeamDirectory(ctx) {
@@ -725,6 +822,7 @@ async function addTeamRoomMembers(ctx, roomId, body) {
     Staff.find({ _id: { $in: memberIds }, isDeleted: false, status: 'Active' }).select('_id').lean(),
   ]);
   if (!room) throw E.notFound('Team group not found or outside your Team Room access.');
+  if (room.isDirect) throw E.badRequest('Members cannot be added to a private one-to-one chat.');
   if (active.length !== memberIds.length) throw E.badRequest('One or more selected employees are not active.');
   await TeamRoom.updateOne({ _id: room._id }, { $addToSet: { members: { $each: memberIds } } });
   const combinedMembers = [...new Set([...(room.members || []).map(id), ...memberIds.map(id)])];
@@ -752,7 +850,10 @@ async function getRoomForMember(ctx, roomId) {
     ? { _id: roomId }
     : { _id: roomId, members: staffId };
   const room = await TeamRoom.findOne(accessFilter).lean();
-  if (!room) throw E.notFound('Team room not found or you are not a member.');
+  const isMember = !!room && (room.members || []).some((memberId) => id(memberId) === id(staffId));
+  if (!room || (room.isDirect && !isMember)) {
+    throw E.notFound('Team room not found or you are not a member.');
+  }
   return room;
 }
 
@@ -1056,7 +1157,7 @@ module.exports = {
   listProductCatalog, listStock, listStockMovements, reconcileStock, requestStock, listStockRequests, reviewStockRequest,
   createSale, listSales, monthlyReport, listTransfers, listTransferRecipients, createTransfer, decideTransfer,
   createFranchise, listFranchises, createFranchiseSupply, listFranchiseSupplies, addFranchisePayment,
-  listTeamRooms, listTeamDirectory, createTeamRoom, addTeamRoomMembers, listTeamMessages, postTeamMessage,
+  listTeamRooms, listTeamContacts, createTeamDirectRoom, listTeamDirectory, createTeamRoom, addTeamRoomMembers, listTeamMessages, postTeamMessage,
   getTeamMessageInfo, getTeamMessageAttachment, toggleTeamMessageReaction, voteTeamPoll,
   updateTeamMessage, deleteTeamMessage, pinTeamMessage,
 };

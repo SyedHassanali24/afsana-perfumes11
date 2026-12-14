@@ -166,10 +166,16 @@ const teamRoomSchema = new Schema({
   name: { type: String, required: true, trim: true, maxlength: 80 },
   description: { type: String, trim: true, maxlength: 300, default: '' },
   isDefault: { type: Boolean, default: false },
+  isDirect: { type: Boolean, default: false, index: true },
+  directPairKey: { type: String, default: undefined },
   members: [{ type: ObjectId, ref: 'Staff' }],
   createdBy: { type: ObjectId, ref: 'User', required: true },
 }, { timestamps: true });
 teamRoomSchema.index({ storeId: 1, name: 1 }, { unique: true });
+teamRoomSchema.index(
+  { storeId: 1, directPairKey: 1 },
+  { unique: true, partialFilterExpression: { isDirect: true, directPairKey: { $type: 'string' } } },
+);
 storeScoped(teamRoomSchema);
 
 const teamAttachmentSchema = new Schema({
