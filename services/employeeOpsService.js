@@ -956,7 +956,7 @@ async function voteTeamPoll(ctx, messageId, body) {
     throw E.badRequest('Choose one option for this poll.');
   }
   const validIds = new Set((message.poll.options || []).map((option) => id(option._id)));
-  if (!optionIds.length || optionIds.some((optionId) => !validIds.has(optionId))) {
+  if (optionIds.some((optionId) => !validIds.has(optionId))) {
     throw E.badRequest('Choose a valid poll option.');
   }
   for (const option of message.poll.options) {
