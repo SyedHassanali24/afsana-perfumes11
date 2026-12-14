@@ -11,10 +11,24 @@ test('receiving a stock transfer requires server-side password re-confirmation',
   assert.match(route, /reauth: true/);
 });
 
-test('retired stock transfer controls are not shipped in Employee Operations dashboard', () => {
+test('six retired modules and their heavy dashboard fetches are removed', () => {
   const source = fs.readFileSync(path.join(__dirname, '../admin/agent-operations/AgentOperationsPage.jsx'), 'utf8');
-  assert.doesNotMatch(source, /Stock transfers/);
-  assert.doesNotMatch(source, /transferDecision/);
-  assert.doesNotMatch(source, /employeeOpsApi\.transfers/);
-  assert.doesNotMatch(source, /receiveTransfer/);
+  const labels = [
+    'Inventory', 'Sales & profit', 'Stock transfers',
+    'Commissions & payroll', 'Monthly close', 'Fixed salary payroll',
+  ];
+  for (const label of labels) assert.ok(!source.includes(label), label + ' should be removed from the dashboard');
+  for (const expression of [
+    /employeeOpsApi\.stockMovements/,
+    /employeeOpsApi\.stockRequests/,
+    /employeeOpsApi\.sales/,
+    /employeeOpsApi\.monthlyReport/,
+    /employeeOpsApi\.transfers/,
+    /employeeOpsApi\.employees/,
+    /employeeOpsApi\.closedPeriods/,
+  ]) assert.doesNotMatch(source, expression);
+
+  const serviceApi = fs.readFileSync(path.join(__dirname, '../src/services/index.js'), 'utf8');
+  assert.doesNotMatch(serviceApi, /employeePayrollApi/);
+  assert.doesNotMatch(serviceApi, /agentCommissionsApi/);
 });
