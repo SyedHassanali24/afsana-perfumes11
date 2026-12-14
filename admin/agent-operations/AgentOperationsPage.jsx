@@ -17,6 +17,8 @@ import ConfirmPasswordModal from "../components/ConfirmPasswordModal";
 
 const money = (value) => `Rs. ${Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 const date = (value) => value ? new Date(value).toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" }) : "—";
+const dateTime = (value) => value ? new Date(value).toLocaleString("en-PK", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+const TEAM_EMOJIS = ["😀","😂","🥰","😍","😊","😉","😎","🤝","👏","🙏","👍","👎","❤️","💜","🔥","🎉","✅","💯","📌","🚀","☕","🌹","✨","🙌","😢","😮","🤔","💪","🎯","📦"];
 const inputClass = "w-full rounded-xl border border-border bg-bg px-3.5 py-3 text-sm text-ink outline-none transition focus:border-[#8b78cb] focus:ring-2 focus:ring-[#8b78cb]/15";
 const primary = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#30224b] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#46336c] disabled:cursor-not-allowed disabled:opacity-50";
 const secondary = "inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-ink transition hover:bg-bg disabled:opacity-50";
@@ -191,6 +193,10 @@ export default function AgentOperationsPage() {
   const [groupMembers, setGroupMembers] = useState([]);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
   const [manageMembersOpen, setManageMembersOpen] = useState(false);
+  const [addingMemberId, setAddingMemberId] = useState("");
+  const [showEmoji, setShowEmoji] = useState(false);
+  const [editingMessage, setEditingMessage] = useState(null);
+  const [messageInfo, setMessageInfo] = useState(null);
 
   const flash = (text) => { setNotice(text); window.setTimeout(() => setNotice(""), 3500); };
   const exportSales = () => downloadCsv("afsana-agent-sales.csv", sales.map((row) => ({
@@ -249,11 +255,46 @@ export default function AgentOperationsPage() {
   }, [permissions]);
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => {
-    if (!roomId || !permissions.team) return;
+    if (!roomId || !permissions.team || tab !== "team") return;
     let live = true;
-    employeeOpsApi.messages(roomId, { limit: 100 }).then((v) => { if (live) setMessages(v.messages || []); }).catch((e) => { if (live) setError(e.message); });
-    return () => { live = false; };
-  }, [roomId, permissions.team]);
+    let busy = false;
+    let syncCursor = null;
+    const syncMessages = async (fullHistory = false) => {
+      if (busy) return;
+      busy = true;
+      try {
+        const read = typeof document !== "undefined" && document.visibilityState === "visible";
+        const query = { limit: 100, read };
+        if (!fullHistory && syncCursor) {
+          query.after = new Date(Date.parse(syncCursor) - 1500).toISOString();
+        }
+        const result = await employeeOpsApi.messages(roomId, query);
+        if (!live) return;
+        setMessages((current) => {
+          const merged = new Map((fullHistory ? [] : current).map((message) => [String(message.id), message]));
+          for (const message of (result.messages || [])) merged.set(String(message.id), message);
+          return [...merged.values()].sort((a, b) =>
+            Number(!!b.pinned) - Number(!!a.pinned) || new Date(b.createdAt) - new Date(a.createdAt));
+        });
+        syncCursor = result.syncAt || new Date().toISOString();
+      } catch (e) {
+        if (live) setError(e.message || "Could not sync Team Room messages.");
+      } finally {
+        busy = false;
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") syncMessages(true);
+    };
+    syncMessages(true);
+    const timer = window.setInterval(() => syncMessages(false), 1000);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [roomId, permissions.team, tab]);
 
   const productsAndPack = useMemo(() => [...(catalog.products || []), ...(catalog.packaging || [])], [catalog]);
   const catalogByKey = useMemo(() => new Map((catalog.products || []).map((item) => [item.itemKey, item])), [catalog.products]);
@@ -390,11 +431,32 @@ export default function AgentOperationsPage() {
   };
   const postMessage = async (e) => {
     e.preventDefault();
-    if (!roomId || !messageText.trim()) return;
-    setSaving(true); setError("");
-    try { await employeeOpsApi.postMessage(roomId, { text: messageText.trim(), kind: messageKind }); setMessageText(""); setMessageKind("message"); const v = await employeeOpsApi.messages(roomId, { limit: 100 }); setMessages(v.messages || []); }
-    catch (e2) { setError(e2.message || "Could not send message."); }
-    finally { setSaving(false); }
+    const text = messageText.trim();
+    if (!roomId || !text) return;
+    const roomAtSend = roomId;
+    const pendingId = `pending-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const optimistic = {
+      id: pendingId, roomId: roomAtSend, authorStaffId: user?.staffId,
+      authorName: user?.name || "You", kind: messageKind, text,
+      createdAt: new Date().toISOString(), recipientStaffIds: [],
+      receipts: [], sending: true,
+    };
+    setError("");
+    setMessages((current) => [optimistic, ...current]);
+    setMessageText("");
+    setMessageKind("message");
+    setShowEmoji(false);
+    try {
+      const result = await employeeOpsApi.postMessage(roomAtSend, { text, kind: optimistic.kind });
+      if (roomAtSend === roomId) {
+        setMessages((current) => current.map((message) =>
+          String(message.id) === pendingId ? result.message : message));
+      }
+    } catch (e2) {
+      setMessages((current) => current.filter((message) => String(message.id) !== pendingId));
+      setMessageText((current) => current || text);
+      setError(e2.message || "Could not send message.");
+    }
   };
   const createTeamRoom = async (e) => {
     e.preventDefault();
@@ -412,21 +474,81 @@ export default function AgentOperationsPage() {
     finally { setSaving(false); }
   };
   const addTeamRoomMember = async (staffId) => {
-    if (!roomId || !staffId || !permissions.manageTeam) return;
-    setSaving(true); setError("");
+    if (!roomId || !staffId || !permissions.manageTeam || addingMemberId) return;
+    const targetRoomId = roomId;
+    const staffKey = String(staffId);
+    const previousRooms = rooms;
+    setAddingMemberId(staffKey);
+    setError("");
+    setRooms((current) => current.map((room) => {
+      if (String(room.id) !== String(targetRoomId)) return room;
+      const memberIds = [...new Set([...(room.memberIds || []), staffKey])];
+      return { ...room, memberIds, members: Math.max(Number(room.members || 0), memberIds.length) };
+    }));
     try {
-      await employeeOpsApi.addRoomMembers(roomId, { members: [String(staffId)] });
-      const v = await employeeOpsApi.rooms();
-      setRooms(v.rooms || []);
+      const result = await employeeOpsApi.addRoomMembers(targetRoomId, { members: [staffKey] });
+      setRooms((current) => current.map((room) => String(room.id) === String(targetRoomId)
+        ? { ...room, ...(result.room || {}) } : room));
       flash("Employee added to this team group.");
     } catch (e) {
+      setRooms(previousRooms);
       setError(e.message || "Could not add this employee to the team group.");
-    } finally { setSaving(false); }
+    } finally { setAddingMemberId(""); }
+  };
+
+  const openMessageInfo = async (messageId) => {
+    setMessageInfo({ loading: true, recipients: [] });
+    try {
+      const result = await employeeOpsApi.messageInfo(messageId);
+      setMessageInfo(result);
+    } catch (e) {
+      setMessageInfo(null);
+      setError(e.message || "Could not load message information.");
+    }
+  };
+
+  const saveEditedMessage = async (e) => {
+    e.preventDefault();
+    if (!editingMessage?.id || !editingMessage.text.trim()) return;
+    const target = editingMessage;
+    const previous = messages.find((message) => String(message.id) === String(target.id));
+    const editedAt = new Date().toISOString();
+    setMessages((current) => current.map((message) => String(message.id) === String(target.id)
+      ? { ...message, text: target.text.trim(), editedAt } : message));
+    setEditingMessage(null);
+    try {
+      const result = await employeeOpsApi.updateMessage(target.id, { text: target.text.trim() });
+      setMessages((current) => current.map((message) => String(message.id) === String(target.id)
+        ? { ...message, ...result.message } : message));
+    } catch (e2) {
+      if (previous) setMessages((current) => current.map((message) => String(message.id) === String(target.id) ? previous : message));
+      setError(e2.message || "Could not edit this message.");
+    }
+  };
+
+  const deleteMessage = async (message, scope) => {
+    const prompt = scope === "everyone" ? "Delete this message for everyone in the group?" : "Delete this message only for you?";
+    if (!window.confirm(prompt)) return;
+    try {
+      await employeeOpsApi.deleteMessage(message.id, scope);
+      if (scope === "me") {
+        setMessages((current) => current.filter((item) => String(item.id) !== String(message.id)));
+      } else {
+        setMessages((current) => current.map((item) => String(item.id) === String(message.id)
+          ? { ...item, text: "", deletedForEveryone: true } : item));
+      }
+    } catch (e) {
+      setError(e.message || "Could not delete this message.");
+    }
   };
 
   const pinMessage = async (id, pinned) => {
-    try { await employeeOpsApi.pinMessage(id, pinned); const v = await employeeOpsApi.messages(roomId, { limit: 100 }); setMessages(v.messages || []); }
-    catch (e) { setError(e.message || "Could not update note."); }
+    setMessages((current) => current.map((message) => String(message.id) === String(id) ? { ...message, pinned } : message));
+    try { await employeeOpsApi.pinMessage(id, pinned); }
+    catch (e) {
+      setMessages((current) => current.map((message) => String(message.id) === String(id) ? { ...message, pinned: !pinned } : message));
+      setError(e.message || "Could not update note.");
+    }
   };
 
   if (!tabs.length) return <div className={card}><p className="text-lg font-semibold text-ink">No operations access assigned</p><p className="mt-2 text-sm text-ink-muted">The administrator has not enabled any Employee Operations modules for this account.</p></div>;
@@ -603,8 +725,8 @@ export default function AgentOperationsPage() {
                         <span className="block font-medium text-ink">{member.name}{member.role ? " · " + member.role : ""}</span>
                         {String(member.id) === String(user?.staffId || "") && <span className="block text-xs text-ink-muted">You</span>}
                       </span>
-                      <button type="button" className={added ? secondary : primary} disabled={added || saving} onClick={() => addTeamRoomMember(member.id)}>
-                        {added ? "Added" : "Add"}
+                      <button type="button" className={added ? secondary : primary} disabled={added || addingMemberId === String(member.id)} onClick={() => addTeamRoomMember(member.id)}>
+                        {added ? "Added" : addingMemberId === String(member.id) ? "Adding…" : "Add"}
                       </button>
                     </div>
                   );
@@ -613,11 +735,71 @@ export default function AgentOperationsPage() {
             </section>
           )}
           <div className="flex min-h-[350px] flex-col gap-3 rounded-2xl bg-[#f7f5fa] p-4">
-            {!messages.length ? <div className="m-auto text-center"><MessageCircle className="mx-auto h-9 w-9 text-[#a99bc9]"/><p className="mt-3 font-semibold text-ink">Start the team conversation</p><p className="mt-1 text-sm text-ink-muted">Shared messages will be visible to this group's members.</p></div> : messages.map((m) => <div key={m.id} className={`max-w-[92%] rounded-2xl border border-[#e8e2f1] bg-white p-3 shadow-sm sm:max-w-[75%] ${m.authorName === user?.name ? "self-end" : "self-start"}`}><div className="flex flex-wrap items-center gap-2 text-xs"><strong className="text-[#473563]">{m.authorName}</strong><span className="rounded-full bg-[#f1edfb] px-2 py-0.5 text-[#7157b5]">{m.kind === "note" ? "Shared note" : m.kind === "announcement" ? "Announcement" : "Message"}</span><span className="text-ink-muted">{date(m.createdAt)}</span>{m.pinned && <span className="rounded-full bg-[#f1edfb] px-2 py-0.5 text-[#7157b5]">Pinned</span>}</div><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink">{m.text}</p>{permissions.pinTeam && <button className="mt-2 text-xs font-semibold text-[#7157b5]" onClick={() => pinMessage(m.id, !m.pinned)}>{m.pinned ? "Unpin" : "Pin note"}</button>}</div>)}
+            {!messages.length ? <div className="m-auto text-center"><MessageCircle className="mx-auto h-9 w-9 text-[#a99bc9]"/><p className="mt-3 font-semibold text-ink">Start the team conversation</p><p className="mt-1 text-sm text-ink-muted">Shared messages will be visible to this group's members.</p></div> : messages.map((m) => {
+              const own = String(m.authorStaffId || "") === String(user?.staffId || "");
+              const recipients = (m.recipientStaffIds || []).filter((id) => String(id) !== String(m.authorStaffId));
+              const receiptMap = new Map((m.receipts || []).map((receipt) => [String(receipt.staffId), receipt]));
+              const deliveredAll = recipients.length > 0 && recipients.every((id) => !!receiptMap.get(String(id))?.deliveredAt);
+              const readAll = recipients.length > 0 && recipients.every((id) => !!receiptMap.get(String(id))?.readAt);
+              return <div key={m.id} className={`max-w-[92%] rounded-2xl border border-[#e8e2f1] bg-white p-3 shadow-sm sm:max-w-[75%] ${own ? "self-end" : "self-start"}`}>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <strong className="text-[#473563]">{m.authorName}</strong>
+                  <span className="rounded-full bg-[#f1edfb] px-2 py-0.5 text-[#7157b5]">{m.kind === "note" ? "Shared note" : m.kind === "announcement" ? "Announcement" : "Message"}</span>
+                  <span className="text-ink-muted">{date(m.createdAt)}</span>
+                  {m.editedAt && <span className="text-ink-muted">Edited</span>}
+                  {m.pinned && <span className="rounded-full bg-[#f1edfb] px-2 py-0.5 text-[#7157b5]">Pinned</span>}
+                </div>
+                {m.deletedForEveryone
+                  ? <p className="mt-2 text-sm italic text-ink-muted">This message was deleted.</p>
+                  : editingMessage?.id === m.id
+                    ? <form onSubmit={saveEditedMessage} className="mt-2 space-y-2">
+                        <textarea rows="3" className={inputClass} value={editingMessage.text} onChange={(event) => setEditingMessage((current) => ({ ...current, text: event.target.value }))}/>
+                        <div className="flex gap-2"><button className={primary} type="submit">Save edit</button><button className={secondary} type="button" onClick={() => setEditingMessage(null)}>Cancel</button></div>
+                      </form>
+                    : <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink">{m.text}</p>}
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  {own && <span title={readAll ? "Read by everyone" : deliveredAll ? "Delivered to everyone" : m.sending ? "Sending" : "Sent"} className={`text-sm font-semibold ${readAll ? "text-sky-600" : "text-slate-400"}`}>{m.sending ? "◷" : readAll || deliveredAll ? "✓✓" : "✓"}</span>}
+                  {own && <button type="button" className="text-xs font-semibold text-[#7157b5]" onClick={() => openMessageInfo(m.id)}>Info</button>}
+                  {permissions.pinTeam && <button type="button" className="text-xs font-semibold text-[#7157b5]" onClick={() => pinMessage(m.id, !m.pinned)}>{m.pinned ? "Unpin" : "Pin"}</button>}
+                  {own && !m.deletedForEveryone && <button type="button" className="text-xs font-semibold text-[#7157b5]" onClick={() => setEditingMessage({ id: m.id, text: m.text || "" })}>Edit</button>}
+                  <button type="button" className="text-xs font-semibold text-rose-600" onClick={() => deleteMessage(m, "me")}>Delete for me</button>
+                  {own && !m.deletedForEveryone && <button type="button" className="text-xs font-semibold text-rose-600" onClick={() => deleteMessage(m, "everyone")}>Delete for everyone</button>}
+                </div>
+              </div>;
+            })}
           </div>
-          {permissions.postTeam && <form onSubmit={postMessage} className="flex flex-col gap-2 sm:flex-row"><div className="flex flex-col gap-2 sm:w-44"><select className={inputClass} value={messageKind} onChange={(e) => setMessageKind(e.target.value)}><option value="message">Message</option><option value="note">Shared note</option><option value="announcement">Announcement</option></select></div><textarea required rows="2" className={inputClass + " min-h-[56px] flex-1 resize-y"} placeholder="Write a message or shared note…" value={messageText} onChange={(e) => setMessageText(e.target.value)}/><button className={primary} disabled={saving || !roomId}><Send className="h-4 w-4"/>Send</button></form>}
+          {permissions.postTeam && <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <select className={inputClass + " sm:w-44"} value={messageKind} onChange={(e) => setMessageKind(e.target.value)}><option value="message">Message</option><option value="note">Shared note</option><option value="announcement">Announcement</option></select>
+              <button type="button" className={secondary + " py-2"} onClick={() => setShowEmoji((value) => !value)}>😊 Emoji</button>
+            </div>
+            {showEmoji && <div className="flex flex-wrap gap-1 rounded-xl border border-border bg-surface p-3">{TEAM_EMOJIS.map((emoji) => <button key={emoji} type="button" className="rounded-lg p-2 text-xl hover:bg-bg" onClick={() => setMessageText((value) => value + emoji)}>{emoji}</button>)}</div>}
+            <form onSubmit={postMessage} className="flex flex-col gap-2 sm:flex-row">
+              <textarea required rows="2" className={inputClass + " min-h-[56px] flex-1 resize-y"} placeholder="Write a message or shared note…" value={messageText} onChange={(e) => setMessageText(e.target.value)}/>
+              <button className={primary} disabled={!roomId || !messageText.trim()}><Send className="h-4 w-4"/>Send</button>
+            </form>
+          </div>}
         </div>
       )}
+
+      {messageInfo && <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/55 p-4" onClick={() => setMessageInfo(null)}>
+        <section className="w-full max-w-md space-y-4 rounded-2xl bg-surface p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+          <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-ink">Message info</h2><p className="text-xs text-ink-muted">Delivery and read receipts for this group message.</p></div><button type="button" className="rounded-lg p-2 hover:bg-bg" onClick={() => setMessageInfo(null)}><X className="h-5 w-5"/></button></div>
+          {messageInfo.loading ? <p className="py-6 text-sm text-ink-muted">Loading message info…</p> : <>
+            <div className="flex gap-4 text-sm"><span><strong>{messageInfo.deliveredCount || 0}</strong> delivered</span><span className="text-sky-600"><strong>{messageInfo.readCount || 0}</strong> read</span></div>
+            <div className="max-h-80 space-y-2 overflow-y-auto">
+              {(messageInfo.recipients || []).map((person) => <div key={person.staffId} className="rounded-xl border border-border bg-bg p-3">
+                <div className="font-medium text-ink">{person.name}</div>
+                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                  <span className={person.deliveredAt ? "text-ink" : "text-ink-muted"}>✓✓ Delivered {person.deliveredAt ? dateTime(person.deliveredAt) : "—"}</span>
+                  <span className={person.readAt ? "font-semibold text-sky-600" : "text-ink-muted"}>✓✓ Read {person.readAt ? dateTime(person.readAt) : "—"}</span>
+                </div>
+              </div>)}
+              {!messageInfo.recipients?.length && <p className="text-sm text-ink-muted">No other group members were recipients of this message.</p>}
+            </div>
+          </>}
+        </section>
+      </div>}
 
       {reconcile && permissions.reconcileStock && <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/55 p-4"><form onSubmit={submitReconcile} className="w-full max-w-lg space-y-4 rounded-2xl bg-surface p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[.16em] text-[#8875bd]">STOCK CONTROL</p><h2 className="mt-1 text-xl font-semibold text-ink">Reconcile physical stock</h2><p className="mt-1 text-sm text-ink-muted">{reconcile.staffName || "Employee"} · {reconcile.itemName}</p></div><button type="button" onClick={() => {setReconcile(null);setReconcilePassword("");}} className="rounded-lg p-2 hover:bg-bg"><X className="h-5 w-5"/></button></div>
