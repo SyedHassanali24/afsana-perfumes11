@@ -52,7 +52,7 @@ const routes = [
     handler: async ({ ctx, body }) => res(201, await T.createTeamRoom(ctx, body)) },
   { method: 'POST', path: '/team/rooms/:id/members', permission: ['teamRoom', 'create'], body: S.teamRoomMembersBody,
     handler: async ({ ctx, params, body }) => T.addTeamRoomMembers(ctx, params.id, body) },
-  { method: 'GET', path: '/team/rooms/:id/messages', query: S.teamMessagesQuery,
+  { method: 'GET', path: '/team/rooms/:id/messages', rateLimit: { limit: 1200, windowMs: 60000 }, query: S.teamMessagesQuery,
     handler: ({ ctx, params, query }) => T.listTeamMessages(ctx, params.id, query) },
   { method: 'POST', path: '/team/rooms/:id/messages', body: S.teamMessageBody,
     handler: async ({ ctx, params, body }) => res(201, await T.postTeamMessage(ctx, params.id, body)) },
