@@ -82,10 +82,6 @@ const teamMessageBody = z.object({
   text: z.string().trim().min(1).max(3000),
   kind: z.enum(['message', 'note', 'announcement']).default('message'),
 });
-const teamMessagesQuery = query.extend({
-  after: z.coerce.date().optional(),
-  read: z.preprocess((value) => value === true || value === 'true', z.boolean()).default(false),
-});
 const teamMessageUpdateBody = z.object({
   text: z.string().trim().min(1).max(3000),
 });
@@ -102,6 +98,11 @@ const query = z.object({
   to: z.coerce.date().optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const teamMessagesQuery = query.extend({
+  after: z.coerce.date().optional(),
+  read: z.preprocess((value) => value === true || value === 'true', z.boolean()).default(false),
 });
 module.exports = {
   stockRequestBody, stockReviewBody, stockReconcileBody, saleBody, transferBody, transferDecisionBody,
