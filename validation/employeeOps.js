@@ -82,6 +82,16 @@ const teamMessageBody = z.object({
   text: z.string().trim().min(1).max(3000),
   kind: z.enum(['message', 'note', 'announcement']).default('message'),
 });
+const teamMessagesQuery = query.extend({
+  after: z.coerce.date().optional(),
+  read: z.preprocess((value) => value === true || value === 'true', z.boolean()).default(false),
+});
+const teamMessageUpdateBody = z.object({
+  text: z.string().trim().min(1).max(3000),
+});
+const teamMessageDeleteBody = z.object({
+  scope: z.enum(['me', 'everyone']),
+});
 const pinBody = z.object({ pinned: z.boolean() });
 const query = z.object({
   q: z.string().trim().max(100).optional(),
@@ -95,5 +105,6 @@ const query = z.object({
 });
 module.exports = {
   stockRequestBody, stockReviewBody, stockReconcileBody, saleBody, transferBody, transferDecisionBody,
-  franchiseBody, franchiseSupplyBody, paymentBody, teamRoomBody, teamRoomMembersBody, teamMessageBody, pinBody, query,
+  franchiseBody, franchiseSupplyBody, paymentBody, teamRoomBody, teamRoomMembersBody, teamMessageBody,
+  teamMessagesQuery, teamMessageUpdateBody, teamMessageDeleteBody, pinBody, query,
 };
