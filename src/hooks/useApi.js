@@ -20,7 +20,7 @@ export default function useApi(fn, deps = []) {
   useEffect(() => {
     run();
     // Re-fetch admin data after connectivity returns. Keep storefront hook behaviour unchanged.
-    const isAdminPwa = typeof window !== "undefined" && window.location.pathname.startsWith("/admin-app/");
+    const isAdminPwa = typeof window !== "undefined" && (window.location.pathname === "/admin-app" || window.location.pathname.startsWith("/admin-app/"));
     if (!isAdminPwa) return undefined;
     window.addEventListener("online", run);
     return () => window.removeEventListener("online", run);
