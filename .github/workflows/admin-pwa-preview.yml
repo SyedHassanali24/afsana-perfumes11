@@ -84,13 +84,36 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           const url = `${process.env.PREVIEW_URL}/api/health/mongodb`;
-          const response = await fetch(url, { headers: { accept: "application/json" } });
-          const body = await response.json().catch(() => ({}));
-          if (!response.ok || body.success !== true || body.connected !== true || body.database !== "afsana_preview_employee_ops") {
-            console.error("Isolated MongoDB check failed:", { status: response.status, connected: body.connected, database: body.database, error: body.error || null });
-            process.exit(1);
+          let last = { status: 0, body: {} };
+          for (let attempt = 1; attempt <= 6; attempt += 1) {
+            try {
+              const response = await fetch(url, { headers: { accept: "application/json" } });
+              const body = await response.json().catch(() => ({}));
+              last = { status: response.status, body };
+              if (response.ok && body.success === true && body.connected === true && body.database === "afsana_preview_employee_ops") {
+                console.log("PASS: Admin PWA Preview uses afsana_preview_employee_ops, not the production database.");
+                process.exit(0);
+              }
+              if (attempt < 6 && (response.status === 404 || response.status >= 500)) {
+                await new Promise((resolve) => setTimeout(resolve, 5000));
+                continue;
+              }
+            } catch (error) {
+              last = { status: 0, body: { message: error?.message || "Fetch failed" } };
+              if (attempt < 6) {
+                await new Promise((resolve) => setTimeout(resolve, 5000));
+                continue;
+              }
+            }
+            break;
           }
-          console.log("PASS: Admin PWA Preview uses afsana_preview_employee_ops, not the production database.");
+          console.error("Isolated MongoDB check failed:", {
+            status: last.status,
+            connected: last.body.connected === true,
+            database: last.body.database || null,
+            error: last.body.error || last.body.message || null
+          });
+          process.exit(1);
           NODE
 
       - name: Verify protected admin APIs still require authentication
