@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { authApi } from '../services';
 import { clearApiCache } from '../services/api';
 import { can as canFn } from './permissions';
-import { clearOfflineAccount, isAdminPwaRuntime, loadOfflineAuthSnapshot, saveOfflineAuthSnapshot, setActiveOfflineUser } from '../offline/adminOfflineStore';
+import { clearOfflineAccount, invalidateOfflineAuthSnapshot, isAdminPwaRuntime, loadOfflineAuthSnapshot, saveOfflineAuthSnapshot, setActiveOfflineUser } from '../offline/adminOfflineStore';
 import { syncPendingOfflineMutations } from '../offline/adminOfflineSync';
 
 const AuthContext = createContext(null);
@@ -69,7 +69,8 @@ export function AuthProvider({ children }) {
         }
       }
       if (isAdminPwaRuntime()) {
-        if (error?.status === 401 || error?.status === 403) await clearOfflineAccount().catch(() => {});
+        if (error?.status === 401) await invalidateOfflineAuthSnapshot().catch(() => {});
+        if (error?.status === 403) await clearOfflineAccount().catch(() => {});
         setActiveOfflineUser(null);
       }
       clearApiCache();
@@ -83,7 +84,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const onUnauthorized = () => {
       clearApiCache();
-      if (isAdminPwaRuntime()) void clearOfflineAccount().finally(() => setActiveOfflineUser(null));
+      if (isAdminPwaRuntime()) void invalidateOfflineAuthSnapshot().finally(() => setActiveOfflineUser(null));
       setState({ status: 'guest', user: null, permissions: null, mustChangePassword: false, isOffline: false });
     };
     const onMustChange = () => {
