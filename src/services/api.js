@@ -319,7 +319,7 @@ export async function api(path, { method = 'GET', body, query, idempotencyKey, c
         // The separate Admin PWA may persist a narrow, account-scoped set of
         // non-personal reads in IndexedDB. The storefront never enters this path.
         if (isAdminPwaRuntime() && isOfflineCacheablePath(path)) {
-          const snapshotKey = url.pathname.replace(/^\\/api/, '') + url.search;
+          const snapshotKey = url.pathname.replace(/^\/api/, '') + url.search;
           void saveOfflineReadSnapshot(snapshotKey, path, data).catch(() => {});
         }
         return data;
@@ -328,7 +328,7 @@ export async function api(path, { method = 'GET', body, query, idempotencyKey, c
         // Offline fallback is read-only. Mutations, identity/session endpoints,
         // and personal/financial records are never queued or replayed.
         if (isAdminPwaRuntime() && error?.code === 'NETWORK' && isOfflineCacheablePath(path)) {
-          const snapshotKey = url.pathname.replace(/^\\/api/, '') + url.search;
+          const snapshotKey = url.pathname.replace(/^\/api/, '') + url.search;
           const snapshot = await loadOfflineReadSnapshot(snapshotKey, path).catch(() => null);
           if (snapshot) return snapshot.data;
         }
