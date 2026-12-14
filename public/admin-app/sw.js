@@ -17,9 +17,16 @@ async function precacheAdminAssets() {
   const response = await fetch(BUILD_MANIFEST_URL, { cache: "no-store" });
   if (!response.ok) return;
   const manifest = await response.json();
-  const entry = Object.entries(manifest).find(([key, item]) =>
-    key === "src/admin-app/main.jsx" || (key.includes("src/admin-app/main.jsx") && item.isEntry)
-  );
+  // With multiple HTML inputs, Vite may expose the Admin entry under the
+  // HTML input key ("admin-app/index.html") instead of the source JSX key.
+  // Accept either manifest representation, but never select the storefront entry.
+  const entry = Object.entries(manifest).find(([key, item]) => {
+    const source = String(item.src || key);
+    return key === "src/admin-app/main.jsx" ||
+      (item.isEntry && source === "src/admin-app/main.jsx") ||
+      key === "admin-app/index.html" ||
+      (item.isEntry && source === "admin-app/index.html");
+  });
   if (!entry) return;
 
   const paths = new Set();
