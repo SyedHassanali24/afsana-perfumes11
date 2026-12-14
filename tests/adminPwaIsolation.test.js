@@ -96,6 +96,8 @@ test("the only queued offline mutation is a versioned inventory alert-level edit
   assert.ok(store.includes("expectedUpdatedAt"));
   assert.ok(store.includes("idempotencyKey: key"));
   assert.ok(store.includes("MAX_PENDING_MUTATIONS_PER_ACCOUNT"));
+  assert.ok(store.includes("An alert-level change for this item is already pending"));
+  assert.ok(store.includes("afsana:offline-auth-saved"));
   assert.ok(store.includes("removeOutboxForAccount"));
   assert.ok(store.includes("const storageKey = activeAccountId + \"|\" + key"));
   assert.ok(store.includes("An alert-level change for this item is already pending"));
@@ -104,6 +106,8 @@ test("the only queued offline mutation is a versioned inventory alert-level edit
   assert.ok(api.includes("offlineSync = false"));
   assert.ok(api.includes("queueThreshold && !offlineSync"));
   assert.ok(api.includes("queueOfflineThreshold("));
+  assert.ok(api.includes("offlineSync = false"));
+  assert.ok(api.includes("queueThreshold && !offlineSync"));
   assert.ok(api.includes("OFFLINE_READ_ONLY"));
 
   assert.ok(sync.includes('status: "syncing"'));
@@ -112,6 +116,8 @@ test("the only queued offline mutation is a versioned inventory alert-level edit
   assert.ok(sync.includes('status: "failed"'));
   assert.ok(sync.includes("idempotencyKey: mutation.idempotencyKey"));
   assert.ok(sync.includes("expectedUpdatedAt: mutation.expectedUpdatedAt"));
+  assert.ok(sync.includes("syncAttempt: true"));
+  assert.ok(services.includes("offlineSync: options.syncAttempt === true"));
   assert.ok(sync.includes("syncAttempt: true"));
   assert.ok(services.includes("offlineSync: options.syncAttempt === true"));
 
