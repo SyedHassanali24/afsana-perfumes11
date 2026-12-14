@@ -712,26 +712,30 @@ async function addTeamRoomMembers(ctx, roomId, body) {
     throw E.forbidden('You can add only your own employee profile within the assigned Team Room scope.');
   }
   const roomFilter = canAddAnyEmployee ? { _id: roomId } : { _id: roomId, members: staffId };
-  const room = await TeamRoom.findOne(roomFilter).lean();
-  if (!room) throw E.notFound('Team group not found or outside your Team Room access.');
   const memberIds = requestedIds.map(objectId);
-  const active = await Staff.find({ _id: { $in: memberIds }, isDeleted: false, status: 'Active' }).select('_id').lean();
+  // Resolve room access and active staff validation concurrently, then avoid a
+  // second room read after the atomic $addToSet write.
+  const [room, active] = await Promise.all([
+    TeamRoom.findOne(roomFilter).lean(),
+    Staff.find({ _id: { $in: memberIds }, isDeleted: false, status: 'Active' }).select('_id').lean(),
+  ]);
+  if (!room) throw E.notFound('Team group not found or outside your Team Room access.');
   if (active.length !== memberIds.length) throw E.badRequest('One or more selected employees are not active.');
   await TeamRoom.updateOne({ _id: room._id }, { $addToSet: { members: { $each: memberIds } } });
-  const updated = await TeamRoom.findOne({ _id: room._id }).lean();
+  const combinedMembers = [...new Set([...(room.members || []).map(id), ...memberIds.map(id)])];
   await audit(ctx, {
     action: 'team_room.members_added',
     module: 'teamRoom',
     recordId: room._id,
-    newValue: { addedStaffIds: memberIds, members: (updated?.members || room.members || []).length },
+    newValue: { addedStaffIds: memberIds, members: combinedMembers.length },
   });
   return {
     room: {
       id: room._id,
       name: room.name,
       description: room.description,
-      members: (updated?.members || room.members || []).length,
-      memberIds: (updated?.members || room.members || []).map(id),
+      members: combinedMembers.length,
+      memberIds: combinedMembers,
     },
   };
 }
@@ -749,24 +753,148 @@ async function getRoomForMember(ctx, roomId) {
 
 async function listTeamMessages(ctx, roomId, query) {
   await getRoomForMember(ctx, roomId);
-  const { page, limit, skip } = paging(query);
-  const [rows, total] = await Promise.all([
-    TeamMessage.find({ roomId }).populate('authorStaffId', 'name').sort({ pinned: -1, createdAt: -1 }).skip(skip).limit(limit).lean(),
-    TeamMessage.countDocuments({ roomId }),
-  ]);
-  return { messages: rows.map((m) => ({ id: m._id, roomId: m.roomId, authorStaffId: m.authorStaffId?._id || m.authorStaffId, authorName: m.authorName || m.authorStaffId?.name || 'Team member', kind: m.kind, text: m.text, pinned: m.pinned, createdAt: m.createdAt })), pagination: pageMeta(total, page, limit) };
+  const staffId = currentAgent(ctx);
+  const readNow = query.read === true;
+  const now = new Date();
+  const filter = { roomId, hiddenFor: { $ne: staffId } };
+  if (query.after) filter.updatedAt = { $gt: query.after };
+  // Incremental sync returns only changed/new messages. The initial history is
+  // capped and no longer runs a separate countDocuments query on every poll.
+  const rows = await TeamMessage.find(filter)
+    .sort(query.after ? { updatedAt: 1 } : { pinned: -1, createdAt: -1 })
+    .limit(Math.min(100, Math.max(1, Number(query.limit) || 100)))
+    .lean();
+  const receiptOps = [];
+  const messages = rows.map((m) => {
+    const authorStaffId = m.authorStaffId?._id || m.authorStaffId;
+    const receipts = (m.receipts || []).map((receipt) => ({ ...receipt }));
+    if (id(authorStaffId) !== id(staffId)) {
+      const receipt = receipts.find((item) => id(item.staffId) === id(staffId));
+      if (!receipt) {
+        const nextReceipt = { staffId, deliveredAt: now, readAt: readNow ? now : null };
+        receipts.push(nextReceipt);
+        receiptOps.push({
+          updateOne: {
+            filter: { _id: m._id, 'receipts.staffId': { $ne: staffId } },
+            update: { $push: { receipts: nextReceipt } },
+          },
+        });
+      } else if (readNow && !receipt.readAt) {
+        receipt.readAt = now;
+        receiptOps.push({
+          updateOne: {
+            filter: { _id: m._id, 'receipts.staffId': staffId, 'receipts.readAt': null },
+            update: { $set: { 'receipts.$[receipt].readAt': now } },
+            arrayFilters: [{ 'receipt.staffId': staffId, 'receipt.readAt': null }],
+          },
+        });
+      }
+    }
+    return {
+      id: m._id, roomId: m.roomId, authorStaffId,
+      authorName: m.authorName || m.authorStaffId?.name || 'Team member',
+      kind: m.kind, text: m.deletedForEveryone ? '' : m.text,
+      pinned: m.pinned, createdAt: m.createdAt, updatedAt: m.updatedAt,
+      recipientStaffIds: (m.recipientStaffIds || []).map(id),
+      receipts: receipts.map((receipt) => ({
+        staffId: id(receipt.staffId), deliveredAt: receipt.deliveredAt || null, readAt: receipt.readAt || null,
+      })),
+      editedAt: m.editedAt || null,
+      deletedForEveryone: !!m.deletedForEveryone,
+      sending: false,
+    };
+  });
+  if (receiptOps.length) await TeamMessage.bulkWrite(receiptOps, { ordered: false });
+  return { messages, syncAt: now.toISOString() };
 }
 
 async function postTeamMessage(ctx, roomId, body) {
   if (!currentAgent(ctx) || !ctx.staff?.name) {
     throw E.forbidden('Link this account to an employee profile before posting in Team Room.');
   }
-  await getRoomForMember(ctx, roomId);
+  const room = await getRoomForMember(ctx, roomId);
+  const authorStaffId = currentAgent(ctx);
+  const recipientStaffIds = (room.members || []).filter((memberId) => id(memberId) !== id(authorStaffId));
   const message = await TeamMessage.create({
-    roomId, authorStaffId: currentAgent(ctx), authorName: ctx.staff.name, kind: body.kind, text: body.text,
+    roomId, authorStaffId, authorName: ctx.staff.name, kind: body.kind, text: body.text,
+    recipientStaffIds,
   });
-  // Deliberately no push, email, SMS or notification side effect.
-  return { message: { id: message._id, roomId, authorName: message.authorName, kind: message.kind, text: message.text, createdAt: message.createdAt } };
+  return { message: {
+    id: message._id, roomId, authorStaffId, authorName: message.authorName,
+    kind: message.kind, text: message.text, createdAt: message.createdAt,
+    updatedAt: message.updatedAt, recipientStaffIds: recipientStaffIds.map(id),
+    receipts: [], editedAt: null, deletedForEveryone: false,
+  } };
+}
+
+async function getTeamMessageInfo(ctx, messageId) {
+  const message = await TeamMessage.findById(messageId);
+  if (!message) throw E.notFound('Message not found.');
+  const room = await getRoomForMember(ctx, message.roomId);
+  const authorStaffId = message.authorStaffId?._id || message.authorStaffId;
+  const recipientIds = (message.recipientStaffIds?.length
+    ? message.recipientStaffIds
+    : (room.members || []).filter((memberId) => id(memberId) !== id(authorStaffId))).map(id);
+  const [staffRows] = await Promise.all([
+    Staff.find({ _id: { $in: recipientIds }, isDeleted: false }).select('_id name').lean(),
+  ]);
+  const receipts = message.receipts || [];
+  const recipients = recipientIds.map((staffId) => {
+    const staff = staffRows.find((row) => id(row._id) === staffId);
+    const receipt = receipts.find((row) => id(row.staffId) === staffId);
+    return {
+      staffId, name: staff?.name || 'Team member',
+      deliveredAt: receipt?.deliveredAt || null, readAt: receipt?.readAt || null,
+    };
+  });
+  return {
+    messageId: id(message._id), authorStaffId: id(authorStaffId),
+    deliveredCount: recipients.filter((row) => row.deliveredAt).length,
+    readCount: recipients.filter((row) => row.readAt).length,
+    recipients,
+  };
+}
+
+async function updateTeamMessage(ctx, messageId, body) {
+  const message = await TeamMessage.findById(messageId);
+  if (!message) throw E.notFound('Message not found.');
+  await getRoomForMember(ctx, message.roomId);
+  if (id(message.authorStaffId?._id || message.authorStaffId) !== id(currentAgent(ctx))) {
+    throw E.forbidden('You can edit only your own messages.');
+  }
+  if (message.deletedForEveryone) throw E.conflict('A deleted message cannot be edited.');
+  message.text = body.text;
+  message.editedAt = new Date();
+  await message.save();
+  await audit(ctx, {
+    action: 'team_message.edited', module: 'teamRoom', recordId: message._id,
+    newValue: { editedAt: message.editedAt },
+  });
+  return { message: { id: id(message._id), text: message.text, editedAt: message.editedAt, updatedAt: message.updatedAt } };
+}
+
+async function deleteTeamMessage(ctx, messageId, body) {
+  const message = await TeamMessage.findById(messageId);
+  if (!message) throw E.notFound('Message not found.');
+  await getRoomForMember(ctx, message.roomId);
+  if (body.scope === 'everyone') {
+    if (id(message.authorStaffId?._id || message.authorStaffId) !== id(currentAgent(ctx))) {
+      throw E.forbidden('You can delete for everyone only your own messages.');
+    }
+    if (!message.deletedForEveryone) {
+      message.deletedForEveryone = true;
+      message.deletedAt = new Date();
+      message.deletedBy = currentAgent(ctx);
+      await message.save();
+    }
+  } else {
+    await TeamMessage.updateOne({ _id: message._id }, { $addToSet: { hiddenFor: currentAgent(ctx) } });
+  }
+  await audit(ctx, {
+    action: body.scope === 'everyone' ? 'team_message.deleted_for_everyone' : 'team_message.deleted_for_me',
+    module: 'teamRoom', recordId: message._id, newValue: { scope: body.scope },
+  });
+  return { message: { id: id(message._id), scope: body.scope, deletedForEveryone: !!message.deletedForEveryone } };
 }
 
 async function pinTeamMessage(ctx, messageId, body) {
@@ -784,5 +912,6 @@ module.exports = {
   listProductCatalog, listStock, listStockMovements, reconcileStock, requestStock, listStockRequests, reviewStockRequest,
   createSale, listSales, monthlyReport, listTransfers, listTransferRecipients, createTransfer, decideTransfer,
   createFranchise, listFranchises, createFranchiseSupply, listFranchiseSupplies, addFranchisePayment,
-  listTeamRooms, listTeamDirectory, createTeamRoom, addTeamRoomMembers, listTeamMessages, postTeamMessage, pinTeamMessage,
+  listTeamRooms, listTeamDirectory, createTeamRoom, addTeamRoomMembers, listTeamMessages, postTeamMessage,
+  getTeamMessageInfo, updateTeamMessage, deleteTeamMessage, pinTeamMessage,
 };
