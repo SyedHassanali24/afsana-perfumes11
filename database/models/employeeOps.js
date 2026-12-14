@@ -178,10 +178,22 @@ const teamMessageSchema = new Schema({
   authorName: { type: String, required: true, maxlength: 100 },
   kind: { type: String, enum: ['message', 'note', 'announcement'], default: 'message' },
   text: { type: String, required: true, trim: true, maxlength: 3000 },
+  recipientStaffIds: [{ type: ObjectId, ref: 'Staff' }],
+  receipts: [{
+    staffId: { type: ObjectId, ref: 'Staff', required: true },
+    deliveredAt: { type: Date, default: null },
+    readAt: { type: Date, default: null },
+  }],
+  hiddenFor: [{ type: ObjectId, ref: 'Staff' }],
+  deletedForEveryone: { type: Boolean, default: false },
+  deletedAt: { type: Date, default: null },
+  deletedBy: { type: ObjectId, ref: 'Staff' },
+  editedAt: { type: Date, default: null },
   pinned: { type: Boolean, default: false },
   pinnedBy: { type: ObjectId, ref: 'User' },
 }, { timestamps: true });
 teamMessageSchema.index({ storeId: 1, roomId: 1, createdAt: -1 });
+teamMessageSchema.index({ storeId: 1, roomId: 1, updatedAt: -1 });
 storeScoped(teamMessageSchema);
 
 module.exports = {
