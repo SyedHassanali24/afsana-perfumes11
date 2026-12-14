@@ -832,6 +832,9 @@ async function getTeamMessageInfo(ctx, messageId) {
   if (!message) throw E.notFound('Message not found.');
   const room = await getRoomForMember(ctx, message.roomId);
   const authorStaffId = message.authorStaffId?._id || message.authorStaffId;
+  if (id(authorStaffId) !== id(currentAgent(ctx))) {
+    throw E.forbidden('Only the message sender can view its delivery and read information.');
+  }
   const recipientIds = (message.recipientStaffIds?.length
     ? message.recipientStaffIds
     : (room.members || []).filter((memberId) => id(memberId) !== id(authorStaffId))).map(id);
