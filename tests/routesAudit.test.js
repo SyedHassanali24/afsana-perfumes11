@@ -45,6 +45,9 @@ const STAFF_NO_PERMISSION = new Set([
   'agent-operations GET /team/rooms',
   'agent-operations GET /team/rooms/:id/messages',
   'agent-operations POST /team/rooms/:id/messages',
+  'agent-operations GET /team/messages/:id/info',
+  'agent-operations PATCH /team/messages/:id',
+  'agent-operations DELETE /team/messages/:id',
 ]);
 // Routes that are intentionally public (login, health, storefront reads).
 const label = (g, r) => `${g} ${r.method} ${r.path}`;
