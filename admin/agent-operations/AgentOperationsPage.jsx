@@ -256,6 +256,10 @@ export default function AgentOperationsPage() {
     }), [stock, user?.staffId, catalogByKey]);
   const stockByKey = useMemo(() => new Map(ownStock.map((s) => [s.itemKey, s])), [ownStock]);
   const selectedRequestItem = productsAndPack.find((i) => i.itemKey === requestLine.itemKey);
+  const selectableTeamMembers = useMemo(
+    () => teamDirectory.filter((member) => String(member.id) !== String(user?.staffId || "")),
+    [teamDirectory, user?.staffId],
+  );
   const availableSaleStock = ownStock.filter((s) => s.available > 0);
   const chooseStockLine = (key, target) => {
     const item = productsAndPack.find((v) => v.itemKey === key);
@@ -516,7 +520,37 @@ export default function AgentOperationsPage() {
           {createGroupOpen && permissions.postTeam && <form onSubmit={createTeamRoom} className="space-y-3 rounded-2xl border border-border bg-bg p-4">
             <h3 className="font-semibold text-ink">Create a team group</h3>
             <Field label="Group name"><input required className={inputClass} value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="e.g. AFSANA Sales Team"/></Field>
-            <Field label="Add members" hint="Only active employees with Team Room access are listed."><select multiple size="5" className={inputClass} value={groupMembers} onChange={(e) => setGroupMembers(Array.from(e.target.selectedOptions).map((o) => o.value))}>{teamDirectory.filter((m) => m.id !== user?.staffId).map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? " · "+m.role : ""}</option>)}</select></Field>
+            <Field label="Add members" hint="Active employees are shown below. A member needs Team Room → View permission on their role before they can be added.">
+              <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-border bg-surface p-3">
+                {selectableTeamMembers.length ? selectableTeamMembers.map((member) => (
+                  <label key={member.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition ${member.canJoin ? "border-border bg-white hover:border-[#b9a8dc]" : "border-dashed border-amber-200 bg-amber-50/60"}`}>
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[#7157b5]"
+                      checked={groupMembers.includes(String(member.id))}
+                      disabled={!member.canJoin}
+                      onChange={(event) => setGroupMembers((current) => event.target.checked
+                        ? [...new Set([...current, String(member.id)])]
+                        : current.filter((id) => id !== String(member.id)))}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium text-ink">{member.name}{member.role ? " · " + member.role : ""}</span>
+                      {!member.canJoin && <span className="block text-xs text-amber-700">Team Room → View is OFF for this employee's role</span>}
+                    </span>
+                    <span className={`shrink-0 text-xs font-semibold ${member.canJoin ? "text-[#7157b5]" : "text-amber-700"}`}>
+                      {member.canJoin ? "Available" : "Enable View"}
+                    </span>
+                  </label>
+                )) : (
+                  <p className="rounded-lg bg-[#f7f5fa] px-3 py-3 text-sm text-ink-muted">
+                    {teamDirectory.length
+                      ? "No other employees are in your current Team Room scope. Your own employee profile is included automatically."
+                      : "No active employee profiles are available in your Team Room scope."}
+                  </p>
+                )}
+              </div>
+              <p className="mt-1 text-xs text-ink-muted">{groupMembers.length} selected. Your own employee profile is included automatically when linked.</p>
+            </Field>
             <div className="flex justify-end gap-2"><button type="button" className={secondary} onClick={() => setCreateGroupOpen(false)}>Cancel</button><button className={primary} disabled={saving || !groupName.trim()}><Users className="h-4 w-4"/>Create group</button></div>
           </form>}
           <div className="flex min-h-[350px] flex-col gap-3 rounded-2xl bg-[#f7f5fa] p-4">
