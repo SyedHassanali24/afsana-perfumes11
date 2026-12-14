@@ -122,13 +122,13 @@ export default function AgentOperationsPage() {
     postTeam: !!user?.staffId,
     pinTeam: can("teamRoom.edit"),
     people: can("employeeAttendance.view") || can("leaveRequests.view") || can("leaveRequests.create") || can("leaveBalances.view") || can("workCalendar.view") || can("shiftSchedules.view"),
-  }), [can]);
+  }), [can, user?.staffId]);
   const tabs = [
     { key: "franchises", label: "Franchises", icon: Building2, show: permissions.franchises || permissions.supplies },
     { key: "team", label: "Team room", icon: MessageCircle, show: permissions.team },
     { key: "attendance", label: "Attendance & leave", icon: Clock3, show: permissions.people },
   ].filter((t) => t.show);
-  const [tab, setTab] = useState(tabs[0]?.key || "inventory");
+  const [tab, setTab] = useState(tabs[0]?.key || "team");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -252,7 +252,7 @@ export default function AgentOperationsPage() {
     () => new Set((selectedRoom?.memberIds || []).map((memberId) => String(memberId))),
     [selectedRoom],
   );
-  const availableSaleStock = ownStock.filter((s) => s.available > 0);
+  const availableFranchiseStock = ownStock.filter((s) => s.available > 0);
   const submit = async (action, body, success) => {
     setSaving(true); setError("");
     try { await action(body); flash(success); await refresh(); return true; }
@@ -431,7 +431,7 @@ export default function AgentOperationsPage() {
           {permissions.createSupply && <form onSubmit={createSupply} className={card + " space-y-4"}>
             <div><h2 className="text-lg font-semibold text-ink">Supply items to a franchise</h2><p className="mt-1 text-sm text-ink-muted">Create one wholesale supply with multiple products. Your cost, billed amount and profit are recorded per line.</p></div>
             <Field label="Franchise"><select required className={inputClass} value={supply.franchiseId} onChange={(e) => setSupply((v) => ({ ...v, franchiseId: e.target.value }))}><option value="">Select franchise</option>{franchises.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></Field>
-            <StockLinesEditor lines={supply.lines} onChange={(lines) => setSupply((v) => ({ ...v, lines }))} items={availableSaleStock} showPrice priceLabel="Franchise unit price (Rs.)"/>
+            <StockLinesEditor lines={supply.lines} onChange={(lines) => setSupply((v) => ({ ...v, lines }))} items={availableFranchiseStock} showPrice priceLabel="Franchise unit price (Rs.)"/>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Payment received now (Rs.)"><input type="number" min="0" className={inputClass} value={supply.paidAmount} onChange={(e) => setSupply((v) => ({ ...v, paidAmount: e.target.value }))}/></Field><div className="rounded-xl bg-[#f4f0fb] p-4 text-sm text-[#443564]"><div className="flex justify-between gap-2"><span>Estimated billed total</span><strong>{money(supply.lines.reduce((sum, line) => sum + Math.max(0, Number(line.quantity) || 0) * Math.max(0, Number(line.unitPrice) || 0), 0))}</strong></div><p className="mt-1 text-xs text-[#70638e]">The final balance is validated by the server.</p></div></div>
             <button className={primary} disabled={saving || !franchises.length}><Store className="h-4 w-4"/>Record supply</button>
           </form>}
