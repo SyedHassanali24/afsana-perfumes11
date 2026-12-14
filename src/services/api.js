@@ -293,7 +293,7 @@ async function executeRequest(url, path, options) {
   }
   return data;
 }
-export async function api(path, { method = 'GET', body, query, idempotencyKey, cacheTtl = 0, retryable, offlineQueue } = {}) {
+export async function api(path, { method = 'GET', body, query, idempotencyKey, cacheTtl = 0, retryable, offlineQueue, offlineSync = false } = {}) {
   const url = new URL(`/api${path}`, API_ORIGIN);
   Object.entries(query || {}).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v); });
 
@@ -307,7 +307,7 @@ export async function api(path, { method = 'GET', body, query, idempotencyKey, c
   if (queueThreshold && !idempotencyKey) idempotencyKey = newIdempotencyKey();
 
   if (method !== 'GET' && isAdminPwaRuntime() && typeof navigator !== 'undefined' && navigator.onLine === false) {
-    if (queueThreshold) {
+    if (queueThreshold && !offlineSync) {
       return queueOfflineThreshold({
         variantId: thresholdMatch[1],
         lowStockThreshold: body.lowStockThreshold,
@@ -315,7 +315,7 @@ export async function api(path, { method = 'GET', body, query, idempotencyKey, c
         idempotencyKey,
       });
     }
-    throw new ApiError(0, 'OFFLINE_READ_ONLY', 'Offline mode is read-only. Only low-stock alert levels can be saved for automatic sync; reconnect for other changes.', { path });
+    throw new ApiError(0, offlineSync ? 'NETWORK' : 'OFFLINE_READ_ONLY', offlineSync ? 'Connection lost while synchronizing the offline alert.' : 'Offline mode is read-only. Only low-stock alert levels can be saved for automatic sync; reconnect for other changes.', { path });
   }
 
   if (method === 'GET') {
@@ -378,7 +378,7 @@ export async function api(path, { method = 'GET', body, query, idempotencyKey, c
   } catch (error) {
     // A network interruption can happen after the server committed the write.
     // Re-queue with the same idempotency key so reconnect replay cannot duplicate it.
-    if (queueThreshold && error?.code === 'NETWORK') {
+    if (queueThreshold && !offlineSync && error?.code === 'NETWORK') {
       return queueOfflineThreshold({
         variantId: thresholdMatch[1],
         lowStockThreshold: body.lowStockThreshold,
