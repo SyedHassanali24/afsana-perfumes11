@@ -37,3 +37,34 @@ test("PWA service worker never caches authenticated API responses", async () => 
   assert.match(worker, /url\.pathname\.startsWith\("\/admin-app\/"\)/);
   assert.doesNotMatch(worker, /caches\.open\([^)]*api/i);
 });
+
+test("offline snapshots are narrowly scoped to catalogue and inventory GET routes", async () => {
+  const store = await read("src/offline/adminOfflineStore.js");
+  assert.match(store, /path === "\/products\/admin\/list"/);
+  assert.match(store, /path === "\/products\/admin\/categories"/);
+  assert.match(store, /path === "\/inventory"/);
+  assert.match(store, /path === "\/inventory\/summary"/);
+  assert.match(store, /AUTH_MAX_AGE_MS = 12 \* 60 \* 60 \* 1000/);
+  assert.match(store, /SNAPSHOT_MAX_AGE_MS = 7 \* 24 \* 60 \* 60 \* 1000/);
+  assert.match(store, /afsana:offline-auth-saved/);
+  assert.match(store, /clearOfflineAccount/);
+});
+
+test("offline fallback is account-scoped, read-only and does not replay writes", async () => {
+  const [api, auth, hook, app] = await Promise.all([
+    read("src/services/api.js"),
+    read("src/auth/AuthContext.jsx"),
+    read("src/hooks/useApi.js"),
+    read("src/admin-app/App.jsx"),
+  ]);
+  assert.match(api, /saveOfflineReadSnapshot/);
+  assert.match(api, /loadOfflineReadSnapshot/);
+  assert.match(api, /OFFLINE_READ_ONLY/);
+  assert.match(api, /Offline mode is read-only/);
+  assert.ok(api.indexOf("OFFLINE_READ_ONLY") < api.indexOf("const pending = !idempotencyKey"));
+  assert.match(auth, /loadOfflineAuthSnapshot/);
+  assert.match(auth, /clearOfflineAccount/);
+  assert.match(hook, /window\.location\.pathname\.startsWith\("\/admin-app\/"\)/);
+  assert.match(hook, /window\.addEventListener\("online", run\)/);
+  assert.match(app, /Read-only offline cache/);
+});
