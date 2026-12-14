@@ -759,7 +759,7 @@ export default function AgentOperationsPage() {
                     : <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-ink">{m.text}</p>}
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                   {own && <span title={readAll ? "Read by everyone" : deliveredAll ? "Delivered to everyone" : m.sending ? "Sending" : "Sent"} className={`text-sm font-semibold ${readAll ? "text-sky-600" : "text-slate-400"}`}>{m.sending ? "◷" : readAll || deliveredAll ? "✓✓" : "✓"}</span>}
-                  <button type="button" className="text-xs font-semibold text-[#7157b5]" onClick={() => openMessageInfo(m.id)}>Info</button>
+                  {own && <button type="button" className="text-xs font-semibold text-[#7157b5]" onClick={() => openMessageInfo(m.id)}>Info</button>}
                   {permissions.pinTeam && <button type="button" className="text-xs font-semibold text-[#7157b5]" onClick={() => pinMessage(m.id, !m.pinned)}>{m.pinned ? "Unpin" : "Pin"}</button>}
                   {own && !m.deletedForEveryone && <button type="button" className="text-xs font-semibold text-[#7157b5]" onClick={() => setEditingMessage({ id: m.id, text: m.text || "" })}>Edit</button>}
                   <button type="button" className="text-xs font-semibold text-rose-600" onClick={() => deleteMessage(m, "me")}>Delete for me</button>
