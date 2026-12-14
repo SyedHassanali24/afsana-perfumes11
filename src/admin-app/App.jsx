@@ -4,6 +4,7 @@ import { AuthProvider } from "../auth/AuthContext";
 import RequireAuth from "../auth/RequireAuth";
 import LoginPage from "../auth/LoginPage";
 import ChangePasswordPage from "../auth/ChangePasswordPage";
+import { getOfflineCacheStatus } from "../offline/adminOfflineStore";
 
 const AdminLayout = lazy(() => import("../../admin/components/AdminLayout"));
 const Dashboard = lazy(() => import("../../admin/dashboard/Dashboard"));
@@ -45,6 +46,26 @@ function AdminAppStatus() {
   const [online, setOnline] = useState(() => navigator.onLine);
   const [installPrompt, setInstallPrompt] = useState(null);
   const [dismissed, setDismissed] = useState(false);
+  const [cacheStatus, setCacheStatus] = useState({ entries: 0, lastSavedAt: null });
+
+  useEffect(() => {
+    let cancelled = false;
+    const refreshCacheStatus = async () => {
+      const next = await getOfflineCacheStatus().catch(() => ({ entries: 0, lastSavedAt: null }));
+      if (!cancelled) setCacheStatus(next);
+    };
+    const onCacheChange = () => { void refreshCacheStatus(); };
+    void refreshCacheStatus();
+    window.addEventListener("afsana:offline-auth-saved", onCacheChange);
+    window.addEventListener("afsana:offline-snapshot-saved", onCacheChange);
+    window.addEventListener("afsana:offline-snapshot-used", onCacheChange);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("afsana:offline-auth-saved", onCacheChange);
+      window.removeEventListener("afsana:offline-snapshot-saved", onCacheChange);
+      window.removeEventListener("afsana:offline-snapshot-used", onCacheChange);
+    };
+  }, []);
 
   useEffect(() => {
     const onOnline = () => setOnline(true);
@@ -78,7 +99,13 @@ function AdminAppStatus() {
       <span className={online ? "afsana-pwa-dot is-online" : "afsana-pwa-dot is-offline"} />
       <div className="afsana-pwa-status-copy">
         <strong>{online ? "AFSANA Admin is online" : "You are offline"}</strong>
-        {!online && <small>Installed app shell is available. Live records and saving changes still require an internet connection.</small>}
+        {!online && (
+          <small>
+            {cacheStatus.entries > 0
+              ? `Read-only offline cache: ${cacheStatus.entries} product/stock views available.${cacheStatus.lastSavedAt ? ` Last synced ${new Date(cacheStatus.lastSavedAt).toLocaleString()}.` : ""} Editing and other modules need internet.`
+              : "No product or stock records have been synced to this device yet. Connect and open Products or Inventory once. Offline mode is read-only."}
+          </small>
+        )}
       </div>
       {installPrompt && (
         <button type="button" className="afsana-pwa-install" onClick={install}>Install app</button>
