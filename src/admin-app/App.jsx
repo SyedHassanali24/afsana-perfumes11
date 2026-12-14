@@ -123,7 +123,7 @@ function AdminAppStatus() {
         {!online && syncStatus.syncing > 0 && <small>Sync will resume when the connection returns.</small>}
         {online && syncStatus.pending > 0 && <small>{syncStatus.pending} low-stock alert change(s) pending sync.</small>}
         {online && syncStatus.syncing > 0 && <small>Syncing low-stock alert changes with AFSANA.</small>}
-        {syncStatus.conflict > 0 && <small>{syncStatus.conflict} conflict(s): inventory changed elsewhere; review before applying.</small>}
+        {syncStatus.conflict > 0 && <small>Conflict: {syncStatus.conflict} inventory change(s) need review because the server record changed elsewhere.</small>}
         {syncStatus.failed > 0 && <small>{syncStatus.failed} failed sync item(s): review access or validation before retrying.</small>}
         {online && recentlySynced && syncStatus.synced > 0 && <small>Synced successfully at {new Date(syncStatus.lastSyncedAt).toLocaleTimeString()}.</small>}
       </div>
