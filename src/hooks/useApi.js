@@ -17,6 +17,13 @@ export default function useApi(fn, deps = []) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  useEffect(() => { run(); }, [run]);
+  useEffect(() => {
+    run();
+    // Re-fetch admin data after connectivity returns. Keep storefront hook behaviour unchanged.
+    const isAdminPwa = typeof window !== "undefined" && window.location.pathname.startsWith("/admin-app/");
+    if (!isAdminPwa) return undefined;
+    window.addEventListener("online", run);
+    return () => window.removeEventListener("online", run);
+  }, [run]);
   return { ...state, reload: run };
 }
