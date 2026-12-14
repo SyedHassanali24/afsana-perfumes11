@@ -1,5 +1,6 @@
 import { sendAnalyticsEvent } from '../shop/trafficTracking';
 import { safeApiPath, shouldCaptureApiError } from './apiTelemetry';
+import { isAdminPwaRuntime, isOfflineCacheablePath, loadOfflineReadSnapshot, saveOfflineReadSnapshot } from '../offline/adminOfflineStore';
 // Single fetch wrapper for the whole frontend. Cookies carry the session (HTTP-only), never tokens in JS.
 export class ApiError extends Error {
   constructor(status, code, message, details) { super(message); this.status = status; this.code = code; this.details = details; }
@@ -315,7 +316,23 @@ export async function api(path, { method = 'GET', body, query, idempotencyKey, c
           persistCache(key, entry);
           emitCacheChange();
         }
+        // The separate Admin PWA may persist a narrow, account-scoped set of
+        // non-personal reads in IndexedDB. The storefront never enters this path.
+        if (isAdminPwaRuntime() && isOfflineCacheablePath(path)) {
+          const snapshotKey = url.pathname.replace(/^\\/api/, '') + url.search;
+          void saveOfflineReadSnapshot(snapshotKey, path, data).catch(() => {});
+        }
         return data;
+      })
+      .catch(async (error) => {
+        // Offline fallback is read-only. Mutations, identity/session endpoints,
+        // and personal/financial records are never queued or replayed.
+        if (isAdminPwaRuntime() && !navigator.onLine && error?.code === 'NETWORK' && isOfflineCacheablePath(path)) {
+          const snapshotKey = url.pathname.replace(/^\\/api/, '') + url.search;
+          const snapshot = await loadOfflineReadSnapshot(snapshotKey, path).catch(() => null);
+          if (snapshot) return snapshot.data;
+        }
+        throw error;
       })
       .finally(() => { if (inflightGets.get(key) === request) inflightGets.delete(key); });
     inflightGets.set(key, request);
