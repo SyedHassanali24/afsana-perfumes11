@@ -119,6 +119,8 @@ function AdminAppStatus() {
               : "No product or stock records have been synced to this device yet. Connect and open Products or Inventory once. Only low-stock alert levels can be saved offline."}
           </small>
         )}
+        {!online && syncStatus.pending > 0 && <small>{syncStatus.pending} low-stock alert change(s) are saved locally and Pending Sync until you reconnect.</small>}
+        {!online && syncStatus.syncing > 0 && <small>Sync will resume when the connection returns.</small>}
         {online && syncStatus.pending > 0 && <small>{syncStatus.pending} low-stock alert change(s) pending sync.</small>}
         {online && syncStatus.syncing > 0 && <small>Syncing low-stock alert changes with AFSANA.</small>}
         {syncStatus.conflict > 0 && <small>{syncStatus.conflict} conflict(s): inventory changed elsewhere; review before applying.</small>}
