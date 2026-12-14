@@ -1,5 +1,6 @@
 import { inventoryApi } from "../services";
 import {
+  getActiveOfflineAccountId,
   getOfflineSyncSummary,
   getPendingOfflineMutations,
   isAdminPwaRuntime,
@@ -7,20 +8,31 @@ import {
 } from "./adminOfflineStore";
 
 let activeSync = null;
+let activeSyncAccount = null;
 
 export async function syncPendingOfflineMutations(accountId) {
   if (!isAdminPwaRuntime() || !accountId || typeof navigator === "undefined" || !navigator.onLine) {
     return getOfflineSyncSummary(accountId);
   }
-  if (activeSync) return activeSync;
+  const normalizedAccountId = String(accountId);
+  if (activeSync) {
+    if (activeSyncAccount === normalizedAccountId) return activeSync;
+    await activeSync.catch(() => {});
+    return syncPendingOfflineMutations(normalizedAccountId);
+  }
 
+  activeSyncAccount = normalizedAccountId;
   activeSync = (async () => {
-    const pending = await getPendingOfflineMutations(accountId);
+    const pending = await getPendingOfflineMutations(normalizedAccountId);
     for (const mutation of pending) {
       if (typeof navigator !== "undefined" && !navigator.onLine) break;
+      if (getActiveOfflineAccountId() !== normalizedAccountId) break;
 
-      await updateOfflineMutation(mutation.key, { status: "syncing", error: "" });
+      const markedSyncing = await updateOfflineMutation(mutation.key, { status: "syncing", error: "" });
+      if (!markedSyncing || getActiveOfflineAccountId() !== normalizedAccountId) break;
       try {
+        // Re-check immediately before sending: a different staff account may have signed in.
+        if (getActiveOfflineAccountId() !== normalizedAccountId) break;
         const response = await inventoryApi.setThreshold(
           mutation.variantId,
           mutation.lowStockThreshold,
@@ -67,8 +79,8 @@ export async function syncPendingOfflineMutations(accountId) {
     }
 
     if (typeof window !== "undefined") window.dispatchEvent(new Event("afsana:offline-sync-complete"));
-    return getOfflineSyncSummary(accountId);
-  })().finally(() => { activeSync = null; });
+    return getOfflineSyncSummary(normalizedAccountId);
+  })().finally(() => { activeSync = null; activeSyncAccount = null; });
 
   return activeSync;
 }
