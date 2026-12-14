@@ -109,8 +109,6 @@ function downloadCsv(filename, rows) {
   return true;
 }
 
-const Stat = ({ icon: Icon, title, value, note }) => <div className={card}><div className="flex items-start justify-between gap-3"><div><p className="text-sm text-ink-muted">{title}</p><p className="mt-2 text-2xl font-semibold tracking-tight text-ink">{value}</p>{note && <p className="mt-1 text-xs text-ink-muted">{note}</p>}</div><span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#f1edfb] text-[#7157b5]"><Icon className="h-5 w-5"/></span></div></div>;
-
 export default function AgentOperationsPage() {
   const { user, can } = useAuth();
   const permissions = useMemo(() => ({
@@ -174,9 +172,11 @@ export default function AgentOperationsPage() {
     setLoading(true); setError("");
     const tasks = [];
     const take = (promise, apply) => tasks.push(promise.then(apply));
-    if (permissions.createSupply) {
+    if (permissions.createSupply && user?.staffId) {
+      // Franchise supply needs only this employee's assigned stock, not
+      // every employee's stock or the removed movement/request histories.
       take(employeeOpsApi.catalog(), setCatalog);
-      take(employeeOpsApi.stock({ ...(user?.staffId ? { staffId: user.staffId } : {}) }), setStock);
+      take(employeeOpsApi.stock({ staffId: user.staffId }), setStock);
     }
     if (permissions.franchises) take(employeeOpsApi.franchises({ limit: 50 }), (v) => setFranchises(v.franchises || []));
     if (permissions.supplies) take(employeeOpsApi.franchiseSupplies({ limit: 50 }), (v) => { setSupplies(v.supplies || []); setSupplyAccess({ canSeeProfit: !!v.canSeeProfit, canSeeCosts: !!v.canSeeCosts }); });
