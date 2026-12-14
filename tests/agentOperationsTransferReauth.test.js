@@ -11,11 +11,10 @@ test('receiving a stock transfer requires server-side password re-confirmation',
   assert.match(route, /reauth: true/);
 });
 
-test('receiver accept and reject actions both use the password confirmation modal', () => {
+test('retired stock transfer controls are not shipped in Employee Operations dashboard', () => {
   const source = fs.readFileSync(path.join(__dirname, '../admin/agent-operations/AgentOperationsPage.jsx'), 'utf8');
-  assert.match(source, /const \[transferDecision, setTransferDecision\] = useState\(null\)/);
-  assert.match(source, /receiveTransfer\(transferDecision\.id, \{ decision: transferDecision\.decision, confirmPassword: password \}\)/);
-  assert.match(source, /setTransferDecision\(\{ id: t\.id, decision: "accept" \}\)/);
-  assert.match(source, /setTransferDecision\(\{ id: t\.id, decision: "reject" \}\)/);
-  assert.match(source, /<ConfirmPasswordModal[\s\S]*?onConfirm=\{decideTransfer\}/);
+  assert.doesNotMatch(source, /Stock transfers/);
+  assert.doesNotMatch(source, /transferDecision/);
+  assert.doesNotMatch(source, /employeeOpsApi\.transfers/);
+  assert.doesNotMatch(source, /receiveTransfer/);
 });
