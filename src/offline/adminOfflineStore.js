@@ -3,7 +3,7 @@ const DB_VERSION = 1;
 const META_STORE = "meta";
 const SNAPSHOT_STORE = "snapshots";
 const AUTH_KEY = "last-auth";
-const AUTH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const AUTH_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 const SNAPSHOT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_SNAPSHOTS_PER_ACCOUNT = 60;
 
@@ -103,7 +103,7 @@ function safeUserSnapshot(user) {
     name: String(user.name || user.fullName || "AFSANA Staff"),
     email: String(user.email || ""),
     username: String(user.username || ""),
-    role: user.role ?? null,
+    role: user.role && typeof user.role === "object" ? { name: String(user.role.name || "") } : String(user.role || ""),
   };
 }
 
@@ -216,7 +216,8 @@ export async function getOfflineCacheStatus() {
       IDBKeyRange.bound(activeAccountId + "|", activeAccountId + "|\uffff")
     );
     request.onsuccess = () => {
-      const records = request.result || [];
+      const cutoff = Date.now() - SNAPSHOT_MAX_AGE_MS;
+      const records = (request.result || []).filter((item) => Number(item.fetchedAt || 0) >= cutoff);
       resolve({
         accountId: activeAccountId,
         entries: records.length,
