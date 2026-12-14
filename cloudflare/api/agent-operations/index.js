@@ -55,6 +55,8 @@ const routes = [
     handler: async ({ ctx, body }) => res(201, await T.createTeamRoom(ctx, body)) },
   { method: 'POST', path: '/team/rooms/:id/members', permission: ['teamRoom', 'create'], body: S.teamRoomMembersBody,
     handler: async ({ ctx, params, body }) => T.addTeamRoomMembers(ctx, params.id, body) },
+  { method: 'POST', path: '/team/rooms/:id/clear', permission: ['teamRoom', 'delete'], body: S.teamRoomClearBody, reauth: true,
+    handler: ({ ctx, params }) => T.clearTeamRoomMessages(ctx, params.id) },
   { method: 'GET', path: '/team/rooms/:id/messages', rateLimit: { limit: 1200, windowMs: 60000 }, query: S.teamMessagesQuery,
     handler: ({ ctx, params, query }) => T.listTeamMessages(ctx, params.id, query) },
   { method: 'POST', path: '/team/rooms/:id/messages', body: S.teamMessageBody, maxBodyBytes: 5700000,

@@ -30,3 +30,20 @@ test('stock, payment, commission and payroll write routes forward idempotency ke
     for (const pattern of patterns) assert.ok(source.includes(pattern), file + ' must forward ' + pattern);
   }
 });
+
+
+test('permanent Team Room history deletion requires the Owner password confirmation', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../cloudflare/api/agent-operations/index.js'), 'utf8');
+  const route = source.split('\n').find((line) => line.includes("path: '/team/rooms/:id/clear'"));
+  assert.ok(route, 'Team Room clear route exists');
+  assert.match(route, /permission: \['teamRoom', 'delete'\]/);
+  assert.match(route, /reauth: true/);
+});
+
+test('central project cache purge requires backup owner access and password re-confirmation', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../cloudflare/api/storage/index.js'), 'utf8');
+  const route = source.split('\n').find((line) => line.includes("path: '/admin/cache/clear'"));
+  assert.ok(route, 'central cache clear route exists');
+  assert.match(route, /permission: \['backup', 'export'\]/);
+  assert.match(route, /reauth: true/);
+});

@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../src/auth/AuthContext";
 import { employeeOpsApi } from "../../src/services";
+import ConfirmPasswordModal from "../components/ConfirmPasswordModal";
 import { findStockItemByCode } from "../../src/lib/employeeBarcode";
 import EmployeeAttendancePanel from "./EmployeeAttendancePanel";
 import BarcodeCameraScanner from "./BarcodeCameraScanner";
@@ -13,6 +14,13 @@ import BarcodeCameraScanner from "./BarcodeCameraScanner";
 const money = (value) => `Rs. ${Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 const date = (value) => value ? new Date(value).toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 const dateTime = (value) => value ? new Date(value).toLocaleString("en-PK", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+const formatTeamBytes = (value) => {
+  const bytes = Math.max(0, Number(value) || 0);
+  if (!bytes) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
 const TEAM_EMOJIS = ["😀","😂","🥰","😍","😊","😉","😎","🤝","👏","🙏","👍","👎","❤️","💜","🔥","🎉","✅","💯","📌","🚀","☕","🌹","✨","🙌","😢","😮","🤔","💪","🎯","📦"];
 const TEAM_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏", "🔥", "👏"];
 const fileToBase64 = (file) => new Promise((resolve, reject) => {
@@ -132,6 +140,7 @@ export default function AgentOperationsPage() {
     // Active linked staff can open rooms they belong to; the API enforces membership.
     team: !!user?.staffId || can("teamRoom.view"),
     manageTeam: can("teamRoom.create"),
+    clearChat: can("backup.export"),
     postTeam: !!user?.staffId,
     pinTeam: can("teamRoom.edit"),
     people: can("employeeAttendance.view") || can("leaveRequests.view") || can("leaveRequests.create") || can("leaveBalances.view") || can("workCalendar.view") || can("shiftSchedules.view"),
@@ -165,6 +174,7 @@ export default function AgentOperationsPage() {
   const [teamContacts, setTeamContacts] = useState([]);
   const [createDirectOpen, setCreateDirectOpen] = useState(false);
   const [contactSearch, setContactSearch] = useState("");
+  const [clearChatOpen, setClearChatOpen] = useState(false);
   const [groupName, setGroupName] = useState("");
   const [groupMembers, setGroupMembers] = useState([]);
   const [createGroupOpen, setCreateGroupOpen] = useState(false);
@@ -181,6 +191,7 @@ export default function AgentOperationsPage() {
   const recorderRef = useRef(null);
   const recordedChunksRef = useRef([]);
   const voiceUrlRef = useRef([]);
+  const attachmentUsageSeenRef = useRef(new Set());
 
   const flash = (text) => { setNotice(text); window.setTimeout(() => setNotice(""), 3500); };
   const exportSupplies = () => downloadCsv("afsana-franchise-ledger.csv", supplies.map((row) => ({
@@ -230,6 +241,7 @@ export default function AgentOperationsPage() {
     let live = true;
     let busy = false;
     let syncCursor = null;
+    let historyClearedAt = null;
     const syncMessages = async (fullHistory = false) => {
       if (busy) return;
       busy = true;
@@ -241,8 +253,23 @@ export default function AgentOperationsPage() {
         }
         const result = await employeeOpsApi.messages(roomId, query);
         if (!live) return;
+        const nextHistoryClearedAt = result.historyClearedAt || null;
+        const historyWasCleared = historyClearedAt !== nextHistoryClearedAt;
+        historyClearedAt = nextHistoryClearedAt;
+        if (historyWasCleared) {
+          voiceUrlRef.current.forEach((url) => URL.revokeObjectURL(url));
+          voiceUrlRef.current = [];
+        }
+        const newAttachmentMessages = (result.messages || []).filter((message) =>
+          (message.attachments || []).length && !attachmentUsageSeenRef.current.has(String(message.id)));
+        if (newAttachmentMessages.length) {
+          newAttachmentMessages.forEach((message) => attachmentUsageSeenRef.current.add(String(message.id)));
+          employeeOpsApi.rooms().then((value) => {
+            if (live) setRooms(value.rooms || []);
+          }).catch(() => {});
+        }
         setMessages((current) => {
-          const merged = new Map((fullHistory ? [] : current).map((message) => [String(message.id), message]));
+          const merged = new Map((fullHistory || historyWasCleared ? [] : current).map((message) => [String(message.id), message]));
           for (const message of (result.messages || [])) merged.set(String(message.id), message);
           return [...merged.values()].sort((a, b) =>
             new Date(a.createdAt) - new Date(b.createdAt));
@@ -339,6 +366,14 @@ export default function AgentOperationsPage() {
       if (roomAtSend === roomId) {
         setMessages((current) => current.map((message) =>
           String(message.id) === pendingId ? result.message : message));
+      }
+      const addedAttachments = result.message?.attachments || [];
+      if (addedAttachments.length) {
+        attachmentUsageSeenRef.current.add(String(result.message.id));
+        const addedBytes = addedAttachments.reduce((total, file) => total + Number(file.size || 0), 0);
+        setRooms((current) => current.map((room) => String(room.id) === String(roomAtSend)
+          ? { ...room, attachmentBytes: Number(room.attachmentBytes || 0) + addedBytes, attachmentCount: Number(room.attachmentCount || 0) + addedAttachments.length }
+          : room));
       }
       return true;
     } catch (e2) {
@@ -504,6 +539,21 @@ export default function AgentOperationsPage() {
     }
   };
 
+  const clearSelectedChat = async (password) => {
+    if (!roomId || !selectedRoom) throw new Error("Choose a conversation first.");
+    const result = await employeeOpsApi.clearRoomMessages(roomId, { confirmPassword: password });
+    setMessages([]);
+    setSelectedMessageIds([]);
+    setMessageInfo(null);
+    setEditingMessage(null);
+    voiceUrlRef.current.forEach((url) => URL.revokeObjectURL(url));
+    voiceUrlRef.current = [];
+    setRooms((current) => current.map((room) => String(room.id) === String(roomId)
+      ? { ...room, attachmentBytes: 0, attachmentCount: 0 }
+      : room));
+    flash(`Chat permanently cleared for everyone. ${Number(result.deletedMessages || 0)} messages removed and ${formatTeamBytes(result.freedBytes || 0)} freed.`);
+  };
+
   const addTeamRoomMember = async (staffId) => {
     if (!roomId || !staffId || !permissions.manageTeam || addingMemberId) return;
     const targetRoomId = roomId;
@@ -616,7 +666,7 @@ export default function AgentOperationsPage() {
 
       {tab === "team" && permissions.team && (
         <div className={card + " space-y-4"}>
-          <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3">{selectedRoom?.isDirect && <TeamAvatar name={selectedRoom.name} src={selectedRoom.directPartner?.avatarUrl} size="h-11 w-11"/>}<div className="min-w-0"><h2 className="text-lg font-semibold text-ink">{selectedRoom?.isDirect ? selectedRoom.name : "AFSANA Team Room"}</h2><p className="mt-1 text-sm text-ink-muted">{selectedRoom?.isDirect ? "Private one-to-one conversation" : "Internal messages and shared notes. No push, SMS or email notifications."}</p></div></div><span className="inline-flex items-center gap-2 rounded-full bg-[#f1edfb] px-3 py-1.5 text-xs font-semibold text-[#7157b5]"><Users className="h-4 w-4"/>Private team space</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3">{selectedRoom?.isDirect && <TeamAvatar name={selectedRoom.name} src={selectedRoom.directPartner?.avatarUrl} size="h-11 w-11"/>}<div className="min-w-0"><h2 className="text-lg font-semibold text-ink">{selectedRoom?.isDirect ? selectedRoom.name : "AFSANA Team Room"}</h2><p className="mt-1 text-sm text-ink-muted">{selectedRoom?.isDirect ? "Private one-to-one conversation" : "Internal messages and shared notes. No push, SMS or email notifications."}</p></div></div><div className="flex flex-wrap items-center gap-2"><span className="inline-flex items-center gap-2 rounded-full bg-[#f1edfb] px-3 py-1.5 text-xs font-semibold text-[#7157b5]"><Users className="h-4 w-4"/>Private team space</span>{selectedRoom && <span className="rounded-full bg-bg px-3 py-1.5 text-xs font-semibold text-ink-muted">{formatTeamBytes(selectedRoom.attachmentBytes || 0)} / 3 MB chat storage</span>}</div></div>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <Field label="Conversation"><select className={inputClass} value={roomId} onChange={(e) => { setRoomId(e.target.value); setManageMembersOpen(false); }} disabled={!rooms.length}>
               {rooms.map((r) => <option key={r.id} value={r.id}>{r.isDirect ? r.name + " · Private" : r.name + " · " + r.members + " members"}</option>)}
@@ -625,6 +675,7 @@ export default function AgentOperationsPage() {
               {user?.staffId && <button type="button" className={secondary} onClick={() => { setCreateDirectOpen((v) => !v); setCreateGroupOpen(false); setManageMembersOpen(false); }}><MessageCircle className="h-4 w-4"/>New private chat</button>}
               {permissions.manageTeam && roomId && !selectedRoom?.isDirect && <button type="button" className={secondary} onClick={() => setManageMembersOpen((v) => !v)}><Users className="h-4 w-4"/>Add to this group</button>}
               {permissions.manageTeam && <button type="button" className={secondary} onClick={() => { setCreateGroupOpen((v) => !v); setCreateDirectOpen(false); }}><Plus className="h-4 w-4"/>New group</button>}
+              {permissions.clearChat && roomId && <button type="button" className="inline-flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50" onClick={() => setClearChatOpen(true)}><Trash2 className="h-4 w-4"/>Clear this chat</button>}
             </div>
           </div>
           {createDirectOpen && user?.staffId && (
@@ -822,11 +873,20 @@ export default function AgentOperationsPage() {
               <textarea rows="2" className={inputClass + " min-h-[52px] flex-1 resize-y"} placeholder="Type a message…" value={messageText} onChange={(e) => setMessageText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }}/>
               <button className={primary + " h-[48px]"} disabled={!roomId || !messageText.trim()}><Send className="h-4 w-4"/>Send</button>
             </form>
-            <p className="text-[11px] text-ink-muted">Files up to 3 MB · Documents, photos and voice notes stay inside the selected private group.</p>
+            <p className="text-[11px] text-ink-muted">Each file is limited to 3 MB, and this chat has 3 MB total attachment storage. Clear this chat with the Owner password to free space for everyone.</p>
           </div>}
         </div>
       )}
 
+      <ConfirmPasswordModal
+        open={clearChatOpen}
+        title="Permanently clear this chat?"
+        message="This permanently deletes every message, poll, voice note and attached file in the selected conversation from the backend for everyone. The room and its members stay in place. This cannot be undone."
+        confirmLabel="Permanently clear chat"
+        danger
+        onClose={() => setClearChatOpen(false)}
+        onConfirm={clearSelectedChat}
+      />
       {messageInfo && <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/55 p-4" onClick={() => setMessageInfo(null)}>
         <section className="w-full max-w-md space-y-4 rounded-2xl bg-surface p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
           <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-semibold text-ink">Message info</h2><p className="text-xs text-ink-muted">Delivery and read receipts for this group message.</p></div><button type="button" className="rounded-lg p-2 hover:bg-bg" onClick={() => setMessageInfo(null)}><X className="h-5 w-5"/></button></div>

@@ -111,6 +111,10 @@ async function writePublicApiCache(storage, request, response, now = Date.now(),
   const ttlMs = publicApiCacheTtlMs(response, request);
   if (!key || ttlMs <= 0) return false;
 
+  // A response started before an explicit purge must not restore stale content after the epoch changes.
+  const activeEpoch = await getPublicApiCacheEpoch(storage);
+  if (activeEpoch !== keyEpoch) return false;
+
   const body = await response.clone().text();
   await storage.put(key, {
     status: response.status,
@@ -126,10 +130,24 @@ async function writePublicApiCache(storage, request, response, now = Date.now(),
 async function clearPublicApiCache(storage) {
   // Rotate the namespace first: older in-flight reads can only write under the old epoch.
   await storage.put(EPOCH_KEY, crypto.randomUUID());
-  const entries = await storage.list({ prefix: PREFIX });
+  const pageSize = 1000;
+  let startAfter;
   let deleted = 0;
-  for (const key of entries.keys()) {
-    if (key !== EPOCH_KEY && await storage.delete(key)) deleted += 1;
+  while (true) {
+    const entries = await storage.list({
+      prefix: PREFIX,
+      limit: pageSize,
+      ...(startAfter ? { startAfter } : {}),
+    });
+    const keys = [...entries.keys()];
+    if (!keys.length) break;
+    for (const key of keys) {
+      if (key !== EPOCH_KEY && await storage.delete(key)) deleted += 1;
+    }
+    if (keys.length < pageSize) break;
+    const nextStartAfter = keys[keys.length - 1];
+    if (nextStartAfter === startAfter) break;
+    startAfter = nextStartAfter;
   }
   return deleted;
 }

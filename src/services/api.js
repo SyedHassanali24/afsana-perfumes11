@@ -11,6 +11,9 @@ const memoryGets = new Map();
 let cacheGeneration = 0;
 const CACHE_EVENT = 'afsana:cache-change';
 const PERSIST_PREFIX = 'afsana-api-cache:';
+const API_CACHE_SYNC_CHANNEL = 'afsana-api-cache-sync';
+const API_CACHE_SYNC_KEY = 'afsana-api-cache-cleared';
+let apiCacheBroadcastChannel = null;
 export const CMS_CONTENT_CHANGED_EVENT = 'afsana:cms-content-changed';
 export const CMS_CONTENT_CHANGED_CHANNEL = 'afsana-cms-content';
 export const CMS_CONTENT_CHANGED_STORAGE_KEY = 'afsana:cms-content-changed';
@@ -80,7 +83,7 @@ export function getApiCacheStats() {
   for (const entry of memoryGets.values()) if (entry.expiresAt > now) active += 1;
   return { entries: memoryGets.size, active, bytes: cacheBytes() };
 }
-export function clearApiCache() {
+function clearLocalApiCache() {
   cacheGeneration += 1;
   inflightGets.clear();
   memoryGets.clear();
@@ -91,6 +94,32 @@ export function clearApiCache() {
     }
   } catch {}
   emitCacheChange();
+}
+
+export function clearApiCache({ broadcast = true } = {}) {
+  clearLocalApiCache();
+  if (broadcast && typeof window !== 'undefined') {
+    try {
+      apiCacheBroadcastChannel ||= new BroadcastChannel(API_CACHE_SYNC_CHANNEL);
+      apiCacheBroadcastChannel.postMessage({ type: 'clear' });
+    } catch {}
+    try {
+      window.localStorage.setItem(API_CACHE_SYNC_KEY, `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    } catch {}
+  }
+}
+if (typeof window !== 'undefined') {
+  try {
+    if (typeof BroadcastChannel !== 'undefined') {
+      apiCacheBroadcastChannel ||= new BroadcastChannel(API_CACHE_SYNC_CHANNEL);
+      apiCacheBroadcastChannel.addEventListener('message', (event) => {
+        if (event.data?.type === 'clear') clearApiCache({ broadcast: false });
+      });
+    }
+  } catch {}
+  window.addEventListener('storage', (event) => {
+    if (event.key === API_CACHE_SYNC_KEY) clearApiCache({ broadcast: false });
+  });
 }
 export { CACHE_EVENT };
 

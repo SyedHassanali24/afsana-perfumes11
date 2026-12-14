@@ -114,6 +114,97 @@ async function productSitemapResponse(env, ctx) {
 }
 
 
+async function clearWorkerEdgeCaches(env) {
+  if (typeof caches === "undefined" || !caches.default) {
+    return { complete: false, keysConsidered: 0, deleted: 0, alreadyAbsent: 0, failed: 1, reason: "Workers Cache API is unavailable in this runtime." };
+  }
+
+  try {
+    const catalog = await directMongoLifecycle.run(async () => {
+      const db = await connectMongo(env);
+      const [products, media] = await Promise.all([
+        db.collection("products").find(
+          { slug: { $type: "string" } },
+          { projection: { _id: 0, slug: 1 } }
+        ).toArray(),
+        db.collection("media").find({}, { projection: { _id: 1 } }).toArray()
+      ]);
+      return {
+        slugs: products.map((product) => String(product.slug || "")).filter(Boolean),
+        mediaIds: media.map((item) => String(item._id || "")).filter(Boolean)
+      };
+    });
+
+    const cache = caches.default;
+    const keys = new Map();
+    const apiPaths = [
+      "/api/cms/public",
+      "/api/settings/public",
+      "/api/products/featured",
+      "/api/products?limit=12",
+      "/api/products?limit=4&sort=popular",
+      ...catalog.slugs.map((slug) => "/api/products/" + encodeURIComponent(slug))
+    ];
+    const origins = [
+      null,
+      SITE_ORIGIN,
+      "https://www.afsanaperfumes.store",
+      WORKER_ORIGIN
+    ];
+
+    for (const path of apiPaths) {
+      for (const origin of origins) {
+        const request = new Request(new URL(path, SITE_ORIGIN), {
+          method: "GET",
+          headers: origin ? { Origin: origin } : {}
+        });
+        const key = publicApiEdgeCacheKey(request, SITE_ORIGIN);
+        if (key) keys.set(key.url, key);
+      }
+    }
+
+    const sitemapKey = new Request(`${SITE_ORIGIN}${PRODUCT_SITEMAP_PATH}`, { method: "GET" });
+    keys.set(sitemapKey.url, sitemapKey);
+    for (const mediaId of catalog.mediaIds) {
+      const key = new Request(mediaCacheKeyUrl(SITE_ORIGIN, "/api/media/" + mediaId), { method: "GET" });
+      keys.set(key.url, key);
+    }
+
+    let deleted = 0;
+    let alreadyAbsent = 0;
+    let failed = 0;
+    const keyList = [...keys.values()];
+    for (let offset = 0; offset < keyList.length; offset += 25) {
+      const batch = await Promise.allSettled(keyList.slice(offset, offset + 25).map((key) => cache.delete(key)));
+      for (const result of batch) {
+        if (result.status === "rejected") failed += 1;
+        else if (result.value) deleted += 1;
+        else alreadyAbsent += 1;
+      }
+    }
+
+    return {
+      complete: failed === 0,
+      scope: "current-cloudflare-data-center",
+      keysConsidered: keys.size,
+      deleted,
+      alreadyAbsent,
+      failed
+    };
+  } catch (error) {
+    console.error("[afsana-cache] full edge purge failed:", error?.message || error);
+    return {
+      complete: false,
+      scope: "current-cloudflare-data-center",
+      keysConsidered: 0,
+      deleted: 0,
+      alreadyAbsent: 0,
+      failed: 1,
+      reason: "Some Worker edge cache keys could not be enumerated or cleared."
+    };
+  }
+}
+
 function withAnalyticsGeo(request) {
   const cf = request.cf || {};
   const headers = new Headers(request.headers);
@@ -352,7 +443,24 @@ export default {
         // Run API handlers in the stateless Worker with a short-lived MongoDB
         // connection. Cloudflare supports direct MongoDB TCP sockets and this
         // avoids exhausting the Durable Objects Free daily duration allowance.
-        const response = await mongoStub(env).fetch(apiRequest);
+        let response = await mongoStub(env).fetch(apiRequest);
+        const isCentralCacheClear = request.method === "POST" && u.pathname === "/api/storage/admin/cache/clear";
+        if (isCentralCacheClear && response.ok) {
+          const edgeCache = await clearWorkerEdgeCaches(env);
+          try {
+            const payload = await response.clone().json();
+            const headers = new Headers(response.headers);
+            headers.delete("content-length");
+            headers.set("Content-Type", "application/json; charset=utf-8");
+            response = new Response(JSON.stringify({ ...payload, edgeCache }), {
+              status: response.status,
+              statusText: response.statusText,
+              headers
+            });
+          } catch (error) {
+            console.error("[afsana-cache] cache-clear result could not be attached:", error?.message || error);
+          }
+        }
         if (mediaCache && mediaCacheKey) {
           const cacheableMedia = makeCacheableMediaResponse(response);
           if (cacheableMedia) {
