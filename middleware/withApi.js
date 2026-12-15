@@ -22,7 +22,7 @@ function allowedOrigin(origin, context, requestHost) {
   const isUniquePreviewHost = /^[a-f0-9]{8}-afsana-perfumes11\.eastwala12\.workers\.dev$/.test(previewHost);
   const isStableAdminPreviewHost = previewHost === 'afsana-admin-pwa-verification-afsana-perfumes11.eastwala12.workers.dev';
   if (process.env.AFSANA_ENVIRONMENT === 'preview' && (isUniquePreviewHost || isStableAdminPreviewHost)) {
-    origins.add(\`https://\${previewHost}\`);
+    origins.add('https://' + previewHost);
   }
   return origins.has(origin);
 }
