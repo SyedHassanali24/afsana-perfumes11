@@ -46,10 +46,12 @@ test("PWA service worker discovers the multi-entry Vite Admin HTML manifest entr
 });
 
 
-test("offline snapshots are narrowly scoped to catalogue and inventory GET routes", async () => {
+test("offline snapshots are narrowly scoped to product catalogue, taxonomy and inventory GET routes", async () => {
   const store = await read("src/offline/adminOfflineStore.js");
   assert.match(store, /path === "\/products\/admin\/list"/);
   assert.match(store, /path === "\/products\/admin\/categories"/);
+  assert.ok(store.includes("taxonomyMatch"));
+  assert.ok(store.includes("fragrance-families"));
   assert.ok(store.includes("[a-f0-9]{24}"));
   assert.ok(store.includes("offlineReadProjection"));
   assert.match(store, /costPrice/);
@@ -61,6 +63,26 @@ test("offline snapshots are narrowly scoped to catalogue and inventory GET route
   assert.match(store, /clearOfflineAccount/);
   assert.match(store, /getOfflineSyncRecords/);
   assert.match(store, /dismissOfflineMutation/);
+});
+
+test("offline catalog taxonomy snapshots contain only table fields and setup is read-only", async () => {
+  const [store, tab] = await Promise.all([
+    read("src/offline/adminOfflineStore.js"),
+    read("admin/catalog/TaxonomyTab.jsx"),
+  ]);
+  const start = store.indexOf("const taxonomyMatch = path.match(");
+  const end = store.indexOf("if (!/^\\/products", start);
+  assert.ok(start >= 0 && end > start, "A strict taxonomy projection must be present.");
+  const projection = store.slice(start, end);
+  assert.match(projection, /productCount/);
+  assert.match(projection, /sortOrder/);
+  assert.match(projection, /isActive/);
+  assert.doesNotMatch(projection, /description|image|seo|storeId|createdBy|costPrice|email|phone/);
+  assert.match(tab, /Offline read-only: only previously saved catalog lists can be viewed/);
+  assert.match(tab, /disabled=\{!online\}/);
+  assert.match(tab, /window\.addEventListener\("offline"/);
+  assert.match(tab, /Reconnect to delete catalog entries/);
+  assert.match(tab, /setDrawer\(\{ open: false, item: null \}\)/);
 });
 
 test("offline fallback is account-scoped and unsupported writes remain read-only", async () => {
