@@ -29,6 +29,7 @@
   const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
   const productPrefix = 'AFSANA Admin PWA Preview ' + suffix;
   const productNames = [productPrefix + ' A', productPrefix + ' B'];
+  const variantSkus = ['PWA-PREVIEW-' + suffix + '-VA', 'PWA-PREVIEW-' + suffix + '-VB'];
   const productIds = [];
   const variantIds = [];
   let categoryId;
@@ -168,7 +169,7 @@
 
       const variant = await models.ProductVariant.create({
         productId: product._id,
-        sku: 'PWA-PREVIEW-' + suffix + '-V' + (index === 0 ? 'A' : 'B'),
+        sku: variantSkus[index],
         label: 'Preview 50 ml',
         sizeMl: 50,
         price: 0,
@@ -242,6 +243,12 @@
     await context.setOffline(true);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByText('Alert level saved on this device. Pending Sync.', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByRole('button', { name: 'Review changes (1)', exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByRole('button', { name: 'Review changes (1)', exact: true }).click();
+    await page.locator('.afsana-pwa-sync-item').filter({ hasText: productNames[0] }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText('SKU ' + variantSkus[0], { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText('Pending Sync', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    assert.equal(await page.getByRole('button', { name: 'Dismiss', exact: true }).count(), 0, 'Pending queue items must not expose a dismiss action.');
     const closeButton = page.getByRole('button', { name: 'Close', exact: true });
     await closeButton.last().click();
 
@@ -252,6 +259,9 @@
     await page.getByLabel('Low-stock alert level').fill('6');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByText('Alert level saved on this device. Pending Sync.', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.locator('.afsana-pwa-sync-item').filter({ hasText: productNames[1] }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText('SKU ' + variantSkus[1], { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    assert.equal(await page.getByRole('button', { name: 'Dismiss', exact: true }).count(), 0, 'Neither pending queue item may be dismissed.');
 
     const external = await request('/api/inventory/' + variantIds[1] + '/threshold', {
       method: 'PATCH',
@@ -298,6 +308,12 @@
       'Stale offline threshold change must be Conflict. Queue: ' + JSON.stringify(conflictB || null) +
       '; requests: ' + JSON.stringify(syncObservations));
     await page.getByText(/Conflict: 1 inventory change/).waitFor({ state: 'visible', timeout: 15000 });
+    await page.getByText('Synced', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText('Conflict', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText('The server value changed; this queued level was not applied. Check the current value in Inventory.', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    const conflictQueueItem = page.locator('.afsana-pwa-sync-item').filter({ hasText: productNames[1] });
+    await conflictQueueItem.getByRole('button', { name: 'Inventory', exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    await conflictQueueItem.getByRole('button', { name: 'Dismiss', exact: true }).waitFor({ state: 'visible', timeout: 10000 });
 
     const finalRead = await request('/api/inventory?q=' + encodeURIComponent(productPrefix) + '&limit=20');
     assert.equal(finalRead.status, 200, 'Inventory must remain readable after the offline sync attempt.');
@@ -305,6 +321,10 @@
     const finalB = (finalRead.data.items || []).find((item) => String(item.variantId) === String(variantIds[1]));
     assert.equal(finalA?.lowStockThreshold, 7, 'Successful offline change must persist on the server.');
     assert.equal(finalB?.lowStockThreshold, 9, 'Conflict must preserve the newer server value.');
+
+    await conflictQueueItem.getByRole('button', { name: 'Dismiss', exact: true }).click();
+    const afterDismiss = await readOutbox(page, accountId);
+    assert.ok(!afterDismiss.some((item) => item.variantId === String(variantIds[1])), 'Dismissing a terminal conflict removes only that local queue record.');
 
     // Reload offline to prove the authenticated identity and inventory snapshot
     // restore from the account-scoped IndexedDB cache without using API cache storage.
