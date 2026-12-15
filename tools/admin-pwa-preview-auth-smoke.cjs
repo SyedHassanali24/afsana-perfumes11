@@ -49,7 +49,7 @@
 
   async function request(path, options = {}) {
     const method = String(options.method || 'GET').toUpperCase();
-    const headers = { accept: 'application/json' };
+    const headers = { accept: 'application/json', origin: baseUrl };
     if (cookie) headers.cookie = cookie;
     if (method !== 'GET' && method !== 'HEAD') headers['x-requested-with'] = 'afsana';
     if (options.body !== undefined) headers['content-type'] = 'application/json';
