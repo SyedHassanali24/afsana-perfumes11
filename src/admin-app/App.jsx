@@ -1,10 +1,15 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../auth/AuthContext";
 import RequireAuth from "../auth/RequireAuth";
 import LoginPage from "../auth/LoginPage";
 import ChangePasswordPage from "../auth/ChangePasswordPage";
-import { getOfflineCacheStatus, getOfflineSyncSummary } from "../offline/adminOfflineStore";
+import {
+  dismissOfflineMutation,
+  getOfflineCacheStatus,
+  getOfflineSyncRecords,
+  getOfflineSyncSummary,
+} from "../offline/adminOfflineStore";
 
 const AdminLayout = lazy(() => import("../../admin/components/AdminLayout"));
 const Dashboard = lazy(() => import("../../admin/dashboard/Dashboard"));
@@ -48,17 +53,21 @@ function AdminAppStatus() {
   const [dismissed, setDismissed] = useState(false);
   const [cacheStatus, setCacheStatus] = useState({ entries: 0, lastSavedAt: null });
   const [syncStatus, setSyncStatus] = useState({ pending: 0, syncing: 0, synced: 0, conflict: 0, failed: 0, lastSyncedAt: null });
+  const [syncRecords, setSyncRecords] = useState([]);
+  const [showSyncDetails, setShowSyncDetails] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     const refreshCacheStatus = async () => {
-      const [cache, sync] = await Promise.all([
+      const [cache, sync, records] = await Promise.all([
         getOfflineCacheStatus().catch(() => ({ entries: 0, lastSavedAt: null })),
         getOfflineSyncSummary().catch(() => ({ pending: 0, syncing: 0, synced: 0, conflict: 0, failed: 0, lastSyncedAt: null })),
+        getOfflineSyncRecords().catch(() => []),
       ]);
       if (!cancelled) {
         setCacheStatus(cache);
         setSyncStatus(sync);
+        setSyncRecords(records);
       }
     };
     const onCacheChange = () => { void refreshCacheStatus(); };
@@ -102,6 +111,17 @@ function AdminAppStatus() {
     setInstallPrompt(null);
   };
 
+  const dismissChange = async (key) => {
+    const removed = await dismissOfflineMutation(key).catch(() => false);
+    if (!removed) return;
+    const [nextSummary, nextRecords] = await Promise.all([
+      getOfflineSyncSummary().catch(() => ({ pending: 0, syncing: 0, synced: 0, conflict: 0, failed: 0, lastSyncedAt: null })),
+      getOfflineSyncRecords().catch(() => []),
+    ]);
+    setSyncStatus(nextSummary);
+    setSyncRecords(nextRecords);
+  };
+
   const hasSyncIssues = syncStatus.pending > 0 || syncStatus.syncing > 0 || syncStatus.conflict > 0 || syncStatus.failed > 0;
   const recentlySynced = syncStatus.lastSyncedAt && Date.now() - syncStatus.lastSyncedAt < 30000;
   const visible = !online || (installPrompt && !dismissed) || hasSyncIssues || recentlySynced;
@@ -126,6 +146,55 @@ function AdminAppStatus() {
         {syncStatus.conflict > 0 && <small>Conflict: {syncStatus.conflict} inventory change(s) need review because the server record changed elsewhere.</small>}
         {syncStatus.failed > 0 && <small>{syncStatus.failed} failed sync item(s): review access or validation before retrying.</small>}
         {online && recentlySynced && syncStatus.synced > 0 && <small>Synced successfully at {new Date(syncStatus.lastSyncedAt).toLocaleTimeString()}.</small>}
+        {syncRecords.length > 0 && hasSyncIssues && (
+          <div className="afsana-pwa-sync-review">
+            <button
+              type="button"
+              className="afsana-pwa-sync-toggle"
+              aria-expanded={showSyncDetails}
+              onClick={() => setShowSyncDetails((value) => !value)}
+            >
+              {showSyncDetails ? "Hide change details" : `Review changes (${syncRecords.length})`}
+            </button>
+            {showSyncDetails && (
+              <div className="afsana-pwa-sync-details">
+                {syncRecords.slice(0, 8).map((record) => {
+                  const removable = ["synced", "conflict", "failed"].includes(record.status);
+                  const label = record.itemLabel || `Inventory item · ${String(record.variantId || "").slice(-6)}`;
+                  const statusLabel = {
+                    pending: "Pending Sync",
+                    syncing: "Syncing",
+                    synced: "Synced",
+                    conflict: "Conflict",
+                    failed: "Failed",
+                  }[record.status] || record.status;
+                  return (
+                    <div className="afsana-pwa-sync-item" key={record.key}>
+                      <div className="afsana-pwa-sync-item-copy">
+                        <strong>{label}</strong>
+                        <small>
+                          {record.sku ? `SKU ${record.sku} · ` : ""}Low-stock alert level: {record.lowStockThreshold}
+                        </small>
+                        <small className={`afsana-pwa-sync-status is-${record.status}`}>{statusLabel}</small>
+                        {record.status === "conflict" && (
+                          <small>The server value changed; this queued level was not applied. Check the current value in Inventory.</small>
+                        )}
+                        {record.status === "failed" && record.error && <small>{record.error}</small>}
+                      </div>
+                      <div className="afsana-pwa-sync-actions">
+                        <Link to="/admin/inventory">Inventory</Link>
+                        {removable && (
+                          <button type="button" onClick={() => void dismissChange(record.key)}>Dismiss</button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+                {syncRecords.length > 8 && <small>Showing the 8 most recent changes. Older terminal entries are kept for up to 7 days.</small>}
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {installPrompt && (
         <button type="button" className="afsana-pwa-install" onClick={install}>Install app</button>
