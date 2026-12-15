@@ -623,35 +623,27 @@
     assert.ok(secondAccountSnapshots.length > 0, 'The second Owner must have an independent inventory snapshot.');
 
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
-    await page.waitForFunction(async (accountIdToRemove) => {
-      const open = indexedDB.open('afsana-admin-offline-v1', 2);
-      const db = await new Promise((resolve, reject) => {
-        open.onsuccess = () => resolve(open.result);
-        open.onerror = () => reject(open.error || new Error('Could not open Admin PWA offline store.'));
-      });
-      try {
-        return await new Promise((resolve, reject) => {
-          const tx = db.transaction(['meta', 'snapshots', 'outbox'], 'readonly');
-          const auth = tx.objectStore('meta').get('last-auth');
-          const snapshots = tx.objectStore('snapshots').getAll();
-          const outbox = tx.objectStore('outbox').getAll();
-          let authValue = null, snapshotValues = [], outboxValues = [];
-          auth.onsuccess = () => { authValue = auth.result || null; };
-          snapshots.onsuccess = () => { snapshotValues = snapshots.result || []; };
-          outbox.onsuccess = () => { outboxValues = outbox.result || []; };
-          tx.oncomplete = () => resolve(
-            !authValue &&
-            !snapshotValues.some((item) => item.accountId === accountIdToRemove) &&
-            !outboxValues.some((item) => item.accountId === accountIdToRemove)
-          );
-          tx.onerror = () => reject(tx.error || new Error('Could not verify sign-out cleanup.'));
-          tx.onabort = () => reject(tx.error || new Error('Sign-out cleanup verification was aborted.'));
-        });
-      } finally {
-        db.close();
-      }
-    }, secondAccountId, { timeout: 20000 });
-    const signedOutStorage = await readOfflineState(page);
+    let signedOutStorage = null;
+    let consecutiveCleanReads = 0;
+    const signOutDeadline = Date.now() + 15000;
+    while (Date.now() < signOutDeadline && consecutiveCleanReads < 4) {
+      signedOutStorage = await readOfflineState(page);
+      const currentSnapshots = signedOutStorage.snapshots.filter((item) => item.accountId === secondAccountId);
+      const currentOutbox = signedOutStorage.outbox.filter((item) => item.accountId === secondAccountId);
+      if (!signedOutStorage.auth && !currentSnapshots.length && !currentOutbox.length) consecutiveCleanReads += 1;
+      else consecutiveCleanReads = 0;
+      if (consecutiveCleanReads < 4) await page.waitForTimeout(300);
+    }
+    if (consecutiveCleanReads < 4) {
+      console.log('Sign-out offline cleanup diagnostics:', JSON.stringify({
+        auth: signedOutStorage?.auth || null,
+        secondAccountId,
+        snapshots: signedOutStorage?.snapshots.filter((item) => item.accountId === secondAccountId) || [],
+        outbox: signedOutStorage?.outbox.filter((item) => item.accountId === secondAccountId) || [],
+        pageErrors,
+      }));
+    }
+    assert.equal(consecutiveCleanReads, 4, 'Sign out must keep the offline identity, snapshots and queue cleared across repeated reads.');
     assert.equal(signedOutStorage.auth, null, 'Sign out must remove the saved offline identity.');
     assert.equal(signedOutStorage.snapshots.filter((item) => item.accountId === secondAccountId).length, 0, 'Sign out must remove the signed-in staff snapshots.');
     assert.equal(signedOutStorage.outbox.filter((item) => item.accountId === secondAccountId).length, 0, 'Sign out must remove the signed-in staff queue.');
