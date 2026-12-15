@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import Card from "../components/Card";
 import Button from "../components/Button";
@@ -15,6 +15,23 @@ import { taxonomyApi } from "../../src/services";
 /** One tab of the catalog setup screen. `module` is the permission module ('categories', 'brands', ...). */
 export default function TaxonomyTab({ type, module, noun, plural }) {
   const { can } = useAuth();
+  const [online, setOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
+  useEffect(() => {
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
+  useEffect(() => {
+    if (!online) {
+      setDrawer({ open: false, item: null });
+      setDel(null);
+    }
+  }, [online]);
   const api = taxonomyApi(type);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -38,8 +55,8 @@ export default function TaxonomyTab({ type, module, noun, plural }) {
     { key: "isActive", header: "Status", render: (r) => <StatusPill status={r.isActive ? "Active" : "Inactive"} /> },
     { key: "a", header: "", align: "right", render: (r) => (
       <div className="flex justify-end gap-1">
-        {can(`${module}.edit`) && <button onClick={() => setDrawer({ open: true, item: r })} className="p-1.5 rounded-sm text-[#182308]-muted hover:bg-[#f3f1e9] hover:text-[#182308]" aria-label={`Edit ${r.name}`}><Pencil className="w-4 h-4" /></button>}
-        {can(`${module}.delete`) && <button onClick={() => setDel(r)} className="p-1.5 rounded-sm text-[#182308]-muted hover:bg-[#f7e7e5] hover:text-[#9b3f3f]" aria-label={`Delete ${r.name}`}><Trash2 className="w-4 h-4" /></button>}
+        {can(`${module}.edit`) && <button disabled={!online} onClick={() => setDrawer({ open: true, item: r })} className="p-1.5 rounded-sm text-[#182308]-muted hover:bg-[#f3f1e9] hover:text-[#182308] disabled:opacity-40 disabled:cursor-not-allowed" aria-label={`Edit ${r.name}`}><Pencil className="w-4 h-4" /></button>}
+        {can(`${module}.delete`) && <button disabled={!online} onClick={() => setDel(r)} className="p-1.5 rounded-sm text-[#182308]-muted hover:bg-[#f7e7e5] hover:text-[#9b3f3f] disabled:opacity-40 disabled:cursor-not-allowed" aria-label={`Delete ${r.name}`}><Trash2 className="w-4 h-4" /></button>}
       </div>
     ) },
   ];
@@ -47,8 +64,9 @@ export default function TaxonomyTab({ type, module, noun, plural }) {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="w-full sm:w-72"><Input placeholder={`Search ${plural}…`} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} /></div>
-        {can(`${module}.create`) && <Button icon={Plus} onClick={() => setDrawer({ open: true, item: null })}>Add {noun}</Button>}
+        {can(`${module}.create`) && <Button icon={Plus} disabled={!online} onClick={() => setDrawer({ open: true, item: null })}>Add {noun}</Button>}
       </div>
+      {!online && <p role="status" className="text-sm rounded-sm px-3 py-2 bg-[#f3f1e9] text-[#6b665c]">Offline read-only: only previously saved catalog lists can be viewed. Reconnect to add, edit or delete entries.</p>}
       {notice && <p role="status" className="text-sm rounded-sm px-3 py-2 bg-success-soft text-[#3d6b3d]">{notice}</p>}
       <Card padded={false}><div className="p-5">
         {error ? <div className="py-10 text-center space-y-3"><p className="text-sm text-[#9b3f3f]">{error.message}</p><Button variant="secondary" onClick={reload}>Try again</Button></div>
@@ -57,7 +75,7 @@ export default function TaxonomyTab({ type, module, noun, plural }) {
       <TaxonomyDrawer open={drawer.open} type={type} noun={noun} item={drawer.item} parents={(parents.data?.items || []).filter((p) => !p.parentId)}
         onClose={() => setDrawer({ open: false, item: null })} onSaved={() => { setDrawer({ open: false, item: null }); flash(`${noun[0].toUpperCase()}${noun.slice(1)} saved.`); reload(); parents.reload(); }} />
       <ConfirmDialog open={Boolean(del)} danger title={`Delete ${del?.name || noun}?`} message={`${noun[0].toUpperCase()}${noun.slice(1)}s that products still use can't be deleted: mark them inactive instead.`} confirmLabel="Delete" onClose={() => setDel(null)}
-        onConfirm={async () => { await api.remove(del.id); flash(`${noun[0].toUpperCase()}${noun.slice(1)} deleted.`); reload(); parents.reload(); }} />
+        onConfirm={async () => { if (!online) { setDel(null); flash("Reconnect to delete catalog entries."); return; } await api.remove(del.id); flash(`${noun[0].toUpperCase()}${noun.slice(1)} deleted.`); reload(); parents.reload(); }} />
     </div>
   );
 }
