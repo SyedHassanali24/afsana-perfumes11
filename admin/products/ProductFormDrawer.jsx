@@ -163,7 +163,7 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
           <form id="product-form" onSubmit={handleSubmit} className="pb-2">
             {!online && isEdit && <p role="status" className="mb-4 rounded-sm bg-[#f3f1e9] px-3 py-2 text-xs text-[#5f654f]">Offline read-only: saved product details are available on this device. Reconnect to edit, change prices or upload pictures.</p>}
             {topError && <p role="alert" className="mb-4 text-sm text-[#9b3f3f] bg-[#f7e7e5] rounded-sm px-3 py-2">{topError}</p>}
-            <fieldset disabled={!online} className="space-y-4 border-0 p-0 m-0 min-w-0">}
+            <fieldset disabled={!online} className="space-y-4 border-0 p-0 m-0 min-w-0">
 
             <Field label="Product name" error={errors.name}><Input value={values.name} error={!!errors.name} onChange={setField("name")} placeholder="e.g. Oud Rihan" /></Field>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
