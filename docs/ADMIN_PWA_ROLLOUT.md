@@ -18,15 +18,17 @@
 - Existing API origin and same-origin HTTP-only session cookies reused.
 - Dedicated app install prompt and online/offline connection indicator.
 - Offline caching of the PWA app shell and its Vite-built JavaScript/CSS/font dependencies.
-- Account-scoped local snapshots of product list/categories, sanitized product details, inventory list and inventory summary. No authenticated API payloads are stored in CacheStorage.
+- Account-scoped local snapshots of product list/categories, sanitized product details, sanitized Catalog setup lists (categories, collections, brands and fragrance families), inventory list and inventory summary. No authenticated API payloads are stored in CacheStorage.
 - A static-only Service Worker policy. API and authenticated business responses are never stored in CacheStorage.
 
 ### Included: limited offline reads and one guarded offline edit
 
 - After a successful online staff session, the PWA stores a minimal account identity and existing permission snapshot in IndexedDB for at most 12 hours.
-- The app caches successful reads for the existing Admin product list, product categories, inventory list and inventory summary endpoints. Query strings remain part of the snapshot key, so filtered pages do not overwrite each other.
+- The app caches successful reads for the existing Admin product list, product categories, Catalog setup taxonomy lists (categories, collections, brands and fragrance families), inventory list and inventory summary endpoints. Query strings remain part of the snapshot key, so filtered pages do not overwrite each other.
 - The existing product detail endpoint (`/products/admin/:id`) is also available as a local read-only view after it has been opened online. Its cached response is a strict projection of the fields needed by the existing product form mapper: product name/SKU/status/category/brand, short description, fragrance family/gender/concentration, notes, collection IDs, media URLs and variant selling price/size/SKU/barcode/basic stock counts.
 - The product detail projection deliberately drops variant `costPrice`, creator IDs, SEO/tags/profile metadata, store IDs and other internal fields. When opened offline, the Product drawer shows an **Offline read-only** notice and disables all form fields, upload controls and saving. Product edits, price changes, variant changes and media uploads still require connectivity.
+- Catalog setup taxonomy snapshots are a separate allowlisted projection containing only each entry's ID, name, slug, parent ID, product count, sort order and active status, plus safe pagination values. Descriptions, image URLs, SEO metadata and other fields from the raw taxonomy response are not persisted.
+- Categories, Collections, Brands and Fragrance families can be viewed from their previously saved Catalog setup lists offline. The page clearly marks the view as **Offline read-only** and disables Add, Edit and Delete controls; no taxonomy write is queued or replayed.
 - The snapshot key and queue are scoped to the staff account. A different account sign-in removes the prior account's cached snapshots and pending operations. Explicit logout and forced password change clear the local identity, snapshots and queue. A server 401/session expiry invalidates the local identity but preserves queued changes; the same staff member must authenticate online again before sync can resume.
 - Product/stock snapshots expire after 7 days. The UI reports the number of saved views and last snapshot time.
 - **The only supported offline business edit is Inventory → Low-stock alert level.** It is saved locally with the staff account, inventory variant, original `updatedAt` version and a unique idempotency key. The queue stores no password, token, session cookie or re-authentication value.
@@ -41,7 +43,7 @@ IndexedDB is local browser storage and is not application-level encrypted. Offli
 ### Explicitly not enabled yet
 
 - Offline re-authentication or offline access to orders, customers, customer contacts, finance, staff, messages, security, backups, marketing campaigns or other personal/sensitive business records.
-- Offline edits to products, stock quantities, prices, orders, CMS, finance or any other business data apart from the low-stock alert level.
+- Offline edits to products, catalog taxonomy (categories, collections, brands or fragrance families), stock quantities, prices, orders, CMS, finance or any other business data apart from the low-stock alert level.
 - Offline edits that bypass the current role permission check, version check, audit log or idempotency protection.
 - Any claim that a queued operation is saved to the production database before the server confirms it.
 
@@ -50,7 +52,7 @@ Passwords, OTPs, reauthentication inputs, session cookies, tokens and secret val
 
 The general and Admin PWA CI workflows run syntax checks, the unit suite, and production Vite builds. The Admin PWA CI verifies the dedicated PWA HTML, manifest and Service Worker outputs.
 
-The isolated Preview workflow deploys a unique Worker URL with `afsana_preview_employee_ops` only. It verifies that protected admin APIs require a session, signs in a disposable staging Owner, exercises an offline threshold edit through reconnect, verifies an intentional stale-version conflict does not overwrite the server value, and checks a full offline reload. A separate browser run checks desktop and mobile app shell, manifest, Service Worker scope and offline navigation. The preview workflow fails closed if the staging database is unavailable or misidentified.
+The isolated Preview workflow deploys a unique Worker URL with `afsana_preview_employee_ops` only. It verifies that protected admin APIs require a session, signs in a disposable staging Owner, verifies sanitized Catalog setup lists remain read-only offline, exercises an offline threshold edit through reconnect, verifies an intentional stale-version conflict does not overwrite the server value, and checks a full offline reload. A separate browser run checks desktop and mobile app shell, manifest, Service Worker scope and offline navigation. The preview workflow fails closed if the staging database is unavailable or misidentified.
 
 ## Release rule
 
