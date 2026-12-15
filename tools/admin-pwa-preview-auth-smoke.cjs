@@ -211,7 +211,20 @@
 
     const page = await context.newPage();
     const pageErrors = [];
+    const syncObservations = [];
     page.on('pageerror', (error) => pageErrors.push(error.message));
+    page.on('response', (response) => {
+      const url = response.url();
+      if (url.includes('/api/inventory/') && url.includes('/threshold')) {
+        syncObservations.push({ kind: 'response', status: response.status(), url });
+      }
+    });
+    page.on('requestfailed', (request) => {
+      const url = request.url();
+      if (url.includes('/api/inventory/') && url.includes('/threshold')) {
+        syncObservations.push({ kind: 'requestfailed', error: request.failure()?.errorText || 'unknown', url });
+      }
+    });
     const response = await page.goto(baseUrl + '/admin-app/#/admin/inventory', {
       waitUntil: 'domcontentloaded',
       timeout: 60000,
@@ -251,32 +264,39 @@
     assert.equal(pending.filter((item) => item.status === 'pending').length, 2, 'Both edits must be stored locally as Pending Sync.');
 
     await context.setOffline(false);
-    await page.waitForFunction(async (ids) => {
-      const db = await new Promise((resolve, reject) => {
-        const open = indexedDB.open('afsana-admin-offline-v1', 2);
-        open.onsuccess = () => resolve(open.result);
-        open.onerror = () => reject(open.error);
-      });
-      try {
-        const records = await new Promise((resolve, reject) => {
-          const tx = db.transaction('outbox', 'readonly');
-          const get = tx.objectStore('outbox').getAll();
-          get.onsuccess = () => resolve(get.result || []);
-          get.onerror = () => reject(get.error);
-        });
-        const a = records.find((item) => item.variantId === ids.variantA && item.accountId === ids.accountId);
-        const b = records.find((item) => item.variantId === ids.variantB && item.accountId === ids.accountId);
-        return a?.status === 'synced' && b?.status === 'conflict';
-      } finally {
-        db.close();
-      }
-    }, { accountId, variantA: String(variantIds[0]), variantB: String(variantIds[1]) }, { timeout: 30000 });
+    const browserOnline = await page.evaluate(() => navigator.onLine);
+    assert.equal(browserOnline, true, 'The browser must be online before attempting queued sync.');
+    // Explicitly dispatch the browser event as well as restoring the network;
+    // AuthContext refreshes the staff session and resumes the account-bound queue.
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
-    const finalQueue = await readOutbox(page, accountId);
+    const syncDeadline = Date.now() + 25000;
+    let finalQueue = [];
+    while (Date.now() < syncDeadline) {
+      finalQueue = await readOutbox(page, accountId);
+      const a = finalQueue.find((item) => item.variantId === String(variantIds[0]));
+      const b = finalQueue.find((item) => item.variantId === String(variantIds[1]));
+      if (a?.status === 'synced' && b?.status === 'conflict') break;
+      await page.waitForTimeout(500);
+    }
+    finalQueue = await readOutbox(page, accountId);
     const syncedA = finalQueue.find((item) => item.variantId === String(variantIds[0]));
     const conflictB = finalQueue.find((item) => item.variantId === String(variantIds[1]));
-    assert.equal(syncedA?.status, 'synced', 'First offline threshold change must sync.');
-    assert.equal(conflictB?.status, 'conflict', 'Stale offline threshold change must be marked Conflict.');
+    console.log('Admin PWA reconnect diagnostics:', JSON.stringify({
+      browserOnline,
+      queue: finalQueue.map((item) => ({
+        variantId: item.variantId,
+        status: item.status,
+        error: item.error || '',
+      })),
+      syncObservations,
+    }));
+    assert.equal(syncedA?.status, 'synced',
+      'First offline threshold change must sync. Queue: ' + JSON.stringify(syncedA || null) +
+      '; requests: ' + JSON.stringify(syncObservations));
+    assert.equal(conflictB?.status, 'conflict',
+      'Stale offline threshold change must be Conflict. Queue: ' + JSON.stringify(conflictB || null) +
+      '; requests: ' + JSON.stringify(syncObservations));
     await page.getByText(/Conflict: 1 inventory change/).waitFor({ state: 'visible', timeout: 15000 });
 
     const finalRead = await request('/api/inventory?q=' + encodeURIComponent(productPrefix) + '&limit=20');
