@@ -293,7 +293,7 @@ async function executeRequest(url, path, options) {
   }
   return data;
 }
-export async function api(path, { method = 'GET', body, query, idempotencyKey, cacheTtl = 0, retryable, offlineQueue, offlineSync = false } = {}) {
+export async function api(path, { method = 'GET', body, query, idempotencyKey, cacheTtl = 0, retryable, offlineQueue, offlineSync = false, offlineLabel, offlineSku } = {}) {
   const url = new URL(`/api${path}`, API_ORIGIN);
   Object.entries(query || {}).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v); });
 
@@ -313,6 +313,8 @@ export async function api(path, { method = 'GET', body, query, idempotencyKey, c
         lowStockThreshold: body.lowStockThreshold,
         expectedUpdatedAt: body.expectedUpdatedAt,
         idempotencyKey,
+        itemLabel: offlineLabel,
+        sku: offlineSku,
       });
     }
     throw new ApiError(0, offlineSync ? 'NETWORK' : 'OFFLINE_READ_ONLY', offlineSync ? 'Connection lost while synchronizing the offline alert.' : 'Offline mode is read-only. Only low-stock alert levels can be saved for automatic sync; reconnect for other changes.', { path });
@@ -384,6 +386,8 @@ export async function api(path, { method = 'GET', body, query, idempotencyKey, c
         lowStockThreshold: body.lowStockThreshold,
         expectedUpdatedAt: body.expectedUpdatedAt,
         idempotencyKey: effectiveIdempotencyKey,
+        itemLabel: offlineLabel,
+        sku: offlineSku,
       });
     }
     throw error;
