@@ -1,0 +1,310 @@
+'use strict';
+
+(async () => {
+  // Authenticated Admin PWA acceptance test. All test identities and catalog
+  // records are disposable and are created only in afsana_preview_employee_ops.
+  const assert = require('node:assert/strict');
+  const crypto = require('node:crypto');
+  const bcrypt = require('bcryptjs');
+  const mongoose = require('mongoose');
+  const { chromium } = require('playwright');
+  const models = require('../database/models');
+
+  const baseUrl = String(process.env.PREVIEW_URL || '').replace(/\/$/, '');
+  const mongoUri = process.env.MONGODB_URI;
+  const database = process.env.MONGODB_DB_NAME || '';
+  if (!/^https:\/\/[a-f0-9]{8}-afsana-perfumes11\.eastwala12\.workers\.dev$/i.test(baseUrl)) {
+    throw new Error('Refusing authenticated Admin PWA test outside a unique AFSANA Preview Worker.');
+  }
+  if (!mongoUri) throw new Error('MONGODB_URI is required for the isolated Admin PWA test.');
+  if (database !== 'afsana_preview_employee_ops') {
+    throw new Error('Refusing to run Admin PWA test against a database other than afsana_preview_employee_ops.');
+  }
+
+  const suffix = crypto.randomBytes(6).toString('hex');
+  const ownerUsername = 'preview.pwa.' + suffix;
+  const ownerEmail = ownerUsername + '@example.invalid';
+  const ownerPassword = 'Preview-PWA-' + crypto.randomBytes(18).toString('base64url') + '9A';
+  const deviceId = 'preview-pwa-device-' + crypto.randomBytes(24).toString('hex');
+  const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
+  const productPrefix = 'AFSANA Admin PWA Preview ' + suffix;
+  const productNames = [productPrefix + ' A', productPrefix + ' B'];
+  const productIds = [];
+  const variantIds = [];
+  let categoryId;
+  let ownerUserId;
+  let ownerStaffId;
+  let cookie = '';
+  let browser;
+
+  async function request(path, options = {}) {
+    const method = String(options.method || 'GET').toUpperCase();
+    const headers = { accept: 'application/json' };
+    if (cookie) headers.cookie = cookie;
+    if (method !== 'GET' && method !== 'HEAD') headers['x-requested-with'] = 'afsana';
+    if (options.body !== undefined) headers['content-type'] = 'application/json';
+    if (options.idempotencyKey) headers['idempotency-key'] = options.idempotencyKey;
+    const response = await fetch(baseUrl + path, {
+      method,
+      headers,
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+    });
+    const data = await response.json().catch(() => ({}));
+    return { status: response.status, data, headers: response.headers };
+  }
+
+  async function readOutbox(page, accountId) {
+    return page.evaluate(async (id) => {
+      const db = await new Promise((resolve, reject) => {
+        const open = indexedDB.open('afsana-admin-offline-v1', 2);
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error || new Error('Could not open Admin PWA offline store.'));
+      });
+      try {
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction('outbox', 'readonly');
+          const get = tx.objectStore('outbox').getAll();
+          get.onsuccess = () => resolve((get.result || []).filter((item) => item.accountId === id));
+          get.onerror = () => reject(get.error || new Error('Could not read Admin PWA sync queue.'));
+          tx.onerror = () => reject(tx.error || new Error('Admin PWA sync queue read failed.'));
+        });
+      } finally {
+        db.close();
+      }
+    }, String(accountId));
+  }
+
+  async function cleanup() {
+    if (browser) await browser.close().catch(() => {});
+    if (variantIds.length) {
+      await models.Inventory.deleteMany({ variantId: { $in: variantIds } }).catch(() => {});
+      await models.ProductVariant.deleteMany({ _id: { $in: variantIds } }).catch(() => {});
+    }
+    if (productIds.length) await models.Product.deleteMany({ _id: { $in: productIds } }).catch(() => {});
+    if (categoryId) await models.Category.deleteOne({ _id: categoryId }).catch(() => {});
+    if (ownerUserId) {
+      await models.Session.deleteMany({ userId: ownerUserId }).catch(() => {});
+      await models.User.updateOne(
+        { _id: ownerUserId },
+        { $set: { status: 'Disabled', trustedDevices: [] }, $inc: { authVersion: 1 } },
+      ).catch(() => {});
+    }
+    if (ownerStaffId) {
+      await models.Staff.updateOne({ _id: ownerStaffId }, { $set: { status: 'Disabled' } }).catch(() => {});
+    }
+  }
+
+  try {
+    await mongoose.connect(mongoUri, { dbName: database, serverSelectionTimeoutMS: 15000 });
+
+    const ownerRole = await models.Role.findOne({ key: 'owner', isDeleted: false });
+    assert.ok(ownerRole && ownerRole.isUnrestricted, 'Unrestricted Owner role must exist in isolated staging.');
+
+    const owner = await models.User.create({
+      kind: 'staff',
+      email: ownerEmail,
+      username: ownerUsername,
+      passwordHash: await bcrypt.hash(ownerPassword, 12),
+      status: 'Active',
+      mustChangePassword: false,
+      storeId: 'main',
+      trustedDevices: [{
+        tokenHash: sha256(deviceId),
+        label: 'Disposable Admin PWA Preview browser',
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      }],
+    });
+    ownerUserId = owner._id;
+
+    const staff = await models.Staff.create({
+      userId: ownerUserId,
+      name: 'AFSANA Preview Admin PWA Owner',
+      roleId: ownerRole._id,
+      status: 'Active',
+      workingHours: { enabled: false },
+      storeId: 'main',
+    });
+    ownerStaffId = staff._id;
+
+    const login = await request('/api/auth/login', {
+      method: 'POST',
+      body: {
+        email: ownerUsername,
+        password: ownerPassword,
+        deviceId,
+        turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX',
+      },
+    });
+    assert.equal(login.status, 200, 'Disposable Owner login must succeed.');
+    assert.equal(login.data?.success, true, 'Disposable Owner login response must be successful.');
+    assert.equal(login.data?.requiresTwoFactor, undefined, 'The preview device must be trusted for this temporary Owner.');
+    cookie = (login.headers.get('set-cookie') || '').split(';')[0];
+    assert.match(cookie, /^afsana_staff=/, 'Preview login must issue the existing staff session cookie.');
+
+    const me = await request('/api/auth/me');
+    assert.equal(me.status, 200, 'Authenticated /api/auth/me must succeed.');
+    assert.equal(me.data?.user?.role?.key, 'owner', 'Preview session must resolve as Owner.');
+    const accountId = String(me.data.user.id || ownerUserId);
+
+    // Create two isolated stock rows so the test never touches an existing item.
+    const category = await models.Category.create({
+      name: 'AFSANA Preview PWA ' + suffix,
+      slug: 'afsana-preview-pwa-' + suffix,
+      storeId: 'main',
+    });
+    categoryId = category._id;
+
+    const initialUpdatedAt = [];
+    for (let index = 0; index < 2; index += 1) {
+      const product = await models.Product.create({
+        name: productNames[index],
+        slug: 'afsana-preview-pwa-' + suffix + '-' + (index === 0 ? 'a' : 'b'),
+        sku: 'PWA-PREVIEW-' + suffix + '-' + (index === 0 ? 'A' : 'B'),
+        categoryId,
+        status: 'Draft',
+        storeId: 'main',
+      });
+      productIds.push(product._id);
+
+      const variant = await models.ProductVariant.create({
+        productId: product._id,
+        sku: 'PWA-PREVIEW-' + suffix + '-V' + (index === 0 ? 'A' : 'B'),
+        label: 'Preview 50 ml',
+        sizeMl: 50,
+        price: 0,
+        isActive: true,
+        storeId: 'main',
+      });
+      variantIds.push(variant._id);
+
+      const inventory = await models.Inventory.create({
+        variantId: variant._id,
+        productId: product._id,
+        current: 8,
+        reserved: 0,
+        damaged: 0,
+        incoming: 0,
+        lowStockThreshold: 2,
+        storeId: 'main',
+      });
+      initialUpdatedAt.push(inventory.updatedAt.toISOString());
+    }
+
+    const inventoryRead = await request('/api/inventory?q=' + encodeURIComponent(productPrefix) + '&limit=20');
+    assert.equal(inventoryRead.status, 200, 'Authenticated Owner must read the temporary inventory rows.');
+    assert.equal((inventoryRead.data.items || []).length, 2, 'Both isolated test inventory rows must be visible.');
+
+    browser = await chromium.launch({ headless: true });
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 1000 },
+      deviceScaleFactor: 1,
+      serviceWorkers: 'allow',
+    });
+    await context.addCookies([{
+      name: 'afsana_staff',
+      value: cookie.slice('afsana_staff='.length),
+      url: baseUrl,
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Lax',
+    }]);
+
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    const response = await page.goto(baseUrl + '/admin-app/#/admin/inventory', {
+      waitUntil: 'domcontentloaded',
+      timeout: 60000,
+    });
+    assert.ok(response && response.status() < 400, 'Authenticated Admin PWA route must load.');
+    await page.getByRole('heading', { name: 'Inventory', exact: true }).waitFor({ state: 'visible', timeout: 25000 });
+    await page.getByText(productNames[0], { exact: false }).waitFor({ state: 'visible', timeout: 20000 });
+    await page.getByText(productNames[1], { exact: false }).waitFor({ state: 'visible', timeout: 20000 });
+    console.log('PASS: disposable Owner session opens the real Admin PWA Inventory screen and reads authenticated staging data.');
+
+    // Queue the first change while offline; it must later commit exactly once.
+    const rowA = page.getByRole('row').filter({ hasText: productNames[0] });
+    await rowA.getByRole('button', { name: 'Manage', exact: true }).click();
+    await page.getByLabel('Low-stock alert level').fill('7');
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'Pending Sync' }).waitFor({ state: 'visible', timeout: 10000 });
+    const closeButton = page.getByRole('button', { name: 'Close', exact: true });
+    await closeButton.last().click();
+
+    // Queue a second change, then deliberately advance its server version while
+    // the browser is offline. Reconnect must mark this one Conflict, never overwrite.
+    const rowB = page.getByRole('row').filter({ hasText: productNames[1] });
+    await rowB.getByRole('button', { name: 'Manage', exact: true }).click();
+    await page.getByLabel('Low-stock alert level').fill('6');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: 'Pending Sync' }).waitFor({ state: 'visible', timeout: 10000 });
+
+    const external = await request('/api/inventory/' + variantIds[1] + '/threshold', {
+      method: 'PATCH',
+      body: { lowStockThreshold: 9, expectedUpdatedAt: initialUpdatedAt[1] },
+      idempotencyKey: 'pwa-preview-conflict-' + suffix,
+    });
+    assert.equal(external.status, 200, 'The isolated concurrent version change must commit before reconnect.');
+
+    const pending = await readOutbox(page, accountId);
+    assert.equal(pending.filter((item) => item.status === 'pending').length, 2, 'Both edits must be stored locally as Pending Sync.');
+
+    await context.setOffline(false);
+    await page.waitForFunction(async (ids) => {
+      const db = await new Promise((resolve, reject) => {
+        const open = indexedDB.open('afsana-admin-offline-v1', 2);
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      try {
+        const records = await new Promise((resolve, reject) => {
+          const tx = db.transaction('outbox', 'readonly');
+          const get = tx.objectStore('outbox').getAll();
+          get.onsuccess = () => resolve(get.result || []);
+          get.onerror = () => reject(get.error);
+        });
+        const a = records.find((item) => item.variantId === ids.variantA && item.accountId === ids.accountId);
+        const b = records.find((item) => item.variantId === ids.variantB && item.accountId === ids.accountId);
+        return a?.status === 'synced' && b?.status === 'conflict';
+      } finally {
+        db.close();
+      }
+    }, { accountId, variantA: String(variantIds[0]), variantB: String(variantIds[1]) }, { timeout: 30000 });
+
+    const finalQueue = await readOutbox(page, accountId);
+    const syncedA = finalQueue.find((item) => item.variantId === String(variantIds[0]));
+    const conflictB = finalQueue.find((item) => item.variantId === String(variantIds[1]));
+    assert.equal(syncedA?.status, 'synced', 'First offline threshold change must sync.');
+    assert.equal(conflictB?.status, 'conflict', 'Stale offline threshold change must be marked Conflict.');
+    await page.getByText(/Conflict: 1 inventory change/).waitFor({ state: 'visible', timeout: 15000 });
+
+    const finalRead = await request('/api/inventory?q=' + encodeURIComponent(productPrefix) + '&limit=20');
+    assert.equal(finalRead.status, 200, 'Inventory must remain readable after the offline sync attempt.');
+    const finalA = (finalRead.data.items || []).find((item) => String(item.variantId) === String(variantIds[0]));
+    const finalB = (finalRead.data.items || []).find((item) => String(item.variantId) === String(variantIds[1]));
+    assert.equal(finalA?.lowStockThreshold, 7, 'Successful offline change must persist on the server.');
+    assert.equal(finalB?.lowStockThreshold, 9, 'Conflict must preserve the newer server value.');
+
+    // Reload offline to prove the authenticated identity and inventory snapshot
+    // restore from the account-scoped IndexedDB cache without using API cache storage.
+    await context.setOffline(true);
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.getByRole('heading', { name: 'Inventory', exact: true }).waitFor({ state: 'visible', timeout: 25000 });
+    await page.getByText(productNames[0], { exact: false }).waitFor({ state: 'visible', timeout: 20000 });
+    await page.getByText(productNames[1], { exact: false }).waitFor({ state: 'visible', timeout: 20000 });
+    await page.getByText('You are offline', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    assert.equal(pageErrors.length, 0, 'Authenticated Admin PWA must not produce uncaught browser errors.');
+
+    await page.screenshot({ path: 'artifacts/admin-pwa-authenticated-inventory-offline.png', fullPage: true });
+    console.log('PASS: offline threshold edit synced once with idempotency and version checks.');
+    console.log('PASS: stale concurrent edit was marked Conflict and did not overwrite the newer server value.');
+    console.log('PASS: same staff identity and inventory view restore after a full offline PWA reload.');
+  } finally {
+    try { await cleanup(); }
+    finally { await mongoose.disconnect().catch(() => {}); }
+  }
+})().catch((error) => {
+  console.error('Authenticated Admin PWA Preview test failed:', error?.stack || error?.message || error);
+  process.exitCode = 1;
+});
