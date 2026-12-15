@@ -29,6 +29,7 @@
   const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
   const productPrefix = 'AFSANA Admin PWA Preview ' + suffix;
   const productNames = [productPrefix + ' A', productPrefix + ' B'];
+  const categoryName = 'AFSANA Admin PWA Preview Category ' + suffix;
   const variantSkus = ['PWA-PREVIEW-' + suffix + '-VA', 'PWA-PREVIEW-' + suffix + '-VB'];
   const productIds = [];
   const variantIds = [];
@@ -94,6 +95,32 @@
         db.close();
       }
     }, { accountId: String(accountId), productId: String(productId) });
+  }
+
+  async function readTaxonomySnapshot(page, accountId, itemName) {
+    return page.evaluate(async ({ accountId: id, name }) => {
+      const db = await new Promise((resolve, reject) => {
+        const open = indexedDB.open('afsana-admin-offline-v1', 2);
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error || new Error('Could not open Admin PWA offline store.'));
+      });
+      try {
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction('snapshots', 'readonly');
+          const get = tx.objectStore('snapshots').getAll();
+          get.onsuccess = () => resolve((get.result || []).find((item) =>
+            item.accountId === id &&
+            item.pathname === '/taxonomy/categories' &&
+            Array.isArray(item.data?.items) &&
+            item.data.items.some((entry) => entry.name === name)
+          ) || null);
+          get.onerror = () => reject(get.error || new Error('Could not read cached taxonomy details.'));
+          tx.onerror = () => reject(tx.error || new Error('Taxonomy snapshot read failed.'));
+        });
+      } finally {
+        db.close();
+      }
+    }, { accountId: String(accountId), name: String(itemName) });
   }
 
   async function cleanup() {
@@ -170,8 +197,11 @@
 
     // Create two isolated stock rows so the test never touches an existing item.
     const category = await models.Category.create({
-      name: 'AFSANA Preview PWA ' + suffix,
+      name: categoryName,
       slug: 'afsana-preview-pwa-' + suffix,
+      description: 'Preview-only description that must not be stored offline.',
+      image: { url: 'https://example.invalid/preview-taxonomy-image.jpg' },
+      seo: { title: 'Preview-only SEO metadata that must not be stored offline.' },
       storeId: 'main',
     });
     categoryId = category._id;
@@ -285,7 +315,34 @@
     assert.equal(detailSnapshot.data.variants[0]?.price, 0, 'Cached detail should retain the displayed selling price.');
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
+    // Catalog taxonomy responses contain copy, images and SEO data. The local
+    // snapshot must retain only the fields used by its table and remain read-only.
+    await page.goto(baseUrl + '/admin-app/#/admin/catalog', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.getByRole('heading', { name: 'Catalog setup', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await page.getByRole('tab', { name: 'Categories', exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText(categoryName, { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+    let taxonomySnapshot = null;
+    const taxonomyDeadline = Date.now() + 10000;
+    while (!taxonomySnapshot && Date.now() < taxonomyDeadline) {
+      taxonomySnapshot = await readTaxonomySnapshot(page, accountId, categoryName);
+      if (!taxonomySnapshot) await page.waitForTimeout(200);
+    }
+    assert.ok(taxonomySnapshot, 'The authorized category list must be saved as an account-scoped offline snapshot.');
+    const cachedCategory = taxonomySnapshot.data.items.find((item) => item.name === categoryName);
+    assert.deepEqual(
+      Object.keys(cachedCategory).sort(),
+      ['id', 'name', 'slug', 'parentId', 'productCount', 'sortOrder', 'isActive'].sort(),
+      'Offline category entries must contain only the catalog table fields.',
+    );
+    assert.equal(taxonomySnapshot.data.pagination?.page, 1, 'Cached category pagination must remain available.');
     await context.setOffline(true);
+    await page.goto(baseUrl + '/admin-app/#/admin/catalog', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.getByRole('heading', { name: 'Catalog setup', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await page.getByText(categoryName, { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+    await page.getByText('Offline read-only: only previously saved catalog lists can be viewed. Reconnect to add, edit or delete entries.', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    assert.equal(await page.getByRole('button', { name: 'Add category', exact: true }).isDisabled(), true, 'Catalog create must be disabled offline.');
+    assert.equal(await page.getByRole('button', { name: 'Edit ' + categoryName, exact: true }).isDisabled(), true, 'Catalog edit must be disabled offline.');
+    assert.equal(await page.getByRole('button', { name: 'Delete ' + categoryName, exact: true }).isDisabled(), true, 'Catalog delete must be disabled offline.');
     await page.goto(baseUrl + '/admin-app/#/admin/products', { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.getByRole('heading', { name: 'Products', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
     await page.getByRole('button', { name: 'Edit ' + productNames[0], exact: true }).click();
@@ -300,6 +357,8 @@
     await page.getByText(productNames[1], { exact: false }).waitFor({ state: 'visible', timeout: 15000 });
     await context.setOffline(false);
 
+    console.log('PASS: catalog taxonomy snapshots retain only display fields and omit description, image and SEO metadata.');
+    console.log('PASS: cached catalog lists render offline with Add, Edit and Delete disabled.');
     console.log('PASS: product detail snapshot stores only the safe read-only projection; cost price and internal metadata are omitted.');
     console.log('PASS: cached product details render offline with all editing controls disabled.');
 
