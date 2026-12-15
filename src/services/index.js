@@ -51,7 +51,13 @@ export const inventoryApi = {
         lowStockThreshold,
         ...(adminPwa && options.expectedUpdatedAt ? { expectedUpdatedAt: options.expectedUpdatedAt } : {}),
       },
-      ...(adminPwa ? { offlineQueue: 'inventory.threshold', idempotencyKey: options.idempotencyKey, offlineSync: options.syncAttempt === true } : {}),
+      ...(adminPwa ? {
+        offlineQueue: 'inventory.threshold',
+        idempotencyKey: options.idempotencyKey,
+        offlineSync: options.syncAttempt === true,
+        offlineLabel: options.itemLabel,
+        offlineSku: options.sku,
+      } : {}),
     });
   },
 };
