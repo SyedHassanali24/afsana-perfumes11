@@ -22,6 +22,7 @@ on:
       - "public/admin-app/**"
       - "cloudflare/wrangler.toml"
       - "tools/admin-pwa-preview-browser.cjs"
+      - "tools/admin-pwa-preview-auth-smoke.cjs"
       - ".github/workflows/admin-pwa-preview.yml"
 
 permissions:
@@ -149,6 +150,13 @@ jobs:
         run: |
           npm install --no-save --ignore-scripts playwright
           npx playwright install --with-deps chromium
+
+      - name: Run authenticated Admin PWA offline sync and conflict acceptance
+        env:
+          PREVIEW_URL: ${{ steps.preview_deploy.outputs.preview_url }}
+          MONGODB_URI: ${{ secrets.MONGODB_PREVIEW_URI }}
+          MONGODB_DB_NAME: afsana_preview_employee_ops
+        run: node tools/admin-pwa-preview-auth-smoke.cjs
 
       - name: Verify desktop/mobile Admin PWA shell and offline navigation
         env:
