@@ -1,4 +1,5 @@
 import { api } from './api';
+import { isAdminPwaRuntime } from '../offline/adminOfflineStore';
 export { api, ApiError } from './api';
 
 export const aiConciergeApi = {
@@ -42,7 +43,23 @@ export const inventoryApi = {
   history: (query) => api('/inventory/history', { query }),
   adjust: (body) => api('/inventory/adjust', { method: 'POST', body }), // { variantId, type, quantity, reason, confirmPassword }
   summary: () => api('/inventory/summary'),
-  setThreshold: (variantId, lowStockThreshold) => api(`/inventory/${variantId}/threshold`, { method: 'PATCH', body: { lowStockThreshold } }),
+  setThreshold: (variantId, lowStockThreshold, options = {}) => {
+    const adminPwa = isAdminPwaRuntime();
+    return api(`/inventory/${variantId}/threshold`, {
+      method: 'PATCH',
+      body: {
+        lowStockThreshold,
+        ...(adminPwa && options.expectedUpdatedAt ? { expectedUpdatedAt: options.expectedUpdatedAt } : {}),
+      },
+      ...(adminPwa ? {
+        offlineQueue: 'inventory.threshold',
+        idempotencyKey: options.idempotencyKey,
+        offlineSync: options.syncAttempt === true,
+        offlineLabel: options.itemLabel,
+        offlineSku: options.sku,
+      } : {}),
+    });
+  },
 };
 
 export const purchaseRewardApi = {

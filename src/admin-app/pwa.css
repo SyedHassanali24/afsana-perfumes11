@@ -1,0 +1,38 @@
+.afsana-pwa-status{
+  position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));z-index:120;
+  display:flex;align-items:center;gap:10px;max-width:min(620px,calc(100vw - 24px));
+  padding:11px 14px;border:1px solid #dbe7df;border-radius:16px;
+  background:rgba(255,255,255,.96);color:#17251c;
+  box-shadow:0 12px 36px rgba(18,45,30,.16);transform:translateX(-50%);
+  font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+}
+.afsana-pwa-status-copy{display:flex;min-width:0;flex-direction:column;gap:3px}
+.afsana-pwa-status-copy strong{font-size:12px;font-weight:700}
+.afsana-pwa-status-copy small{max-width:390px;color:#64746a;font-size:10px;line-height:1.45}
+.afsana-pwa-dot{width:9px;height:9px;flex:0 0 auto;border-radius:50%;background:#176b4c}
+.afsana-pwa-dot.is-offline{background:#c17a24}
+.afsana-pwa-install{flex:0 0 auto;border:0;border-radius:10px;background:#176b4c;padding:8px 11px;color:#fff;font-size:11px;font-weight:700}
+.afsana-pwa-dismiss{flex:0 0 auto;border:0;background:transparent;color:#748078;font-size:20px;line-height:1}
+@media(max-width:540px){
+  .afsana-pwa-status{align-items:flex-start;bottom:max(10px,env(safe-area-inset-bottom));padding:10px 11px}
+  .afsana-pwa-status-copy small{max-width:210px}
+}
+
+.afsana-pwa-sync-review{display:flex;flex-direction:column;gap:7px;margin-top:5px}
+.afsana-pwa-sync-toggle{width:fit-content;border:1px solid #d7e1da;border-radius:9px;background:#f7faf8;padding:6px 9px;color:#24533b;font-size:10px;font-weight:700}
+.afsana-pwa-sync-details{display:flex;flex-direction:column;gap:8px;max-height:min(260px,38vh);overflow:auto;padding-top:7px;border-top:1px solid #e5ece7}
+.afsana-pwa-sync-item{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #edf1ee}
+.afsana-pwa-sync-item-copy{display:flex;min-width:0;flex:1;flex-direction:column;gap:3px}
+.afsana-pwa-sync-item-copy strong{font-size:11px;font-weight:700;color:#263b2e}
+.afsana-pwa-sync-item-copy small{max-width:390px;color:#68776d;font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+.afsana-pwa-sync-item-copy .afsana-pwa-sync-status{font-weight:700}
+.afsana-pwa-sync-status.is-conflict,.afsana-pwa-sync-status.is-failed{color:#a14d38}
+.afsana-pwa-sync-status.is-synced{color:#176b4c}
+.afsana-pwa-sync-actions{display:flex;flex:0 0 auto;align-items:center;gap:9px}
+.afsana-pwa-sync-actions a,.afsana-pwa-sync-actions button{border:0;background:transparent;padding:4px 0;color:#24533b;font-size:10px;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.afsana-pwa-sync-actions button{color:#8a584c}
+@media(max-width:540px){
+  .afsana-pwa-sync-item{flex-direction:column;gap:5px}
+  .afsana-pwa-sync-actions{align-self:flex-end}
+  .afsana-pwa-sync-item-copy small{max-width:100%}
+}

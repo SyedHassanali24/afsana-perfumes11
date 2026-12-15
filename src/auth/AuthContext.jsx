@@ -1,7 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { authApi } from '../services';
 import { clearApiCache } from '../services/api';
 import { can as canFn } from './permissions';
+import { clearOfflineAccount, invalidateOfflineAuthSnapshot, isAdminPwaRuntime, loadOfflineAuthSnapshot, saveOfflineAuthSnapshot, setActiveOfflineUser } from '../offline/adminOfflineStore';
+import { syncPendingOfflineMutations } from '../offline/adminOfflineSync';
 
 const AuthContext = createContext(null);
 
@@ -27,19 +29,69 @@ function getStaffDeviceId() {
 
 // status: 'loading' (checking session) | 'authed' | 'guest'
 export function AuthProvider({ children }) {
-  const [state, setState] = useState({ status: 'loading', user: null, permissions: null, mustChangePassword: false });
+  const [state, setState] = useState({ status: 'loading', user: null, permissions: null, mustChangePassword: false, isOffline: false });
+  // Prevent an older /auth/me request from restoring an identity after logout or account switch.
+  const authTransitionRef = useRef(0);
+  const currentAuthAccountRef = useRef(null);
 
   const refresh = useCallback(async () => {
+    const transition = authTransitionRef.current;
     if (DEMO_ADMIN && localStorage.getItem(DEMO_SESSION_KEY) === '1') {
       setState({ status: 'authed', user: DEMO_USER, permissions: DEMO_PERMISSIONS, mustChangePassword: false });
       return;
     }
     try {
       const { user, permissions, mustChangePassword } = await authApi.me();
-      setState({ status: 'authed', user, permissions, mustChangePassword: !!mustChangePassword });
-    } catch {
+      if (transition !== authTransitionRef.current) return;
+      const accountId = String(user?.id || user?._id || '');
+      if (isAdminPwaRuntime()) {
+        if (mustChangePassword) {
+          await clearOfflineAccount().catch(() => {});
+          if (transition !== authTransitionRef.current) return;
+          if (accountId) await clearOfflineAccount(accountId).catch(() => {});
+          if (transition !== authTransitionRef.current) return;
+          setActiveOfflineUser(null);
+        } else {
+          setActiveOfflineUser(accountId);
+          await saveOfflineAuthSnapshot({ user, permissions, mustChangePassword: false }).catch(() => {});
+          if (transition !== authTransitionRef.current) {
+            // If this stale refresh wrote after logout/switch, remove its cache unless a newer refresh has authenticated the same account.
+            if (currentAuthAccountRef.current !== accountId) await clearOfflineAccount(accountId).catch(() => {});
+            return;
+          }
+        }
+      }
+      if (transition !== authTransitionRef.current) return;
+      currentAuthAccountRef.current = mustChangePassword ? null : accountId;
+      setState({ status: 'authed', user, permissions, mustChangePassword: !!mustChangePassword, isOffline: false });
+      if (isAdminPwaRuntime() && !mustChangePassword && accountId) {
+        void syncPendingOfflineMutations(accountId).catch(() => {});
+      }
+    } catch (error) {
+      if (transition !== authTransitionRef.current) return;
+      if (isAdminPwaRuntime() && (typeof navigator !== 'undefined' && navigator.onLine === false || error?.code === 'NETWORK')) {
+        const snapshot = await loadOfflineAuthSnapshot().catch(() => null);
+        if (transition !== authTransitionRef.current) return;
+        if (snapshot) {
+          currentAuthAccountRef.current = snapshot.accountId;
+          setActiveOfflineUser(snapshot.accountId);
+          setState({
+            status: 'authed',
+            user: snapshot.user,
+            permissions: snapshot.permissions,
+            mustChangePassword: false,
+            isOffline: true,
+          });
+          return;
+        }
+      }
+      if (isAdminPwaRuntime()) {
+        if (error?.status === 401) await invalidateOfflineAuthSnapshot().catch(() => {});
+        if (error?.status === 403) await clearOfflineAccount().catch(() => {});
+        setActiveOfflineUser(null);
+      }
       clearApiCache();
-      setState({ status: 'guest', user: null, permissions: null, mustChangePassword: false });
+      setState({ status: 'guest', user: null, permissions: null, mustChangePassword: false, isOffline: false });
     }
   }, []);
 
@@ -48,17 +100,41 @@ export function AuthProvider({ children }) {
   // Any API call that comes back 401 anywhere in the app -> back to login.
   useEffect(() => {
     const onUnauthorized = () => {
+      authTransitionRef.current += 1;
+      currentAuthAccountRef.current = null;
       clearApiCache();
-      setState({ status: 'guest', user: null, permissions: null, mustChangePassword: false });
+      if (isAdminPwaRuntime()) void invalidateOfflineAuthSnapshot().finally(() => setActiveOfflineUser(null));
+      setState({ status: 'guest', user: null, permissions: null, mustChangePassword: false, isOffline: false });
     };
-    const onMustChange = () => setState((s) => ({ ...s, mustChangePassword: true }));
+    const onMustChange = () => {
+      authTransitionRef.current += 1;
+      currentAuthAccountRef.current = null;
+      if (isAdminPwaRuntime()) void clearOfflineAccount().finally(() => setActiveOfflineUser(null));
+      setState((s) => ({ ...s, mustChangePassword: true, isOffline: false }));
+    };
+    const onOnline = () => {
+      if (isAdminPwaRuntime()) void refresh();
+    };
     window.addEventListener('afsana:unauthorized', onUnauthorized);
     window.addEventListener('afsana:must-change-password', onMustChange);
-    return () => { window.removeEventListener('afsana:unauthorized', onUnauthorized); window.removeEventListener('afsana:must-change-password', onMustChange); };
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('afsana:unauthorized', onUnauthorized);
+      window.removeEventListener('afsana:must-change-password', onMustChange);
+      window.removeEventListener('online', onOnline);
+    };
   }, []);
 
   const login = useCallback(async (email, password, turnstileToken) => {
+    authTransitionRef.current += 1;
+    currentAuthAccountRef.current = null;
     clearApiCache();
+    if (isAdminPwaRuntime()) {
+      // Pause use of the previous local identity during sign-in, but retain its
+      // queued operations until the newly authenticated account is known.
+      // saveOfflineAuthSnapshot removes the prior account only when identity changes.
+      setActiveOfflineUser(null);
+    }
     if (DEMO_ADMIN && email.toLowerCase() === DEMO_USER.email && password === 'AfsanaDemo123!') {
       localStorage.setItem(DEMO_SESSION_KEY, '1');
       setState({ status: 'authed', user: DEMO_USER, permissions: DEMO_PERMISSIONS, mustChangePassword: false });
@@ -71,17 +147,25 @@ export function AuthProvider({ children }) {
   }, [refresh]);
 
   const completeTwoFactor = useCallback(async (email, challengeId, otp, turnstileToken) => {
+    authTransitionRef.current += 1;
+    currentAuthAccountRef.current = null;
     clearApiCache();
     await authApi.verifyLoginOtp(email, challengeId, otp, getStaffDeviceId(), turnstileToken);
     await refresh();
   }, [refresh]);
 
   const logout = useCallback(async () => {
+    authTransitionRef.current += 1;
+    currentAuthAccountRef.current = null;
     clearApiCache();
     if (DEMO_ADMIN) localStorage.removeItem(DEMO_SESSION_KEY);
-    try { await authApi.logout(); } catch { /* cookie may already be gone */ }
+    try { await authApi.logout(); } catch { /* local sign-out must still work offline */ }
+    if (isAdminPwaRuntime()) {
+      await clearOfflineAccount().catch(() => {});
+      setActiveOfflineUser(null);
+    }
     clearApiCache();
-    setState({ status: 'guest', user: null, permissions: null, mustChangePassword: false });
+    setState({ status: 'guest', user: null, permissions: null, mustChangePassword: false, isOffline: false });
   }, []);
 
   const value = useMemo(() => ({

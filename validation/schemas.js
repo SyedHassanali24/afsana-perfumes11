@@ -211,7 +211,7 @@ const poCreate = z.object({ supplierId: objectId, items: poItems, expectedDate: 
 const poPatch = z.object({ supplierId: objectId, items: poItems, expectedDate: z.coerce.date().nullable() }).partial();
 const poReceive = z.object({ items: z.array(z.object({ variantId: objectId, quantity: z.number().int().min(1).max(100000) })).min(1).max(50), confirmPassword });
 const poQuery = z.object({ q: z.string().trim().max(40).optional(), status: z.enum(['Draft', 'Ordered', 'Partially Received', 'Received', 'Cancelled']).optional(), supplierId: objectId.optional(), ...paging });
-const thresholdBody = z.object({ lowStockThreshold: z.number().int().min(0).max(100000) });
+const thresholdBody = z.object({ lowStockThreshold: z.number().int().min(0).max(100000), expectedUpdatedAt: z.coerce.date().optional() });
 
 // ---------- Phase 7: returns & refunds ----------
 const returnLines = z.array(z.object({ orderItemId: objectId, quantity: z.number().int().min(1).max(20) })).min(1, 'Choose at least one item').max(30);
