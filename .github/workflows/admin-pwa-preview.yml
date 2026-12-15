@@ -80,13 +80,16 @@ jobs:
           echo "::add-mask::$MONGODB_PREVIEW_URI"
           ./node_modules/.bin/wrangler preview --config cloudflare/wrangler.toml --name afsana-admin-pwa-verification --var "JWT_SECRET:$PREVIEW_JWT_SECRET" --var "MONGODB_PREVIEW_URI:$MONGODB_PREVIEW_URI" 2>&1 | tee "$LOG_FILE"
           unset PREVIEW_JWT_SECRET MONGODB_PREVIEW_URI
+          PREVIEW_URL="$(awk -F': ' '/Preview URL:/ { print $2 }' "$LOG_FILE" | tail -n 1 | tr -d '\r')"
           UNIQUE_URL="$(awk -F': ' '/Unique Deployment URL:/ { print $2 }' "$LOG_FILE" | tail -n 1 | tr -d '\r')"
-          if [ -z "$UNIQUE_URL" ]; then
-            echo "::error::Could not identify Wrangler's unique Admin PWA Preview URL."
+          if [ -z "$PREVIEW_URL" ] || [ -z "$UNIQUE_URL" ]; then
+            echo "::error::Could not identify Wrangler's stable Preview URL and unique deployment URL."
             exit 1
           fi
-          echo "preview_url=$UNIQUE_URL" >> "$GITHUB_OUTPUT"
-          echo "Created isolated Admin PWA Preview: $UNIQUE_URL"
+          echo "preview_url=$PREVIEW_URL" >> "$GITHUB_OUTPUT"
+          echo "deployment_url=$UNIQUE_URL" >> "$GITHUB_OUTPUT"
+          echo "Stable Admin PWA Preview URL: $PREVIEW_URL"
+          echo "Unique Admin PWA deployment URL (diagnostics only): $UNIQUE_URL"
 
       - name: Verify preview is connected only to the staging database
         env:
