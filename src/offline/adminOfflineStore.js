@@ -25,6 +25,7 @@ export function isOfflineCacheablePath(pathname) {
   return path === "/products/admin/list" ||
     path === "/products/admin/categories" ||
     /^\/products\/admin\/[a-f0-9]{24}$/i.test(path) ||
+    /^\/taxonomy\/(categories|collections|brands|fragrance-families)$/.test(path) ||
     path === "/inventory" ||
     path === "/inventory/summary";
 }
@@ -34,7 +35,32 @@ export function isOfflineCacheablePath(pathname) {
 // the exact fields the existing form mapper needs to render a read-only view.
 function offlineReadProjection(pathname, data) {
   const path = String(pathname || "").split("?")[0];
-  if (!/^\/products\/admin\/[a-f0-9]{24}$/i.test(path) || !data || typeof data !== "object") return data;
+  if (!data || typeof data !== "object") return data;
+
+  const taxonomyMatch = path.match(/^\/taxonomy\/(categories|collections|brands|fragrance-families)$/);
+  if (taxonomyMatch && Array.isArray(data.items)) {
+    const pagination = data.pagination && typeof data.pagination === "object" ? data.pagination : {};
+    return {
+      ...(data.success === undefined ? {} : { success: data.success }),
+      items: data.items.map((item) => ({
+        id: String(item?.id || item?._id || ""),
+        name: String(item?.name || ""),
+        slug: String(item?.slug || ""),
+        parentId: item?.parentId ? String(item.parentId) : null,
+        productCount: Math.max(0, Number(item?.productCount) || 0),
+        sortOrder: Number(item?.sortOrder) || 0,
+        isActive: item?.isActive === true,
+      })),
+      ...(data.pagination ? { pagination: {
+        total: Math.max(0, Number(pagination.total) || 0),
+        page: Math.max(1, Number(pagination.page) || 1),
+        limit: Math.max(1, Number(pagination.limit) || 1),
+        pages: Math.max(1, Number(pagination.pages) || 1),
+      } } : {}),
+    };
+  }
+
+  if (!/^\/products\/admin\/[a-f0-9]{24}$/i.test(path)) return data;
 
   const product = data.product && typeof data.product === "object" ? data.product : {};
   const content = product.content && typeof product.content === "object" ? product.content : {};
