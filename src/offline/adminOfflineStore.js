@@ -24,8 +24,63 @@ export function isOfflineCacheablePath(pathname) {
   const path = String(pathname || "").split("?")[0];
   return path === "/products/admin/list" ||
     path === "/products/admin/categories" ||
+    /^\/products\/admin\/[a-f0-9]{24}$/i.test(path) ||
     path === "/inventory" ||
     path === "/inventory/summary";
+}
+
+// Product edit-detail reads are useful offline, but the raw Admin API also
+// contains costPrice, creator IDs and internal catalog metadata. Persist only
+// the exact fields the existing form mapper needs to render a read-only view.
+function offlineReadProjection(pathname, data) {
+  const path = String(pathname || "").split("?")[0];
+  if (!/^\/products\/admin\/[a-f0-9]{24}$/i.test(path) || !data || typeof data !== "object") return data;
+
+  const product = data.product && typeof data.product === "object" ? data.product : {};
+  const content = product.content && typeof product.content === "object" ? product.content : {};
+  const fragrance = product.fragrance && typeof product.fragrance === "object" ? product.fragrance : {};
+  const notes = product.notes && typeof product.notes === "object" ? product.notes : {};
+  return {
+    ...(data.success === undefined ? {} : { success: data.success }),
+    product: {
+      name: String(product.name || ""),
+      sku: String(product.sku || ""),
+      categoryId: product.categoryId || "",
+      brandId: product.brandId || "",
+      status: String(product.status || "Draft"),
+      content: { shortDescription: String(content.shortDescription || "") },
+      fragrance: {
+        ...(fragrance.familyId ? { familyId: fragrance.familyId } : {}),
+        gender: String(fragrance.gender || ""),
+        concentration: String(fragrance.concentration || ""),
+      },
+      notes: {
+        top: Array.isArray(notes.top) ? notes.top.map(String) : [],
+        heart: Array.isArray(notes.heart) ? notes.heart.map(String) : [],
+        base: Array.isArray(notes.base) ? notes.base.map(String) : [],
+      },
+      collectionIds: Array.isArray(product.collectionIds) ? product.collectionIds : [],
+      media: Array.isArray(product.media) ? product.media.map((item) => ({
+        url: String(item?.url || ""),
+        alt: String(item?.alt || ""),
+        kind: String(item?.kind || "gallery"),
+        sortOrder: Number(item?.sortOrder || 0),
+      })) : [],
+    },
+    variants: Array.isArray(data.variants) ? data.variants.map((variant) => ({
+      _id: variant?._id,
+      label: String(variant?.label || ""),
+      sizeMl: Number(variant?.sizeMl || 0),
+      sku: String(variant?.sku || ""),
+      barcode: String(variant?.barcode || ""),
+      price: Number(variant?.price || 0),
+      salePrice: Number(variant?.salePrice || 0),
+      stock: {
+        current: Number(variant?.stock?.current || 0),
+        reserved: Number(variant?.stock?.reserved || 0),
+      },
+    })) : [],
+  };
 }
 
 export function setActiveOfflineUser(accountId) {
@@ -363,8 +418,9 @@ export async function loadOfflineAuthSnapshot() {
 
 export async function saveOfflineReadSnapshot(cacheKey, pathname, data) {
   if (!isAdminPwaRuntime() || !activeAccountId || !isOfflineCacheablePath(pathname)) return false;
+  const snapshotData = offlineReadProjection(pathname, data);
   let serialized;
-  try { serialized = JSON.stringify(data); } catch { return false; }
+  try { serialized = JSON.stringify(snapshotData); } catch { return false; }
   if (serialized.length > 1_000_000) return false;
 
   const key = activeAccountId + "|" + String(cacheKey);
@@ -372,7 +428,7 @@ export async function saveOfflineReadSnapshot(cacheKey, pathname, data) {
     key,
     accountId: activeAccountId,
     pathname: String(pathname),
-    data,
+    data: snapshotData,
     fetchedAt: Date.now(),
   };
   await writeRecord(SNAPSHOT_STORE, record);
