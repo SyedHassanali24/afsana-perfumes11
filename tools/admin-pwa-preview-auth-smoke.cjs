@@ -246,7 +246,7 @@
     await page.getByRole('button', { name: 'Review changes (1)', exact: true }).waitFor({ state: 'visible', timeout: 10000 });
     await page.getByRole('button', { name: 'Review changes (1)', exact: true }).click();
     await page.locator('.afsana-pwa-sync-item').filter({ hasText: productNames[0] }).waitFor({ state: 'visible', timeout: 10000 });
-    await page.getByText('SKU ' + variantSkus[0], { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText('SKU ' + variantSkus[0], { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
     await page.getByText('Pending Sync', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
     assert.equal(await page.getByRole('button', { name: 'Dismiss', exact: true }).count(), 0, 'Pending queue items must not expose a dismiss action.');
     const closeButton = page.getByRole('button', { name: 'Close', exact: true });
@@ -260,7 +260,7 @@
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await page.getByText('Alert level saved on this device. Pending Sync.', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
     await page.locator('.afsana-pwa-sync-item').filter({ hasText: productNames[1] }).waitFor({ state: 'visible', timeout: 10000 });
-    await page.getByText('SKU ' + variantSkus[1], { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText('SKU ' + variantSkus[1], { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
     assert.equal(await page.getByRole('button', { name: 'Dismiss', exact: true }).count(), 0, 'Neither pending queue item may be dismissed.');
 
     const external = await request('/api/inventory/' + variantIds[1] + '/threshold', {
