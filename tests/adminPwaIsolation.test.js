@@ -83,6 +83,8 @@ test("offline catalog taxonomy snapshots contain only table fields and setup is 
   assert.match(tab, /window\.addEventListener\("offline"/);
   assert.match(tab, /Reconnect to delete catalog entries/);
   assert.match(tab, /setDrawer\(\{ open: false, item: null \}\)/);
+  assert.ok(tab.includes("disabled={!online} onChange={(e) => { setSearch(search);"), "Catalog search must not accept offline changes.");
+  assert.ok(tab.includes("pagination={online && pg &&"), "Uncached catalog pages must not be offered offline.");
 });
 
 test("offline fallback is account-scoped and unsupported writes remain read-only", async () => {
