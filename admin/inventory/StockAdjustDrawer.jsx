@@ -48,7 +48,11 @@ export default function StockAdjustDrawer({ open, item, onClose, onDone }) {
     const t = Number(threshold);
     if (!Number.isInteger(t) || t < 0) return setError("Alert level must be a whole number, 0 or more.");
     try {
-      const result = await inventoryApi.setThreshold(item.variantId, t, { expectedUpdatedAt: item.updatedAt });
+      const result = await inventoryApi.setThreshold(item.variantId, t, {
+        expectedUpdatedAt: item.updatedAt,
+        itemLabel: `${item.productName} · ${item.label}`,
+        sku: item.sku,
+      });
       if (result?.queued) {
         setNote("Alert level saved on this device. Pending Sync.");
         return;
