@@ -13,8 +13,10 @@
   const baseUrl = String(process.env.PREVIEW_URL || '').replace(/\/$/, '');
   const mongoUri = process.env.MONGODB_URI;
   const database = process.env.MONGODB_DB_NAME || '';
-  if (!/^https:\/\/[a-f0-9]{8}-afsana-perfumes11\.eastwala12\.workers\.dev$/i.test(baseUrl)) {
-    throw new Error('Refusing authenticated Admin PWA test outside a unique AFSANA Preview Worker.');
+  const isUniquePreviewDeployment = /^https:\/\/[a-f0-9]{8}-afsana-perfumes11\.eastwala12\.workers\.dev$/i.test(baseUrl);
+  const isStableBranchPreview = /^https:\/\/afsana-admin-pwa-verification-afsana-perfumes11\.eastwala12\.workers\.dev$/i.test(baseUrl);
+  if (!isUniquePreviewDeployment && !isStableBranchPreview) {
+    throw new Error('Refusing authenticated Admin PWA test outside the exact AFSANA isolated Preview hostname.');
   }
   if (!mongoUri) throw new Error('MONGODB_URI is required for the isolated Admin PWA test.');
   if (database !== 'afsana_preview_employee_ops') {
