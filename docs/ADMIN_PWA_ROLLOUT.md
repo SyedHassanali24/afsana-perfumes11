@@ -29,6 +29,7 @@
 - **The only supported offline business edit is Inventory → Low-stock alert level.** It is saved locally with the staff account, inventory variant, original `updatedAt` version and a unique idempotency key. The queue stores no password, token, session cookie or re-authentication value.
 - On reconnection, the PWA submits this one mutation to the existing inventory endpoint. The server verifies the existing `inventory.edit` permission, checks the exact version, commits the threshold change and audit log in the same MongoDB transaction, and uses the existing idempotency record to replay a result safely after network interruption.
 - A newer server version is reported as **Conflict**; the queued edit does not overwrite that newer value. Other rejected requests are marked **Failed**. The PWA displays **Pending Sync**, **Syncing**, **Synced**, **Conflict** and **Failed** states.
+- The PWA's sync-review panel lists recent queue items by product/size and SKU, alert level, state and any failure/conflict explanation. It links back to Inventory. Only terminal records (**Synced**, **Conflict**, **Failed**) can be dismissed from this device; Pending and Syncing entries cannot be deleted from the panel.
 - Stock quantity adjustments, product details/prices, orders, customer data, CMS, finance, staff, messages and every other mutation remain online-only. Their offline requests are blocked and never queued.
 - The storefront does not use the offline store or queue; its existing service-worker rule still excludes `/api/*`. Existing `/admin/` calls still use their pre-existing unversioned threshold path and are not enrolled in the PWA queue.
 
@@ -44,8 +45,10 @@ IndexedDB is local browser storage and is not application-level encrypted. Offli
 Passwords, OTPs, reauthentication inputs, session cookies, tokens and secret values must never be written to IndexedDB or an offline queue.
 ## Build and test
 
-The isolated CI workflow runs syntax checks, the existing unit suite, and a production Vite build. It verifies that the dedicated PWA HTML, manifest and Service Worker are emitted. It does not have Cloudflare credentials and cannot deploy production.
+The general and Admin PWA CI workflows run syntax checks, the unit suite, and production Vite builds. The Admin PWA CI verifies the dedicated PWA HTML, manifest and Service Worker outputs.
+
+The isolated Preview workflow deploys a unique Worker URL with `afsana_preview_employee_ops` only. It verifies that protected admin APIs require a session, signs in a disposable staging Owner, exercises an offline threshold edit through reconnect, verifies an intentional stale-version conflict does not overwrite the server value, and checks a full offline reload. A separate browser run checks desktop and mobile app shell, manifest, Service Worker scope and offline navigation. The preview workflow fails closed if the staging database is unavailable or misidentified.
 
 ## Release rule
 
-Do not merge or deploy this branch as a fully offline-capable application. First test the separate PWA URL in an isolated preview, then verify the guarded low-stock alert sync in an authenticated staging session before expanding the allowlist. The storefront and existing admin remain unchanged unless a separate, reviewed change explicitly authorizes otherwise.
+The current limited offline phase has passed authenticated staging Preview checks. This branch is still a Draft and must not be treated as a fully offline-capable application. Do not merge or deploy without a separate review and explicit rollout decision. The storefront and existing admin remain unchanged unless a separate, reviewed change explicitly authorizes otherwise.
