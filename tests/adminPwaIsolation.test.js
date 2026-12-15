@@ -50,6 +50,9 @@ test("offline snapshots are narrowly scoped to catalogue and inventory GET route
   const store = await read("src/offline/adminOfflineStore.js");
   assert.match(store, /path === "\/products\/admin\/list"/);
   assert.match(store, /path === "\/products\/admin\/categories"/);
+  assert.match(store, /products\\\/admin\\\//);
+  assert.match(store, /offlineReadProjection/);
+  assert.match(store, /costPrice/);
   assert.match(store, /path === "\/inventory"/);
   assert.match(store, /path === "\/inventory\/summary"/);
   assert.match(store, /AUTH_MAX_AGE_MS = 12 \* 60 \* 60 \* 1000/);
@@ -77,6 +80,10 @@ test("offline fallback is account-scoped and unsupported writes remain read-only
   assert.match(hook, /window\.location\.pathname\.startsWith\("\/admin-app\/"\)/);
   assert.match(hook, /window\.addEventListener\("online", run\)/);
   assert.match(app, /Read-only offline cache/);
+  const productDrawer = await read("admin/products/ProductFormDrawer.jsx");
+  assert.match(productDrawer, /Offline read-only: saved product details are available on this device/);
+  assert.match(productDrawer, /disabled=\{!online\}/);
+  assert.match(productDrawer, /disabled=\{busy \|\| loading \|\| !online\}/);
 });
 
 test("the only queued offline mutation is a versioned inventory alert-level edit", async () => {
