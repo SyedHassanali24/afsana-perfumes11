@@ -8,6 +8,7 @@ on:
       - "admin-app/**"
       - "src/admin-app/**"
       - "src/offline/**"
+      - "admin/catalog/**"
       - "src/services/api.js"
       - "src/services/index.js"
       - "src/offline/adminOfflineSync.js"
