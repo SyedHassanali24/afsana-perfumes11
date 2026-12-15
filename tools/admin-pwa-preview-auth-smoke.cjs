@@ -26,6 +26,10 @@
   const ownerEmail = ownerUsername + '@example.invalid';
   const ownerPassword = 'Preview-PWA-' + crypto.randomBytes(18).toString('base64url') + '9A';
   const deviceId = 'preview-pwa-device-' + crypto.randomBytes(24).toString('hex');
+  const secondUsername = 'preview.pwa.second.' + suffix;
+  const secondEmail = secondUsername + '@example.invalid';
+  const secondPassword = 'Preview-PWA-Second-' + crypto.randomBytes(18).toString('base64url') + '9B';
+  const secondDeviceId = 'preview-pwa-second-device-' + crypto.randomBytes(24).toString('hex');
   const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
   const productPrefix = 'AFSANA Admin PWA Preview ' + suffix;
   const productNames = [productPrefix + ' A', productPrefix + ' B'];
@@ -36,6 +40,8 @@
   let categoryId;
   let ownerUserId;
   let ownerStaffId;
+  let secondUserId;
+  let secondStaffId;
   let cookie = '';
   let browser;
 
@@ -97,6 +103,35 @@
     }, { accountId: String(accountId), productId: String(productId) });
   }
 
+  async function readOfflineState(page) {
+    return page.evaluate(async () => {
+      const db = await new Promise((resolve, reject) => {
+        const open = indexedDB.open('afsana-admin-offline-v1', 2);
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error || new Error('Could not open Admin PWA offline store.'));
+      });
+      try {
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(['meta', 'snapshots', 'outbox'], 'readonly');
+          const auth = tx.objectStore('meta').get('last-auth');
+          const snapshots = tx.objectStore('snapshots').getAll();
+          const outbox = tx.objectStore('outbox').getAll();
+          let authRecord = null;
+          let snapshotRecords = [];
+          let outboxRecords = [];
+          auth.onsuccess = () => { authRecord = auth.result || null; };
+          snapshots.onsuccess = () => { snapshotRecords = (snapshots.result || []).map((item) => ({ accountId: item.accountId, pathname: item.pathname, key: item.key })); };
+          outbox.onsuccess = () => { outboxRecords = (outbox.result || []).map((item) => ({ accountId: item.accountId, status: item.status, key: item.key })); };
+          tx.oncomplete = () => resolve({ auth: authRecord ? { accountId: authRecord.accountId, invalidated: !!authRecord.invalidated } : null, snapshots: snapshotRecords, outbox: outboxRecords });
+          tx.onerror = () => reject(tx.error || new Error('Could not read Admin PWA account storage.'));
+          tx.onabort = () => reject(tx.error || new Error('Admin PWA account storage read was aborted.'));
+        });
+      } finally {
+        db.close();
+      }
+    });
+  }
+
   async function readTaxonomySnapshot(page, accountId, itemName) {
     return page.evaluate(async ({ accountId: id, name }) => {
       const db = await new Promise((resolve, reject) => {
@@ -140,6 +175,16 @@
     }
     if (ownerStaffId) {
       await models.Staff.updateOne({ _id: ownerStaffId }, { $set: { status: 'Disabled' } }).catch(() => {});
+    }
+    if (secondUserId) {
+      await models.Session.deleteMany({ userId: secondUserId }).catch(() => {});
+      await models.User.updateOne(
+        { _id: secondUserId },
+        { $set: { status: 'Disabled', trustedDevices: [] }, $inc: { authVersion: 1 } },
+      ).catch(() => {});
+    }
+    if (secondStaffId) {
+      await models.Staff.updateOne({ _id: secondStaffId }, { $set: { status: 'Disabled' } }).catch(() => {});
     }
   }
 
@@ -489,6 +534,120 @@
     assert.equal(pageErrors.length, 0, 'Authenticated Admin PWA must not produce uncaught browser errors.');
 
     await page.screenshot({ path: 'artifacts/admin-pwa-authenticated-inventory-offline.png', fullPage: true });
+
+    // Switch to a second disposable staging Owner through the real login flow.
+    // Successful authentication must remove the previous staff account's local
+    // snapshots and resolved outbox records before the new identity is stored.
+    const secondOwner = await models.User.create({
+      kind: 'staff',
+      email: secondEmail,
+      username: secondUsername,
+      passwordHash: await bcrypt.hash(secondPassword, 12),
+      status: 'Active',
+      mustChangePassword: false,
+      storeId: 'main',
+      trustedDevices: [{
+        tokenHash: sha256(secondDeviceId),
+        label: 'Disposable second Admin PWA Preview browser',
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      }],
+    });
+    secondUserId = secondOwner._id;
+    const secondStaff = await models.Staff.create({
+      userId: secondUserId,
+      name: 'AFSANA Preview Admin PWA Second Owner',
+      roleId: ownerRole._id,
+      status: 'Active',
+      workingHours: { enabled: false },
+      storeId: 'main',
+    });
+    secondStaffId = secondStaff._id;
+
+    const secondLogin = await request('/api/auth/login', {
+      method: 'POST',
+      body: {
+        email: secondUsername,
+        password: secondPassword,
+        deviceId: secondDeviceId,
+        turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX',
+      },
+    });
+    assert.equal(secondLogin.status, 200, 'Second disposable staging Owner login must succeed.');
+    assert.equal(secondLogin.data?.requiresTwoFactor, undefined, 'Second preview device must be trusted.');
+    cookie = (secondLogin.headers.get('set-cookie') || '').split(';')[0];
+    assert.match(cookie, /^afsana_staff=/, 'Second Owner login must issue the existing staff session cookie.');
+    const secondMe = await request('/api/auth/me');
+    assert.equal(secondMe.status, 200, 'Second authenticated /api/auth/me must succeed.');
+    const secondAccountId = String(secondMe.data.user.id || secondUserId);
+    assert.notEqual(secondAccountId, accountId, 'The second disposable Owner must have a different account ID.');
+
+    await context.addCookies([{
+      name: 'afsana_staff',
+      value: cookie.slice('afsana_staff='.length),
+      url: baseUrl,
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Lax',
+    }]);
+    await context.setOffline(false);
+    await page.goto(baseUrl + '/admin-app/#/admin/inventory', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.getByRole('heading', { name: 'Inventory', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await page.waitForFunction(
+      (expected) => document.querySelector('.admin-profile-name')?.textContent?.trim() === expected,
+      'AFSANA Preview Admin PWA Second Owner',
+      { timeout: 20000 },
+    );
+
+    let switchedStorage = null;
+    const switchDeadline = Date.now() + 10000;
+    while (Date.now() < switchDeadline) {
+      switchedStorage = await readOfflineState(page);
+      const oldSnapshots = switchedStorage.snapshots.filter((item) => item.accountId === accountId);
+      const oldOutbox = switchedStorage.outbox.filter((item) => item.accountId === accountId);
+      if (!oldSnapshots.length && !oldOutbox.length && switchedStorage.auth?.accountId === secondAccountId) break;
+      await page.waitForTimeout(200);
+    }
+    assert.equal(switchedStorage.auth?.accountId, secondAccountId, 'Offline identity must now belong to the second Owner.');
+    assert.equal(switchedStorage.snapshots.filter((item) => item.accountId === accountId).length, 0, 'Account switching must remove all prior staff snapshots.');
+    assert.equal(switchedStorage.outbox.filter((item) => item.accountId === accountId).length, 0, 'Account switching must remove the prior staff outbox.');
+    assert.ok(switchedStorage.snapshots.some((item) => item.accountId === secondAccountId), 'The second Owner must have an independent inventory snapshot.');
+
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await page.waitForFunction(async (accountIdToRemove) => {
+      const open = indexedDB.open('afsana-admin-offline-v1', 2);
+      const db = await new Promise((resolve, reject) => {
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error || new Error('Could not open Admin PWA offline store.'));
+      });
+      try {
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(['meta', 'snapshots', 'outbox'], 'readonly');
+          const auth = tx.objectStore('meta').get('last-auth');
+          const snapshots = tx.objectStore('snapshots').getAll();
+          const outbox = tx.objectStore('outbox').getAll();
+          let authValue = null, snapshotValues = [], outboxValues = [];
+          auth.onsuccess = () => { authValue = auth.result || null; };
+          snapshots.onsuccess = () => { snapshotValues = snapshots.result || []; };
+          outbox.onsuccess = () => { outboxValues = outbox.result || []; };
+          tx.oncomplete = () => resolve(
+            !authValue &&
+            !snapshotValues.some((item) => item.accountId === accountIdToRemove) &&
+            !outboxValues.some((item) => item.accountId === accountIdToRemove)
+          );
+          tx.onerror = () => reject(tx.error || new Error('Could not verify sign-out cleanup.'));
+          tx.onabort = () => reject(tx.error || new Error('Sign-out cleanup verification was aborted.'));
+        });
+      } finally {
+        db.close();
+      }
+    }, secondAccountId, { timeout: 20000 });
+    const signedOutStorage = await readOfflineState(page);
+    assert.equal(signedOutStorage.auth, null, 'Sign out must remove the saved offline identity.');
+    assert.equal(signedOutStorage.snapshots.filter((item) => item.accountId === secondAccountId).length, 0, 'Sign out must remove the signed-in staff snapshots.');
+    assert.equal(signedOutStorage.outbox.filter((item) => item.accountId === secondAccountId).length, 0, 'Sign out must remove the signed-in staff queue.');
+    console.log('PASS: signing in as a second staff account deletes the previous account snapshots and outbox.');
+    console.log('PASS: explicit sign-out removes the current account identity, snapshots and outbox.');
+
     console.log('PASS: offline threshold edit synced once with idempotency and version checks.');
     console.log('PASS: stale concurrent edit was marked Conflict and did not overwrite the newer server value.');
     console.log('PASS: same staff identity and inventory view restore after a full offline PWA reload.');
