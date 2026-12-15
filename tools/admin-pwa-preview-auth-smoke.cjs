@@ -308,6 +308,7 @@
       if (!detailSnapshot) await page.waitForTimeout(200);
     }
     assert.ok(detailSnapshot, 'Authorized product detail must be saved as an account-scoped offline snapshot.');
+    assert.equal(detailSnapshot.data.product?.name, productNames[0], 'Cached detail must retain the product name needed by the read-only form.');
     assert.equal(detailSnapshot.data.variants[0]?.costPrice, undefined, 'Cached detail must never retain privileged variant costPrice.');
     assert.equal(detailSnapshot.data.product?.createdBy, undefined, 'Cached detail must not retain creator identity.');
     assert.equal(detailSnapshot.data.product?.seo, undefined, 'Cached detail must omit internal SEO metadata.');
@@ -347,7 +348,31 @@
     await page.getByRole('heading', { name: 'Products', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
     await page.getByRole('button', { name: 'Edit ' + productNames[0], exact: true }).click();
     await page.getByText('Offline read-only: saved product details are available on this device. Reconnect to edit, change prices or upload pictures.', { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
-    assert.equal(await page.getByLabel('Product name').inputValue(), productNames[0], 'Sanitized product detail must render after offline navigation.');
+    const productNameInput = page.getByLabel('Product name');
+    let offlineProductName = '';
+    const productNameDeadline = Date.now() + 10000;
+    while (Date.now() < productNameDeadline) {
+      offlineProductName = await productNameInput.inputValue().catch(() => '');
+      if (offlineProductName === productNames[0]) break;
+      await page.waitForTimeout(200);
+    }
+    if (offlineProductName !== productNames[0]) {
+      const diagnostic = await page.evaluate(() => ({
+        online: navigator.onLine,
+        alerts: Array.from(document.querySelectorAll('[role="alert"]')).map((node) => node.textContent?.trim()).filter(Boolean),
+        inputs: Array.from(document.querySelectorAll('input')).map((input) => ({ value: input.value, disabled: input.disabled, label: input.getAttribute('aria-label') || input.labels?.[0]?.textContent?.trim() || '' })).slice(0, 8),
+      }));
+      const saved = await readProductSnapshot(page, accountId, productIds[0]);
+      console.log('Offline product drawer diagnostics:', JSON.stringify({
+        navigatorOnline: diagnostic.online,
+        inputValue: offlineProductName,
+        snapshotProductName: saved?.data?.product?.name || null,
+        snapshotPath: saved?.pathname || null,
+        alerts: diagnostic.alerts,
+        inputs: diagnostic.inputs,
+      }));
+    }
+    assert.equal(offlineProductName, productNames[0], 'Sanitized product detail must render after offline navigation.');
     assert.equal(await page.getByLabel('Product name').isDisabled(), true, 'Product fields must be disabled offline.');
     assert.equal(await page.getByRole('button', { name: 'Save changes', exact: true }).isDisabled(), true, 'Product save must be disabled offline.');
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
