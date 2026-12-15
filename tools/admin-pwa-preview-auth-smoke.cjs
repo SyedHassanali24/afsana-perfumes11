@@ -228,7 +228,7 @@
     await page.getByLabel('Low-stock alert level').fill('7');
     await context.setOffline(true);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await page.getByRole('status').filter({ hasText: 'Pending Sync' }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText('Alert level saved on this device. Pending Sync.', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
     const closeButton = page.getByRole('button', { name: 'Close', exact: true });
     await closeButton.last().click();
 
@@ -238,7 +238,7 @@
     await rowB.getByRole('button', { name: 'Manage', exact: true }).click();
     await page.getByLabel('Low-stock alert level').fill('6');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await page.getByRole('status').filter({ hasText: 'Pending Sync' }).waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText('Alert level saved on this device. Pending Sync.', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
 
     const external = await request('/api/inventory/' + variantIds[1] + '/threshold', {
       method: 'PATCH',
