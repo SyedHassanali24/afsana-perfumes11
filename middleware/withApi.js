@@ -60,8 +60,13 @@ function createHandler(group, routes) {
         // Validate that exact hostname instead of the static preview SITE_URL.
         if (process.env.AFSANA_ENVIRONMENT !== 'preview') {
           try { if (siteUrl) hostname = new URL(siteUrl).hostname; } catch { /* invalid site URL will fail host validation */ }
-        } else if (!/^[a-f0-9]{8}-afsana-perfumes11\.eastwala12\.workers\.dev$/i.test(hostname)) {
-          throw new ApiError(403, 'TURNSTILE_HOST_INVALID', 'Security verification host is not allowed.');
+        } else {
+          const previewHostname = String(hostname || '').toLowerCase();
+          const isUniquePreviewHostname = /^[a-f0-9]{8}-afsana-perfumes11\.eastwala12\.workers\.dev$/.test(previewHostname);
+          const isStableAdminPreviewHostname = previewHostname === 'afsana-admin-pwa-verification-afsana-perfumes11.eastwala12.workers.dev';
+          if (!isUniquePreviewHostname && !isStableAdminPreviewHostname) {
+            throw new ApiError(403, 'TURNSTILE_HOST_INVALID', 'Security verification host is not allowed.');
+          }
         }
         await verifyTurnstile({ token: rawBody?.turnstileToken, action: route.turnstileAction, hostname, remoteIp: ip });
       }
