@@ -18,12 +18,15 @@
 - Existing API origin and same-origin HTTP-only session cookies reused.
 - Dedicated app install prompt and online/offline connection indicator.
 - Offline caching of the PWA app shell and its Vite-built JavaScript/CSS/font dependencies.
+- Account-scoped local snapshots of product list/categories, sanitized product details, inventory list and inventory summary. No authenticated API payloads are stored in CacheStorage.
 - A static-only Service Worker policy. API and authenticated business responses are never stored in CacheStorage.
 
 ### Included: limited offline reads and one guarded offline edit
 
 - After a successful online staff session, the PWA stores a minimal account identity and existing permission snapshot in IndexedDB for at most 12 hours.
-- The app caches only successful reads for the existing admin product list, product categories, inventory list and inventory summary endpoints. Query strings remain part of the snapshot key, so filtered pages do not overwrite each other.
+- The app caches successful reads for the existing Admin product list, product categories, inventory list and inventory summary endpoints. Query strings remain part of the snapshot key, so filtered pages do not overwrite each other.
+- The existing product detail endpoint (`/products/admin/:id`) is also available as a local read-only view after it has been opened online. Its cached response is a strict projection of the fields needed by the existing product form mapper: product name/SKU/status/category/brand, short description, fragrance family/gender/concentration, notes, collection IDs, media URLs and variant selling price/size/SKU/barcode/basic stock counts.
+- The product detail projection deliberately drops variant `costPrice`, creator IDs, SEO/tags/profile metadata, store IDs and other internal fields. When opened offline, the Product drawer shows an **Offline read-only** notice and disables all form fields, upload controls and saving. Product edits, price changes, variant changes and media uploads still require connectivity.
 - The snapshot key and queue are scoped to the staff account. A different account sign-in removes the prior account's cached snapshots and pending operations. Explicit logout and forced password change clear the local identity, snapshots and queue. A server 401/session expiry invalidates the local identity but preserves queued changes; the same staff member must authenticate online again before sync can resume.
 - Product/stock snapshots expire after 7 days. The UI reports the number of saved views and last snapshot time.
 - **The only supported offline business edit is Inventory → Low-stock alert level.** It is saved locally with the staff account, inventory variant, original `updatedAt` version and a unique idempotency key. The queue stores no password, token, session cookie or re-authentication value.
