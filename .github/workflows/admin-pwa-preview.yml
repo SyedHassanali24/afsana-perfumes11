@@ -9,6 +9,8 @@ on:
       - "admin-app/**"
       - "src/admin-app/**"
       - "src/offline/**"
+      - "admin/catalog/**"
+      - "tests/adminPwaIsolation.test.js"
       - "src/auth/AuthContext.jsx"
       - "src/services/api.js"
       - "src/services/index.js"
