@@ -341,6 +341,7 @@
     await page.getByRole('heading', { name: 'Catalog setup', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
     await page.getByText(categoryName, { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
     await page.getByText('Offline read-only: only previously saved catalog lists can be viewed. Reconnect to add, edit or delete entries.', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    assert.equal(await page.getByPlaceholder('Search categories…').isDisabled(), true, 'Catalog search must be disabled offline to avoid uncached queries.');
     assert.equal(await page.getByRole('button', { name: 'Add category', exact: true }).isDisabled(), true, 'Catalog create must be disabled offline.');
     assert.equal(await page.getByRole('button', { name: 'Edit ' + categoryName, exact: true }).isDisabled(), true, 'Catalog edit must be disabled offline.');
     assert.equal(await page.getByRole('button', { name: 'Delete ' + categoryName, exact: true }).isDisabled(), true, 'Catalog delete must be disabled offline.');
