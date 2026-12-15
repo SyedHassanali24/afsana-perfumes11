@@ -87,6 +87,24 @@ test("offline catalog taxonomy snapshots contain only table fields and setup is 
   assert.ok(tab.includes("pagination={online && pg &&"), "Uncached catalog pages must not be offered offline.");
 });
 
+test("staff account switching and sign-out clear prior offline identity, snapshots and queue", async () => {
+  const [store, auth, preview] = await Promise.all([
+    read("src/offline/adminOfflineStore.js"),
+    read("src/auth/AuthContext.jsx"),
+    read("tools/admin-pwa-preview-auth-smoke.cjs"),
+  ]);
+  assert.match(store, /previous\?\.accountId && previous\.accountId !== accountId/);
+  assert.match(store, /removeSnapshotsForAccount\(previous\.accountId\)/);
+  assert.match(store, /removeOutboxForAccount\(previous\.accountId\)/);
+  assert.match(store, /export async function clearOfflineAccount/);
+  assert.match(auth, /await clearOfflineAccount\(\)\.catch\(\(\) => \{\}\)/);
+  assert.match(preview, /secondUsername/);
+  assert.match(preview, /Account switching must remove all prior staff snapshots/);
+  assert.match(preview, /Account switching must remove the prior staff outbox/);
+  assert.match(preview, /Sign out must remove the saved offline identity/);
+  assert.match(preview, /signing in as a second staff account deletes the previous account snapshots and outbox/);
+});
+
 test("offline fallback is account-scoped and unsupported writes remain read-only", async () => {
   const [api, auth, hook, app] = await Promise.all([
     read("src/services/api.js"),
