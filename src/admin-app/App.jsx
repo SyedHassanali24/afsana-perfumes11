@@ -135,7 +135,7 @@ function AdminAppStatus() {
         {!online && (
           <small>
             {cacheStatus.entries > 0
-              ? `Read-only offline cache: ${cacheStatus.entries} product/stock views available.${cacheStatus.lastSavedAt ? ` Last fetched ${new Date(cacheStatus.lastSavedAt).toLocaleString()}.` : ""} Other modules need internet.`
+              ? `Read-only offline cache: ${cacheStatus.entries} saved Admin views available.${cacheStatus.lastSavedAt ? ` Last fetched ${new Date(cacheStatus.lastSavedAt).toLocaleString()}.` : ""} Other modules need internet.`
               : "No product or stock records have been synced to this device yet. Connect and open Products or Inventory once. Only low-stock alert levels can be saved offline."}
           </small>
         )}
