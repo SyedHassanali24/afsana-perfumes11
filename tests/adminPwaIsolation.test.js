@@ -158,3 +158,22 @@ test("the only queued offline mutation is a versioned inventory alert-level edit
   assert.ok(app.includes("Pending Sync"));
   assert.ok(app.includes("Conflict"));
 });
+
+test("offline product detail caches a safe projection and the existing editor becomes read-only", async () => {
+  const [store, drawer] = await Promise.all([
+    read("src/offline/adminOfflineStore.js"),
+    read("admin/products/ProductFormDrawer.jsx"),
+  ]);
+  assert.match(store, /\[a-f0-9\]\{24\}/);
+  const start = store.indexOf("function offlineReadProjection(");
+  const end = store.indexOf("export function setActiveOfflineUser", start);
+  assert.ok(start >= 0 && end > start, "Product detail projection must be present.");
+  const projection = store.slice(start, end);
+  assert.doesNotMatch(projection, /costPrice|createdBy|storeId|seo|tags|profile/);
+  assert.match(projection, /shortDescription/);
+  assert.match(projection, /collectionIds/);
+  assert.match(projection, /current: Number\(variant\?\.stock\?\.current/);
+  assert.match(drawer, /Offline read-only: saved product details are available on this device/);
+  assert.match(drawer, /<fieldset disabled=\{!online\}/);
+  assert.match(drawer, /disabled=\{busy \|\| loading \|\| !online\}/);
+});
