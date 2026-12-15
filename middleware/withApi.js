@@ -16,11 +16,13 @@ function allowedOrigin(origin, context, requestHost) {
   const origins = new Set(configuredOrigins());
   const siteUrl = process.env.SITE_URL || context?.site?.url;
   if (siteUrl) origins.add(String(siteUrl).replace(/\/$/, ''));
-  // A unique Wrangler Preview hostname is accepted only in the isolated Preview
-  // environment; production continues to use its explicit origin allowlist.
+  // Preview hostnames are accepted only in the isolated Preview environment;
+  // production continues to use its explicit origin allowlist.
   const previewHost = String(requestHost || '').toLowerCase();
-  if (process.env.AFSANA_ENVIRONMENT === 'preview' && /^[a-f0-9]{8}-afsana-perfumes11\.eastwala12\.workers\.dev$/.test(previewHost)) {
-    origins.add(`https://${previewHost}`);
+  const isUniquePreviewHost = /^[a-f0-9]{8}-afsana-perfumes11\.eastwala12\.workers\.dev$/.test(previewHost);
+  const isStableAdminPreviewHost = previewHost === 'afsana-admin-pwa-verification-afsana-perfumes11.eastwala12.workers.dev';
+  if (process.env.AFSANA_ENVIRONMENT === 'preview' && (isUniquePreviewHost || isStableAdminPreviewHost)) {
+    origins.add(\`https://\${previewHost}\`);
   }
   return origins.has(origin);
 }
@@ -56,8 +58,7 @@ function createHandler(group, routes) {
       if (route.turnstileAction) {
         const siteUrl = process.env.SITE_URL || context?.site?.url;
         let hostname = headers.host || '';
-        // Wrangler gives each Preview deployment a unique workers.dev hostname.
-        // Validate that exact hostname instead of the static preview SITE_URL.
+        // Validate a unique deployment hostname or this exact stable Admin branch Preview host.
         if (process.env.AFSANA_ENVIRONMENT !== 'preview') {
           try { if (siteUrl) hostname = new URL(siteUrl).hostname; } catch { /* invalid site URL will fail host validation */ }
         } else {
