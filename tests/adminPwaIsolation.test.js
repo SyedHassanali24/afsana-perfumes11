@@ -56,6 +56,8 @@ test("offline snapshots are narrowly scoped to catalogue and inventory GET route
   assert.match(store, /SNAPSHOT_MAX_AGE_MS = 7 \* 24 \* 60 \* 60 \* 1000/);
   assert.match(store, /afsana:offline-auth-saved/);
   assert.match(store, /clearOfflineAccount/);
+  assert.match(store, /getOfflineSyncRecords/);
+  assert.match(store, /dismissOfflineMutation/);
 });
 
 test("offline fallback is account-scoped and unsupported writes remain read-only", async () => {
@@ -95,6 +97,9 @@ test("the only queued offline mutation is a versioned inventory alert-level edit
   assert.ok(store.includes('kind: "inventory.threshold"'));
   assert.ok(store.includes("expectedUpdatedAt"));
   assert.ok(store.includes("idempotencyKey: key"));
+  assert.ok(store.includes("itemLabel"));
+  assert.ok(store.includes("sku: String(sku || \"\")"));
+  assert.ok(store.includes('["synced", "conflict", "failed"].includes(item.status)'));
   assert.ok(store.includes("MAX_PENDING_MUTATIONS_PER_ACCOUNT"));
   assert.ok(store.includes("An alert-level change for this item is already pending"));
   assert.ok(store.includes("afsana:offline-auth-saved"));
@@ -108,6 +113,8 @@ test("the only queued offline mutation is a versioned inventory alert-level edit
   assert.ok(api.includes("offlineSync = false"));
   assert.ok(api.includes("queueThreshold && !offlineSync"));
   assert.ok(api.includes("queueOfflineThreshold("));
+  assert.ok(api.includes("offlineLabel"));
+  assert.ok(api.includes("offlineSku"));
   assert.ok(api.includes("offlineSync = false"));
   assert.ok(api.includes("queueThreshold && !offlineSync"));
   assert.ok(api.includes("OFFLINE_READ_ONLY"));
@@ -134,6 +141,11 @@ test("the only queued offline mutation is a versioned inventory alert-level edit
   assert.ok(services.includes("offlineQueue: \'inventory.threshold\'"));
   assert.ok(drawer.includes("expectedUpdatedAt: item.updatedAt"));
   assert.ok(drawer.includes("Pending Sync"));
+  assert.ok(drawer.includes("itemLabel:"));
+  assert.ok(drawer.includes("sku: item.sku"));
+  assert.ok(app.includes("Review changes"));
+  assert.ok(app.includes("dismissOfflineMutation"));
+  assert.ok(app.includes("afsana-pwa-sync-details"));
   assert.ok(auth.includes("syncPendingOfflineMutations(accountId)"));
   assert.ok(auth.includes("invalidateOfflineAuthSnapshot"));
   assert.ok(app.includes("Pending Sync"));
