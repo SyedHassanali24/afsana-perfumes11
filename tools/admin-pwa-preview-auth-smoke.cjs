@@ -75,6 +75,27 @@
     }, String(accountId));
   }
 
+  async function readProductSnapshot(page, accountId, productId) {
+    return page.evaluate(async ({ accountId: id, productId: product }) => {
+      const db = await new Promise((resolve, reject) => {
+        const open = indexedDB.open('afsana-admin-offline-v1', 2);
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error || new Error('Could not open Admin PWA offline store.'));
+      });
+      try {
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction('snapshots', 'readonly');
+          const get = tx.objectStore('snapshots').get(id + '|/products/admin/' + product);
+          get.onsuccess = () => resolve(get.result || null);
+          get.onerror = () => reject(get.error || new Error('Could not read cached product details.'));
+          tx.onerror = () => reject(tx.error || new Error('Product detail snapshot read failed.'));
+        });
+      } finally {
+        db.close();
+      }
+    }, { accountId: String(accountId), productId: String(productId) });
+  }
+
   async function cleanup() {
     if (browser) await browser.close().catch(() => {});
     if (variantIds.length) {
@@ -163,6 +184,11 @@
         sku: 'PWA-PREVIEW-' + suffix + '-' + (index === 0 ? 'A' : 'B'),
         categoryId,
         status: 'Draft',
+        content: { shortDescription: 'Preview-only offline product detail.' },
+        fragrance: { gender: 'Unisex', concentration: 'Extrait' },
+        notes: { top: ['Bergamot'], heart: ['Rose'], base: ['Oud'] },
+        createdBy: ownerUserId,
+        seo: { title: 'Preview-only internal SEO title' },
         storeId: 'main',
       });
       productIds.push(product._id);
@@ -173,6 +199,7 @@
         label: 'Preview 50 ml',
         sizeMl: 50,
         price: 0,
+        costPrice: 1234,
         isActive: true,
         storeId: 'main',
       });
@@ -235,6 +262,46 @@
     await page.getByText(productNames[0], { exact: false }).waitFor({ state: 'visible', timeout: 20000 });
     await page.getByText(productNames[1], { exact: false }).waitFor({ state: 'visible', timeout: 20000 });
     console.log('PASS: disposable Owner session opens the real Admin PWA Inventory screen and reads authenticated staging data.');
+
+    // Product detail is an approved non-personal read, but its raw API response
+    // includes costPrice, creator IDs and additional internal metadata. Verify
+    // the browser persists only a minimal projection before testing offline view.
+    await page.goto(baseUrl + '/admin-app/#/admin/products', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.getByRole('heading', { name: 'Products', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await page.getByRole('button', { name: 'Edit ' + productNames[0], exact: true }).click();
+    await page.getByLabel('Product name').waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(await page.getByLabel('Product name').inputValue(), productNames[0], 'Online product detail must load into the existing drawer.');
+    let detailSnapshot = null;
+    const detailDeadline = Date.now() + 10000;
+    while (!detailSnapshot && Date.now() < detailDeadline) {
+      detailSnapshot = await readProductSnapshot(page, accountId, productIds[0]);
+      if (!detailSnapshot) await page.waitForTimeout(200);
+    }
+    assert.ok(detailSnapshot, 'Authorized product detail must be saved as an account-scoped offline snapshot.');
+    assert.equal(detailSnapshot.data.variants[0]?.costPrice, undefined, 'Cached detail must never retain privileged variant costPrice.');
+    assert.equal(detailSnapshot.data.product?.createdBy, undefined, 'Cached detail must not retain creator identity.');
+    assert.equal(detailSnapshot.data.product?.seo, undefined, 'Cached detail must omit internal SEO metadata.');
+    assert.equal(detailSnapshot.data.variants[0]?.stock?.storeId, undefined, 'Cached inventory projection must omit internal store identifiers.');
+    assert.equal(detailSnapshot.data.variants[0]?.price, 0, 'Cached detail should retain the displayed selling price.');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    await context.setOffline(true);
+    await page.goto(baseUrl + '/admin-app/#/admin/products', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.getByRole('heading', { name: 'Products', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await page.getByRole('button', { name: 'Edit ' + productNames[0], exact: true }).click();
+    await page.getByText('Offline read-only: saved product details are available on this device. Reconnect to edit, change prices or upload pictures.', { exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(await page.getByLabel('Product name').inputValue(), productNames[0], 'Sanitized product detail must render after offline navigation.');
+    assert.equal(await page.getByLabel('Product name').isDisabled(), true, 'Product fields must be disabled offline.');
+    assert.equal(await page.getByRole('button', { name: 'Save changes', exact: true }).isDisabled(), true, 'Product save must be disabled offline.');
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.goto(baseUrl + '/admin-app/#/admin/inventory', { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.getByRole('heading', { name: 'Inventory', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await page.getByText(productNames[0], { exact: false }).waitFor({ state: 'visible', timeout: 15000 });
+    await page.getByText(productNames[1], { exact: false }).waitFor({ state: 'visible', timeout: 15000 });
+    await context.setOffline(false);
+
+    console.log('PASS: product detail snapshot stores only the safe read-only projection; cost price and internal metadata are omitted.');
+    console.log('PASS: cached product details render offline with all editing controls disabled.');
 
     // Queue the first change while offline; it must later commit exactly once.
     const rowA = page.getByRole('row').filter({ hasText: productNames[0] });
