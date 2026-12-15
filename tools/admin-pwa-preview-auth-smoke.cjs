@@ -312,7 +312,7 @@
     await page.getByText('Conflict', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
     await page.getByText('The server value changed; this queued level was not applied. Check the current value in Inventory.', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
     const conflictQueueItem = page.locator('.afsana-pwa-sync-item').filter({ hasText: productNames[1] });
-    await conflictQueueItem.getByRole('button', { name: 'Inventory', exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    await conflictQueueItem.getByRole('link', { name: 'Inventory', exact: true }).waitFor({ state: 'visible', timeout: 10000 });
     await conflictQueueItem.getByRole('button', { name: 'Dismiss', exact: true }).waitFor({ state: 'visible', timeout: 10000 });
 
     const finalRead = await request('/api/inventory?q=' + encodeURIComponent(productPrefix) + '&limit=20');
