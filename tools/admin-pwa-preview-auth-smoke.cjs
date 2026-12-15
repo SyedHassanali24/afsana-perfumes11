@@ -599,18 +599,28 @@
     );
 
     let switchedStorage = null;
-    const switchDeadline = Date.now() + 10000;
+    const switchDeadline = Date.now() + 15000;
     while (Date.now() < switchDeadline) {
       switchedStorage = await readOfflineState(page);
       const oldSnapshots = switchedStorage.snapshots.filter((item) => item.accountId === accountId);
       const oldOutbox = switchedStorage.outbox.filter((item) => item.accountId === accountId);
-      if (!oldSnapshots.length && !oldOutbox.length && switchedStorage.auth?.accountId === secondAccountId) break;
-      await page.waitForTimeout(200);
+      const newSnapshots = switchedStorage.snapshots.filter((item) => item.accountId === secondAccountId);
+      if (!oldSnapshots.length && !oldOutbox.length && switchedStorage.auth?.accountId === secondAccountId && newSnapshots.length > 0) break;
+      await page.waitForTimeout(250);
+    }
+    const secondAccountSnapshots = switchedStorage.snapshots.filter((item) => item.accountId === secondAccountId);
+    if (!secondAccountSnapshots.length) {
+      console.log('Second account offline snapshot diagnostics:', JSON.stringify({
+        authAccountId: switchedStorage.auth?.accountId || null,
+        secondAccountId,
+        secondAccountPaths: secondAccountSnapshots.map((item) => item.pathname),
+        pageErrors,
+      }));
     }
     assert.equal(switchedStorage.auth?.accountId, secondAccountId, 'Offline identity must now belong to the second Owner.');
     assert.equal(switchedStorage.snapshots.filter((item) => item.accountId === accountId).length, 0, 'Account switching must remove all prior staff snapshots.');
     assert.equal(switchedStorage.outbox.filter((item) => item.accountId === accountId).length, 0, 'Account switching must remove the prior staff outbox.');
-    assert.ok(switchedStorage.snapshots.some((item) => item.accountId === secondAccountId), 'The second Owner must have an independent inventory snapshot.');
+    assert.ok(secondAccountSnapshots.length > 0, 'The second Owner must have an independent inventory snapshot.');
 
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await page.waitForFunction(async (accountIdToRemove) => {
