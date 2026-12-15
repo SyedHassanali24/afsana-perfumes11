@@ -118,7 +118,7 @@ async function removeOutboxForAccount(accountId) {
   });
 }
 
-export async function queueOfflineThreshold({ variantId, lowStockThreshold, expectedUpdatedAt, idempotencyKey } = {}) {
+export async function queueOfflineThreshold({ variantId, lowStockThreshold, expectedUpdatedAt, idempotencyKey, itemLabel, sku } = {}) {
   if (!isAdminPwaRuntime() || !activeAccountId) throw new Error("An active Admin PWA account is required for offline changes.");
   const id = String(variantId || "");
   const key = String(idempotencyKey || "");
@@ -148,6 +148,8 @@ export async function queueOfflineThreshold({ variantId, lowStockThreshold, expe
     kind: "inventory.threshold",
     variantId: id,
     lowStockThreshold,
+    itemLabel: String(itemLabel || "").trim().slice(0, 160),
+    sku: String(sku || "").trim().slice(0, 80),
     expectedUpdatedAt: new Date(version).toISOString(),
     idempotencyKey: key,
     status: "pending",
@@ -215,6 +217,54 @@ export async function getOfflineSyncSummary(accountId = activeAccountId) {
     if (item.status === "synced") summary.lastSyncedAt = Math.max(summary.lastSyncedAt || 0, Number(item.syncedAt || item.updatedAt || 0));
   }
   return summary;
+}
+
+export async function getOfflineSyncRecords(accountId = activeAccountId) {
+  if (!accountId) return [];
+  const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const records = (await readAllRecords(OUTBOX_STORE).catch(() => []))
+    .filter((item) => item.accountId === String(accountId) && Number(item.updatedAt || item.createdAt) >= cutoff)
+    .sort((a, b) => Number(b.updatedAt || b.createdAt) - Number(a.updatedAt || a.createdAt))
+    .slice(0, 20);
+  return records.map((item) => ({
+    key: item.key,
+    kind: item.kind,
+    variantId: item.variantId,
+    itemLabel: String(item.itemLabel || "").slice(0, 160),
+    sku: String(item.sku || "").slice(0, 80),
+    lowStockThreshold: item.lowStockThreshold,
+    status: item.status,
+    createdAt: Number(item.createdAt || 0),
+    updatedAt: Number(item.updatedAt || item.createdAt || 0),
+    syncedAt: Number(item.syncedAt || 0),
+    error: String(item.error || "").slice(0, 180),
+  }));
+}
+
+// Only terminal records can be removed from this device. Pending and Syncing
+// mutations remain protected from accidental deletion until the server resolves them.
+export async function dismissOfflineMutation(key) {
+  if (!activeAccountId || !key) return false;
+  const db = await openDatabase();
+  let removed = false;
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(OUTBOX_STORE, "readwrite");
+    const store = tx.objectStore(OUTBOX_STORE);
+    const request = store.get(String(key));
+    request.onsuccess = () => {
+      const item = request.result;
+      if (item && item.accountId === activeAccountId && ["synced", "conflict", "failed"].includes(item.status)) {
+        store.delete(item.key);
+        removed = true;
+      }
+    };
+    request.onerror = () => reject(request.error || new Error("Could not read the offline change."));
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error || new Error("Could not remove the offline change."));
+    tx.onabort = () => reject(tx.error || new Error("Offline change removal was aborted."));
+  });
+  if (removed) emitOfflineSyncChange();
+  return removed;
 }
 
 async function removeSnapshotsForAccount(accountId) {
