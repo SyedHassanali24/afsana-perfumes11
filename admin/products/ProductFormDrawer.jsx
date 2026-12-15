@@ -21,6 +21,18 @@ const Section = ({ title, children }) => <div className="space-y-3 border-t bord
 export default function ProductFormDrawer({ open, onClose, productId, options = NO_OPTIONS, canPrice, onSaved }) {
   const { can } = useAuth();
   const isEdit = Boolean(productId);
+  const [online, setOnline] = useState(() => typeof navigator === "undefined" ? true : navigator.onLine);
+
+  useEffect(() => {
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
   const [values, setValues] = useState(EMPTY_FORM);
   const [base, setBase] = useState({ content: {}, fragrance: {} });
   const [variants, setVariants] = useState([]);
@@ -57,6 +69,7 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const onPickFiles = async (e) => {
+    if (!online) { setUploadError("Reconnect to upload product pictures."); return; }
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     if (!files.length) return;
@@ -99,6 +112,7 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
 
   // Variant prices go first: a wrong password fails before anything is saved.
   const save = async (password) => {
+    if (!online) throw new Error("Product details are read-only offline. Reconnect to make changes.");
     if (!isEdit) { await productsApi.create(toCreatePayload(values)); return; }
     const priceChanges = changedVariants(variants);
     const priceIds = new Set(priceChanges.map((v) => v.id));
@@ -122,6 +136,7 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
   };
   const handleSubmit = async (e) => {
     e.preventDefault(); setTopError("");
+    if (!online) { setTopError("Product details are read-only offline. Reconnect to make changes."); return; }
     if (!validate()) return;
     if (isEdit && changedVariants(variants).length) { setAskPassword(true); return; }
     setBusy(true);
@@ -130,6 +145,7 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
 
   const addSize = async () => {
     setTopError("");
+    if (!online) { setTopError("Product details are read-only offline. Reconnect to make changes."); return; }
     const s = newSize;
     if (!(Number(s.sizeMl) > 0)) return setTopError("Enter the new size in ml.");
     if (s.price === "" || Number(s.price) < 0) return setTopError("Enter a price for the new size.");
@@ -142,10 +158,12 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
   return (
     <>
       <Drawer open={open} onClose={onClose} size="lg" title={isEdit ? "Edit product" : "Add product"}
-        footer={<><Button variant="secondary" onClick={onClose} type="button">Cancel</Button><Button type="submit" form="product-form" disabled={busy || loading}>{busy ? "Saving…" : isEdit ? "Save changes" : "Add product"}</Button></>}>
+        footer={<><Button variant="secondary" onClick={onClose} type="button">Cancel</Button><Button type="submit" form="product-form" disabled={busy || loading || !online}>{busy ? "Saving…" : isEdit ? "Save changes" : "Add product"}</Button></>}>
         {loading ? <p className="text-sm text-[#182308]-muted">Loading product…</p> : (
-          <form id="product-form" onSubmit={handleSubmit} className="space-y-4 pb-2">
-            {topError && <p role="alert" className="text-sm text-[#9b3f3f] bg-[#f7e7e5] rounded-sm px-3 py-2">{topError}</p>}
+          <form id="product-form" onSubmit={handleSubmit} className="pb-2">
+            {!online && isEdit && <p role="status" className="mb-4 rounded-sm bg-[#f3f1e9] px-3 py-2 text-xs text-[#5f654f]">Offline read-only: saved product details are available on this device. Reconnect to edit, change prices or upload pictures.</p>}
+            {topError && <p role="alert" className="mb-4 text-sm text-[#9b3f3f] bg-[#f7e7e5] rounded-sm px-3 py-2">{topError}</p>}
+            <fieldset disabled={!online} className="space-y-4 border-0 p-0 m-0 min-w-0">}
 
             <Field label="Product name" error={errors.name}><Input value={values.name} error={!!errors.name} onChange={setField("name")} placeholder="e.g. Oud Rihan" /></Field>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -250,6 +268,7 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
                 )}
               </Section>
             )}
+            </fieldset>
           </form>
         )}
       </Drawer>
@@ -257,7 +276,7 @@ export default function ProductFormDrawer({ open, onClose, productId, options = 
       <ConfirmPasswordModal open={askPassword} title="Confirm price change" message="Prices affect what customers pay. Enter your password to continue." confirmLabel="Save changes" onClose={() => setAskPassword(false)}
         onConfirm={async (pw) => { try { await save(pw); } catch (err) { if (err.code === "REAUTH_FAILED" || err.code === "REAUTH_REQUIRED") throw err; setAskPassword(false); fail(err); throw err; } onSaved(); }} />
       <ConfirmPasswordModal open={Boolean(delVariant)} danger title={`Delete the ${delVariant?.label || ""} size?`} message="It disappears from the store. Sizes with units reserved for open orders can't be deleted." confirmLabel="Delete size" onClose={() => setDelVariant(null)}
-        onConfirm={async (pw) => { await productsApi.removeVariant(productId, delVariant.id, pw); await refreshVariants(); }} />
+        onConfirm={async (pw) => { if (!online) { setDelVariant(null); setTopError("Product details are read-only offline. Reconnect to make changes."); return; } await productsApi.removeVariant(productId, delVariant.id, pw); await refreshVariants(); }} />
     </>
   );
 }
