@@ -98,6 +98,9 @@ test("staff account switching and sign-out clear prior offline identity, snapsho
   assert.match(store, /removeOutboxForAccount\(previous\.accountId\)/);
   assert.match(store, /export async function clearOfflineAccount/);
   assert.match(auth, /await clearOfflineAccount\(\)\.catch\(\(\) => \{\}\)/);
+  assert.match(auth, /authTransitionRef = useRef\(0\)/);
+  assert.match(auth, /currentAuthAccountRef = useRef\(null\)/);
+  assert.match(auth, /transition !== authTransitionRef\.current/);
   assert.match(preview, /secondUsername/);
   assert.match(preview, /Account switching must remove all prior staff snapshots/);
   assert.match(preview, /Account switching must remove the prior staff outbox/);
