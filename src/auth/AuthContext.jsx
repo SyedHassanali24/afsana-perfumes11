@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { authApi } from '../services';
 import { clearApiCache } from '../services/api';
 import { can as canFn } from './permissions';
-import { clearOfflineAccount, getActiveOfflineAccountId, invalidateOfflineAuthSnapshot, isAdminPwaRuntime, loadOfflineAuthSnapshot, saveOfflineAuthSnapshot, setActiveOfflineUser } from '../offline/adminOfflineStore';
+import { clearOfflineAccount, invalidateOfflineAuthSnapshot, isAdminPwaRuntime, loadOfflineAuthSnapshot, saveOfflineAuthSnapshot, setActiveOfflineUser } from '../offline/adminOfflineStore';
 import { syncPendingOfflineMutations } from '../offline/adminOfflineSync';
 
 const AuthContext = createContext(null);
@@ -32,6 +32,7 @@ export function AuthProvider({ children }) {
   const [state, setState] = useState({ status: 'loading', user: null, permissions: null, mustChangePassword: false, isOffline: false });
   // Prevent an older /auth/me request from restoring an identity after logout or account switch.
   const authTransitionRef = useRef(0);
+  const currentAuthAccountRef = useRef(null);
 
   const refresh = useCallback(async () => {
     const transition = authTransitionRef.current;
@@ -54,13 +55,14 @@ export function AuthProvider({ children }) {
           setActiveOfflineUser(accountId);
           await saveOfflineAuthSnapshot({ user, permissions, mustChangePassword: false }).catch(() => {});
           if (transition !== authTransitionRef.current) {
-            // If this stale refresh wrote after logout/switch, remove only its account's data.
-            if (getActiveOfflineAccountId() !== accountId) await clearOfflineAccount(accountId).catch(() => {});
+            // If this stale refresh wrote after logout/switch, remove its cache unless a newer refresh has authenticated the same account.
+            if (currentAuthAccountRef.current !== accountId) await clearOfflineAccount(accountId).catch(() => {});
             return;
           }
         }
       }
       if (transition !== authTransitionRef.current) return;
+      currentAuthAccountRef.current = mustChangePassword ? null : accountId;
       setState({ status: 'authed', user, permissions, mustChangePassword: !!mustChangePassword, isOffline: false });
       if (isAdminPwaRuntime() && !mustChangePassword && accountId) {
         void syncPendingOfflineMutations(accountId).catch(() => {});
@@ -71,6 +73,7 @@ export function AuthProvider({ children }) {
         const snapshot = await loadOfflineAuthSnapshot().catch(() => null);
         if (transition !== authTransitionRef.current) return;
         if (snapshot) {
+          currentAuthAccountRef.current = snapshot.accountId;
           setActiveOfflineUser(snapshot.accountId);
           setState({
             status: 'authed',
@@ -98,12 +101,14 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const onUnauthorized = () => {
       authTransitionRef.current += 1;
+      currentAuthAccountRef.current = null;
       clearApiCache();
       if (isAdminPwaRuntime()) void invalidateOfflineAuthSnapshot().finally(() => setActiveOfflineUser(null));
       setState({ status: 'guest', user: null, permissions: null, mustChangePassword: false, isOffline: false });
     };
     const onMustChange = () => {
       authTransitionRef.current += 1;
+      currentAuthAccountRef.current = null;
       if (isAdminPwaRuntime()) void clearOfflineAccount().finally(() => setActiveOfflineUser(null));
       setState((s) => ({ ...s, mustChangePassword: true, isOffline: false }));
     };
@@ -122,6 +127,7 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(async (email, password, turnstileToken) => {
     authTransitionRef.current += 1;
+    currentAuthAccountRef.current = null;
     clearApiCache();
     if (isAdminPwaRuntime()) {
       // Pause use of the previous local identity during sign-in, but retain its
@@ -142,6 +148,7 @@ export function AuthProvider({ children }) {
 
   const completeTwoFactor = useCallback(async (email, challengeId, otp, turnstileToken) => {
     authTransitionRef.current += 1;
+    currentAuthAccountRef.current = null;
     clearApiCache();
     await authApi.verifyLoginOtp(email, challengeId, otp, getStaffDeviceId(), turnstileToken);
     await refresh();
@@ -149,6 +156,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     authTransitionRef.current += 1;
+    currentAuthAccountRef.current = null;
     clearApiCache();
     if (DEMO_ADMIN) localStorage.removeItem(DEMO_SESSION_KEY);
     try { await authApi.logout(); } catch { /* local sign-out must still work offline */ }
