@@ -50,8 +50,8 @@ test("offline snapshots are narrowly scoped to catalogue and inventory GET route
   const store = await read("src/offline/adminOfflineStore.js");
   assert.match(store, /path === "\/products\/admin\/list"/);
   assert.match(store, /path === "\/products\/admin\/categories"/);
-  assert.match(store, /products\\\/admin\\\//);
-  assert.match(store, /offlineReadProjection/);
+  assert.ok(store.includes("[a-f0-9]{24}"));
+  assert.ok(store.includes("offlineReadProjection"));
   assert.match(store, /costPrice/);
   assert.match(store, /path === "\/inventory"/);
   assert.match(store, /path === "\/inventory\/summary"/);
