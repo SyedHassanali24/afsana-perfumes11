@@ -230,10 +230,12 @@ function TrafficTracker() {
       const reasonName = reason && typeof reason === 'object' ? reason.name : typeof reason;
       const reasonCode = reason && typeof reason === 'object' ? reason.code : '';
       const status = Number(reason && typeof reason === 'object' ? reason.status : NaN);
+      const apiPath = reason && typeof reason === 'object' ? String(reason.apiPath || '').slice(0, 180) : '';
       const errorType = `UnhandledRejection:${safeErrorToken(reasonName, 'Unknown')}${reasonCode ? `:${safeErrorToken(reasonCode, 'CODE')}` : ''}`.slice(0, 60);
       sendAnalyticsEvent('js_error', {
         errorType,
         errorMessage: 'Unhandled promise rejection.',
+        ...(apiPath ? { apiPath } : {}),
         ...(Number.isInteger(status) && status >= 100 && status <= 599 ? { status: String(status) } : {}),
       });
     };
