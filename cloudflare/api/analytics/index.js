@@ -37,6 +37,7 @@ const eventBody = z.object({
   value: z.number().min(0).max(100000000).optional(),
   errorType: z.string().trim().max(60).optional(),
   errorMessage: z.string().trim().max(180).optional(),
+  apiPath: z.string().trim().max(180).optional(),
   status: z.string().trim().max(40).optional(),
   orderValue: z.number().min(0).max(10000000).optional(),
   couponCode: z.string().trim().max(60).optional(),
@@ -51,6 +52,10 @@ const eventBody = z.object({
   isNoResults: z.boolean().optional().default(false),
 }).strict();
 const sourcesQuery = z.object({ days: z.coerce.number().int().min(7).max(90).default(30) });
+const eventBatchBody = z.object({
+  events: z.array(eventBody).min(1).max(10),
+}).strict();
+const eventRequestBody = z.union([eventBody, eventBatchBody]);
 
 
 function scopedInsights(data, access) {
@@ -116,11 +121,17 @@ const routes = [
       return { insights: scopedInsights(data, access) };
     } },
   // Anonymous pseudonymous analytics. Geo is injected at the Cloudflare edge; IP and precise coordinates are not saved.
-  { method: 'POST', path: '/events', public: true, body: eventBody, rateLimit: { limit: 180, windowMs: 60000 },
-    handler: ({ body, req }) => Traffic.recordEvent(body, {
-      country: req.headers['x-afsana-geo-country'], city: req.headers['x-afsana-geo-city'],
-      region: req.headers['x-afsana-geo-region'], continent: req.headers['x-afsana-geo-continent'],
-      timeZone: req.headers['x-afsana-geo-timezone'],
-    }, req.headers['user-agent'] || '') },
+  { method: 'POST', path: '/events', public: true, body: eventRequestBody, maxBodyBytes: 64000, rateLimit: { limit: 60, windowMs: 60000 },
+    handler: ({ body, req }) => {
+      const geo = {
+        country: req.headers['x-afsana-geo-country'], city: req.headers['x-afsana-geo-city'],
+        region: req.headers['x-afsana-geo-region'], continent: req.headers['x-afsana-geo-continent'],
+        timeZone: req.headers['x-afsana-geo-timezone'],
+      };
+      const userAgent = req.headers['user-agent'] || '';
+      return Array.isArray(body.events)
+        ? Traffic.recordEvents(body.events, geo, userAgent)
+        : Traffic.recordEvent(body, geo, userAgent);
+    } },
 ];
 exports.handler = createHandler('analytics', routes);
