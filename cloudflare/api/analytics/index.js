@@ -121,7 +121,7 @@ const routes = [
       return { insights: scopedInsights(data, access) };
     } },
   // Anonymous pseudonymous analytics. Geo is injected at the Cloudflare edge; IP and precise coordinates are not saved.
-  { method: 'POST', path: '/events', public: true, body: eventRequestBody, maxBodyBytes: 64000, rateLimit: { limit: 60, windowMs: 60000 },
+  { method: 'POST', path: '/events', public: true, body: eventRequestBody, maxBodyBytes: 64000, rateLimit: { limit: 180, windowMs: 60000 },
     handler: ({ body, req }) => {
       const geo = {
         country: req.headers['x-afsana-geo-country'], city: req.headers['x-afsana-geo-city'],
