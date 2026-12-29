@@ -63,7 +63,7 @@ async function listPublic(q) {
   if (q.minPrice !== undefined || q.maxPrice !== undefined) filter.priceFrom = { ...(q.minPrice !== undefined && { $gte: q.minPrice }), ...(q.maxPrice !== undefined && { $lte: q.maxPrice }) };
   let sort = { createdAt: -1 };
   if (q.sort === 'price_asc') sort = { priceFrom: 1 }; else if (q.sort === 'price_desc') sort = { priceFrom: -1 }; else if (q.sort === 'popular') sort = { ratingCount: -1 };
-  let projection = 'name slug priceFrom media tags ratingAvg ratingCount fragrance.gender categoryId';
+  let projection = 'name slug priceFrom media tags ratingAvg ratingCount fragrance.gender categoryId notes.top notes.heart notes.base';
   if (q.q) { filter.$text = { $search: q.q }; projection += ' score'; sort = { score: { $meta: 'textScore' } }; }
   const [rows, total] = await Promise.all([
     Product.find(filter, q.q ? { score: { $meta: 'textScore' }, ...Object.fromEntries(projection.split(' ').map((f) => [f, 1])) } : projection).sort(sort).skip(skip).limit(limit).lean(),
@@ -74,6 +74,11 @@ async function listPublic(q) {
     products: rows.map((p) => ({
       id: p._id, name: p.name, slug: p.slug, priceFrom: p.priceFrom, tags: p.tags, ratingAvg: p.ratingAvg, ratingCount: p.ratingCount,
       gender: p.fragrance && p.fragrance.gender, image: primaryDisplayImage(p.media),
+      notes: {
+        top: Array.isArray(p.notes?.top) ? p.notes.top : [],
+        heart: Array.isArray(p.notes?.heart) ? p.notes.heart : [],
+        base: Array.isArray(p.notes?.base) ? p.notes.base : [],
+      },
       inStock: ((stock.get(String(p._id)) || {}).available || 0) > 0,
     })),
     pagination: pageMeta(total, page, limit),
