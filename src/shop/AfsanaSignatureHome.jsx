@@ -13,6 +13,7 @@ import { Container } from './ui';
 import { JOURNAL_ARTICLES } from './journalArticles';
 import AfsanaStopwatch from './components/AfsanaStopwatch';
 import { sendAnalyticsEvent } from './trafficTracking';
+import { FRAGRANCE_NOTE_FAMILIES, getProductsForNoteFamily, getUniqueNotesForFamily } from './fragranceNoteFamilies';
 
 const img={
  hero:'https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=1440&q=74',
@@ -320,34 +321,111 @@ function MuseScene({ section, products = [] }) {
     </div>
   </section>;
 }
-function Product3DShowcase({ section, products=[] }) {
-  const c=section.config||{};
-  useEffect(()=>{if(!c.product3dModelUrl||customElements.get('model-viewer'))return;const existing=document.querySelector('script[data-afsana-model-viewer]');if(existing)return;const script=document.createElement('script');script.type='module';script.src='https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js';script.dataset.afsanaModelViewer='true';document.head.appendChild(script);},[c.product3dModelUrl]);
-  const requestedProduct=products.find(p=>c.productSlug && (p.slug===c.productSlug || p.id===c.productSlug));
-  const chosen=(requestedProduct && catalogImage(requestedProduct)) ? requestedProduct : catalogProductAt(products,0) || requestedProduct || products[0];
-  const media=[...(chosen?.media||[])].filter(x=>isCatalogueImageUrl(x?.url) && !['video','media360','model3d'].includes(String(x?.kind||'').toLowerCase())).slice(0,8);
-  const ownProductImage=catalogImage(chosen);
-  const frames=media.length?media:(ownProductImage?[{url:ownProductImage}]:[]);
-  const [frame,setFrame]=useState(0),[auto,setAuto]=useState(true);
-  const drag=useRef({active:false,x:0});
-  useEffect(()=>{if(!auto||frames.length<2)return;const id=window.setInterval(()=>setFrame(v=>(v+1)%frames.length),900);return()=>window.clearInterval(id)},[auto,frames.length]);
-  const startTurn=(event)=>{if(frames.length<2)return;setAuto(false);drag.current={active:true,x:event.clientX};event.currentTarget.setPointerCapture?.(event.pointerId);};
-  const moveTurn=(event)=>{if(!drag.current.active||frames.length<2)return;const delta=event.clientX-drag.current.x;const steps=Math.trunc(delta/22);if(!steps)return;drag.current.x+=steps*22;setFrame((current)=>(current-steps+frames.length)%frames.length);};
-  const endTurn=()=>{drag.current.active=false;};
-  return <section className="relative overflow-hidden bg-[#080a07] text-white py-20 sm:py-28">
-    <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_40%,rgba(163,197,233,.18),transparent_22%),radial-gradient(circle_at_25%_70%,rgba(123,0,58,.20),transparent_28%)]"/>
-    <div className="container-xl relative grid items-center gap-12 lg:grid-cols-[.85fr_1.15fr]">
-      <div><Eyebrow white>{c.eyebrow||'THE AFSANA OBJECT'}</Eyebrow><h2 className="!text-white mt-6 font-display text-5xl sm:text-7xl leading-[.9]">{section.title||chosen?.name||'The bottle in motion.'}</h2><p className="mt-6 max-w-xl text-sm leading-7 text-white/55">{c.body||'Explore the signature bottle through a cinematic multi-frame experience.'}</p>
-      {c.buttonText&&<Link to={c.buttonLink||'/shop'} className="mt-8 inline-flex bg-[#ffe500] px-7 py-4 text-[10px] font-semibold uppercase tracking-[.2em] text-[#080a07]">{c.buttonText} ↗</Link>}</div>
-      <div className="relative min-h-[500px] flex items-center justify-center">
-        <div className="absolute h-[360px] w-[360px] rounded-full bg-[#a3c5e9]/10 blur-3xl"/>
-        {c.product3dModelUrl ? <model-viewer src={c.product3dModelUrl} poster={ownProductImage || undefined} alt={chosen?.name || 'AFSANA 3D perfume bottle'} camera-controls auto-rotate shadow-intensity="1.1" exposure="1.05" environment-image="neutral" style={{width:'100%',height:'480px',background:'transparent','--poster-color':'transparent'}}/> : <div className="relative h-[440px] w-[330px] flex items-center justify-center cursor-grab active:cursor-grabbing select-none" style={{perspective:'1200px',touchAction:'pan-y'}} onPointerDown={startTurn} onPointerMove={moveTurn} onPointerUp={endTurn} onPointerCancel={endTurn} onLostPointerCapture={endTurn} aria-label="Drag left or right to rotate through the product gallery">
-          <div className="absolute inset-0 flex items-center justify-center" style={{transform:`rotateY(${frame* (360/Math.max(frames.length,1))}deg) rotateX(${Math.sin(frame)*3}deg)`,transformStyle:'preserve-3d',transition:'transform .7s cubic-bezier(.2,.8,.2,1)'}}>
-            {frames.length ? <img src={frames[frame]?.url} alt={chosen?.name||'AFSANA fragrance'} width="960" height="1200" loading="lazy" decoding="async" onError={(e)=>{e.currentTarget.style.display='none';}} className="max-h-[420px] max-w-[300px] object-contain drop-shadow-[0_45px_50px_rgba(0,0,0,.65)]"/> : <div className="grid h-[420px] w-[300px] place-items-center border border-white/15 bg-white/5 p-8 text-center"><div><b className="font-display text-3xl text-[#ffe500]">AFSANA</b><p className="mt-4 text-[9px] uppercase tracking-[.2em] text-white/55">Add a primary product photo in the live catalogue to enable the bottle showcase.</p></div></div>}
-          </div>
-        </div>}
-        <div className="absolute bottom-4 left-0 text-[8px] uppercase tracking-[.18em] text-white/45">Drag to rotate · {frames.length} gallery angles</div><button type="button" onClick={()=>setAuto(v=>!v)} className="absolute bottom-4 right-0 border border-white/15 bg-white/5 px-4 py-3 text-[9px] uppercase tracking-[.2em] hover:border-[#ffe500]">{auto?'Pause 360°':'Play 360°'}</button>
+function FragranceNoteDiscovery(){
+  const sectionRef=useRef(null);
+  const [catalogueNeeded,setCatalogueNeeded]=useState(false);
+  const [selectedFamily,setSelectedFamily]=useState(null);
+  useEffect(()=>{
+    const element=sectionRef.current;
+    if(!element)return undefined;
+    if(typeof IntersectionObserver==='undefined'){
+      setCatalogueNeeded(true);
+      return undefined;
+    }
+    const observer=new IntersectionObserver(([entry])=>{
+      if(entry.isIntersecting){
+        setCatalogueNeeded(true);
+        observer.disconnect();
+      }
+    },{rootMargin:'420px 0px'});
+    observer.observe(element);
+    return ()=>observer.disconnect();
+  },[]);
+  const {data,loading,error,reload}=useApi(
+    ()=>catalogueNeeded?productsApi.list({sort:'popular',limit:36}):Promise.resolve({products:[]}),
+    [catalogueNeeded]
+  );
+  const products=Array.isArray(data?.products)?data.products:[];
+  const activeFamily=FRAGRANCE_NOTE_FAMILIES.find((family)=>family.id===selectedFamily)||null;
+  const matches=activeFamily?getProductsForNoteFamily(products,activeFamily.id):[];
+  return <section ref={sectionRef} className="afsana-note-discovery" aria-labelledby="afsana-note-discovery-title">
+    <div className="afsana-note-discovery-glow afsana-note-discovery-glow-one" aria-hidden="true"/>
+    <div className="afsana-note-discovery-glow afsana-note-discovery-glow-two" aria-hidden="true"/>
+    <div className="container-xl afsana-note-discovery-inner">
+      <div className="afsana-note-discovery-heading">
+        <p className="afsana-note-discovery-eyebrow"><span/> DISCOVER THE SCENT NOTES <span/></p>
+        <h2 id="afsana-note-discovery-title">A Journey Through <em>Fragrance.</em></h2>
+        <p>From fresh top notes to rich base notes, experience a symphony of scents. Explore the note families found in the live AFSANA collection.</p>
       </div>
+      <div className="afsana-note-family-grid" aria-label="Explore fragrance note families">
+        {FRAGRANCE_NOTE_FAMILIES.map((family,index)=>{
+          const isSelected=selectedFamily===family.id;
+          const familyMatches=catalogueNeeded?getProductsForNoteFamily(products,family.id):[];
+          const noteCount=catalogueNeeded&&!loading?getUniqueNotesForFamily(products,family.id).length:0;
+          return <button
+            key={family.id}
+            type="button"
+            className={'afsana-note-family-card'+(isSelected?' is-selected':'')}
+            onClick={()=>{
+              setCatalogueNeeded(true);
+              setSelectedFamily(isSelected?null:family.id);
+            }}
+            aria-expanded={isSelected}
+            aria-controls="afsana-note-family-detail"
+          >
+            <img src={family.image} alt="" width="900" height="1100" loading="lazy" decoding="async" onError={(event)=>{event.currentTarget.style.display='none';}}/>
+            <span className="afsana-note-family-shade" aria-hidden="true"/>
+            <span className="afsana-note-family-index">0{index+1} / 05</span>
+            <span className="afsana-note-family-copy">
+              <span className="afsana-note-family-kicker">AFSANA / NOTE FAMILY</span>
+              <strong>{family.title}</strong>
+              <span className="afsana-note-family-subtitle">{family.subtitle}</span>
+              <span className="afsana-note-family-meta">
+                {catalogueNeeded&&loading?'MAPPING THE COLLECTION':(noteCount+' NOTES  ·  '+familyMatches.length+' FRAGRANCES')}
+              </span>
+            </span>
+            <span className="afsana-note-family-open" aria-hidden="true">{isSelected?'−':'↗'}</span>
+          </button>;
+        })}
+      </div>
+      {activeFamily&&<div id="afsana-note-family-detail" className="afsana-note-family-detail" aria-live="polite">
+        <div className="afsana-note-detail-heading">
+          <div>
+            <p>THE AFSANA NOTE EDIT</p>
+            <h3>{activeFamily.title} <em>in the collection.</em></h3>
+            <span>{activeFamily.subtitle}</span>
+          </div>
+          <button type="button" onClick={()=>setSelectedFamily(null)} aria-label="Close selected note family">CLOSE <span aria-hidden="true">×</span></button>
+        </div>
+        {loading?<div className="afsana-note-detail-state"><span className="afsana-note-loading-orbit"/>Reading the live AFSANA collection…</div>
+          :error?<div className="afsana-note-detail-state">
+            <p>The fragrance notes could not be loaded right now.</p>
+            <button type="button" onClick={reload}>Try again ↗</button>
+          </div>
+          :matches.length?<div className="afsana-note-matches">
+            {matches.map(({product,phases})=><article className="afsana-note-match-card" key={product.id||product.slug||product.name}>
+              <Link to={product.slug?'/product/'+product.slug:'/shop'} className="afsana-note-match-image" aria-label={'Explore '+product.name}>
+                {product.image?.url?<img src={product.image.url} alt={product.name||'AFSANA fragrance'} width="700" height="850" loading="lazy" decoding="async" onError={(event)=>{event.currentTarget.style.display='none';}}/>:<span>AFSANA</span>}
+              </Link>
+              <div className="afsana-note-match-copy">
+                <p className="afsana-note-match-kicker">A MATCH IN THE LIVE COLLECTION</p>
+                <h4>{product.name}</h4>
+                <div className="afsana-note-match-phases">
+                  {phases.map((phase)=><div key={phase.key}>
+                    <b>{phase.label}</b>
+                    <span>{phase.notes.join(' · ')}</span>
+                  </div>)}
+                </div>
+                <Link to={product.slug?'/product/'+product.slug:'/shop'} className="afsana-note-match-link">Discover this fragrance <ArrowRight className="h-4 w-4"/></Link>
+              </div>
+            </article>)}
+          </div>
+          :<div className="afsana-note-detail-state">
+            No published AFSANA products currently list notes in this family. Check back as the live collection grows.
+            <Link to="/shop">Explore the complete collection ↗</Link>
+          </div>}
+      </div>}
+      <div className="afsana-note-discovery-footer"><span>FIVE FAMILIES. ONE SIGNATURE.</span><span>SELECT A NOTE FAMILY TO EXPLORE ↗</span></div>
     </div>
   </section>;
 }
@@ -775,7 +853,7 @@ function CmsSection({ section, products, faq, referenceAssets = {}, shopSettings
   </section>;
   if (section.type === 'offer_timer' || section.type === 'promo_timer') return <section className="afsana-stopwatch-cms-section text-white"><div className="container-xl" style={style}><div className={`flex flex-col ${align}`}><Eyebrow light>{c.label || 'LIMITED OFFER'}</Eyebrow><h2 className="mt-4 font-display text-4xl sm:text-6xl">{section.title || 'A moment worth discovering.'}</h2><p className="mt-4 max-w-xl text-sm leading-7 text-white/65">{c.offerText}</p>{!c.hideTimer && c.endAt ? <CmsTimer endAt={c.endAt}/> : null}{btn}</div></div></section>;
   if (section.type === 'muse_scene') return <MuseScene section={section} products={products}/>;
-    if (section.type === 'product_3d_showcase') return <Product3DShowcase section={{...section,config:c}} products={products}/>;
+    if (section.type === 'product_3d_showcase') return <FragranceNoteDiscovery/>;
     if (section.type === 'fragrance_dna') return <FragranceDNA section={section}/>;
     if (section.type === 'interactive_gallery') return <InteractiveGallery section={section} products={products}/>;
     if (section.type === 'community_pulse') return <CommunityPulse section={section}/>;
@@ -1119,7 +1197,7 @@ function CmsSectionList({ sections, faq, inheritedAssets = {}, pageKey = 'home' 
   const safe = source.filter((s) => s?.isEnabled !== false && s?.type !== 'footer_showcase');
   const editorialPage = ['discover','journal','house','gifting'].includes(pageKey);
   const needsProducts = editorialPage || safe.some((section) =>
-    ['featured_collection', 'best_sellers', 'new_arrivals', 'under_2000', 'gift_boxes', 'product_3d_showcase'].includes(section?.type)
+    ['featured_collection', 'best_sellers', 'new_arrivals', 'under_2000', 'gift_boxes'].includes(section?.type)
   );
   const configuredHeroBottle = inheritedAssets.heroBottleImageUrl
     || safe.find((section) => section?.type === 'reference_assets')?.config?.heroBottleImageUrl;
