@@ -4,7 +4,7 @@ import { Bell, Trash2 } from "lucide-react";
 import { notificationsApi } from "../../src/services";
 
 const POLL_MS = 20000;
-const safeLink = (l) => (typeof l === "string" && /^\\/admin(\\/|$)/.test(l) ? l : "/admin");
+const safeLink = (l) => (typeof l === "string" && /^\/admin(\/|$)/.test(l) ? l : "/admin");
 const ago = (d) => {
   const m = Math.max(0, Math.round((Date.now() - new Date(d).getTime()) / 60000));
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
