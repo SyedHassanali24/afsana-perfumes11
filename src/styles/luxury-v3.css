@@ -4893,3 +4893,461 @@
   .afsana-cart-overlay .afsana-cart-drawer .afsana-cart-view-full{min-height:42px;font-size:13px}
   .afsana-cart-overlay .afsana-cart-next-step{font-size:11px}
 }
+
+
+/* AFSANA scent-note discovery — five cinematic families, powered by live product notes. */
+.afsana-note-discovery{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  padding:clamp(72px,8vw,116px) 0 clamp(42px,5vw,68px);
+  border-top:1px solid rgba(255,189,55,.22);
+  border-bottom:1px solid rgba(255,189,55,.16);
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(183,119,34,.17),transparent 36%),
+    radial-gradient(ellipse at 4% 74%,rgba(88,39,17,.22),transparent 32%),
+    radial-gradient(ellipse at 100% 66%,rgba(102,64,24,.14),transparent 34%),
+    linear-gradient(118deg,#070706 0%,#0d0a08 48%,#050505 100%);
+  color:#f8f1e5;
+}
+.afsana-note-discovery:before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  opacity:.13;
+  background-image:linear-gradient(115deg,transparent 0 48%,rgba(255,255,255,.075) 49%,transparent 50% 100%);
+  background-size:9px 9px;
+  mask-image:linear-gradient(90deg,transparent,black 24%,black 76%,transparent);
+}
+.afsana-note-discovery-glow{
+  position:absolute;
+  z-index:-1;
+  width:26rem;
+  height:26rem;
+  border-radius:50%;
+  filter:blur(75px);
+  pointer-events:none;
+  opacity:.19;
+}
+.afsana-note-discovery-glow-one{left:-13rem;top:18%;background:#a05a20}
+.afsana-note-discovery-glow-two{right:-14rem;bottom:4%;background:#d49b42}
+.afsana-note-discovery-inner{position:relative;max-width:1440px}
+.afsana-note-discovery-heading{
+  max-width:920px;
+  margin:0 auto clamp(36px,4vw,56px);
+  text-align:center;
+}
+.afsana-note-discovery-eyebrow{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:13px;
+  margin:0!important;
+  color:#d5a64d!important;
+  font-size:9px!important;
+  font-weight:800!important;
+  letter-spacing:.36em!important;
+  line-height:1.5!important;
+}
+.afsana-note-discovery-eyebrow span{
+  display:block;
+  width:36px;
+  height:1px;
+  background:linear-gradient(90deg,transparent,#d5a64d);
+}
+.afsana-note-discovery-eyebrow span:last-child{transform:rotate(180deg)}
+.afsana-note-discovery-heading h2{
+  margin:23px 0 0!important;
+  color:#fff8ee!important;
+  font-family:'Cormorant Garamond','Playfair Display',Georgia,serif!important;
+  font-size:clamp(2.8rem,6.1vw,6.1rem)!important;
+  font-weight:500!important;
+  line-height:.94!important;
+  letter-spacing:-.045em!important;
+}
+.afsana-note-discovery-heading h2 em{
+  color:#e2b45e!important;
+  font-weight:500;
+  font-style:italic;
+}
+.afsana-note-discovery-heading>p:last-child{
+  max-width:700px;
+  margin:20px auto 0!important;
+  color:rgba(255,248,238,.68)!important;
+  font-size:clamp(12px,1.25vw,15px)!important;
+  line-height:1.9!important;
+}
+.afsana-note-family-grid{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:clamp(10px,1.25vw,18px);
+}
+.afsana-note-family-card{
+  position:relative;
+  display:flex;
+  min-width:0;
+  min-height:clamp(260px,27vw,390px);
+  flex-direction:column;
+  justify-content:space-between;
+  overflow:hidden;
+  padding:18px;
+  border:1px solid rgba(223,183,109,.24);
+  border-radius:4px;
+  background:#18110b;
+  color:#fff8ee;
+  text-align:left;
+  isolation:isolate;
+  cursor:pointer;
+  scroll-snap-align:start;
+  transition:transform .45s cubic-bezier(.2,.8,.2,1),border-color .35s,box-shadow .4s;
+}
+.afsana-note-family-card>img{
+  position:absolute;
+  inset:0;
+  z-index:-2;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  opacity:.68;
+  filter:saturate(.78) contrast(1.06);
+  transform:scale(1.025);
+  transition:transform 1.05s cubic-bezier(.2,.8,.2,1),opacity .6s,filter .6s;
+}
+.afsana-note-family-shade{
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  background:
+    linear-gradient(180deg,rgba(5,5,4,.08) 0%,rgba(5,5,4,.13) 30%,rgba(5,5,4,.86) 100%),
+    linear-gradient(135deg,rgba(7,7,6,.26),transparent 54%);
+  transition:background .4s;
+}
+.afsana-note-family-index{
+  position:relative;
+  align-self:flex-start;
+  padding:7px 9px;
+  border:1px solid rgba(255,255,255,.32);
+  background:rgba(5,5,5,.33);
+  color:#f1d9ad;
+  font-size:8px;
+  font-weight:700;
+  letter-spacing:.22em;
+  backdrop-filter:blur(10px);
+}
+.afsana-note-family-copy{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:8px;
+  padding-top:60px;
+}
+.afsana-note-family-kicker{
+  color:#e0b45e;
+  font-size:7px;
+  font-weight:800;
+  letter-spacing:.23em;
+}
+.afsana-note-family-copy strong{
+  color:#fff8ee;
+  font-family:'Cormorant Garamond','Playfair Display',Georgia,serif;
+  font-size:clamp(21px,2vw,31px);
+  font-weight:500;
+  line-height:1.02;
+  letter-spacing:-.025em;
+}
+.afsana-note-family-subtitle{
+  color:rgba(255,248,238,.76);
+  font-size:10px;
+  line-height:1.5;
+}
+.afsana-note-family-meta{
+  margin-top:7px;
+  color:#e3ba70;
+  font-size:7px;
+  font-weight:800;
+  letter-spacing:.15em;
+  line-height:1.6;
+}
+.afsana-note-family-open{
+  position:absolute;
+  top:15px;
+  right:15px;
+  display:grid;
+  width:30px;
+  height:30px;
+  place-items:center;
+  border:1px solid rgba(255,235,197,.55);
+  border-radius:50%;
+  background:rgba(5,5,5,.3);
+  color:#f3d59e;
+  font-size:17px;
+  line-height:1;
+  transition:transform .3s,background .3s,color .3s;
+}
+.afsana-note-family-card:hover{
+  z-index:1;
+  transform:translateY(-7px);
+  border-color:rgba(238,192,107,.83);
+  box-shadow:0 22px 54px rgba(0,0,0,.36),0 0 24px rgba(194,133,49,.12);
+}
+.afsana-note-family-card:hover>img{transform:scale(1.12);opacity:.82}
+.afsana-note-family-card.is-selected{
+  border-color:#e5b85e;
+  box-shadow:0 0 0 1px rgba(229,184,94,.7),0 18px 50px rgba(0,0,0,.34),0 0 35px rgba(218,164,73,.17);
+}
+.afsana-note-family-card.is-selected>img{transform:scale(1.1);opacity:.84}
+.afsana-note-family-card.is-selected .afsana-note-family-open{
+  transform:rotate(180deg);
+  background:#d9ad5d;
+  color:#16100a;
+}
+.afsana-note-family-card:focus-visible{
+  outline:2px solid #f2cb7b;
+  outline-offset:4px;
+}
+.afsana-note-family-detail{
+  margin-top:clamp(32px,4vw,54px);
+  padding:clamp(20px,3.5vw,42px);
+  border:1px solid rgba(219,173,91,.32);
+  background:linear-gradient(135deg,rgba(30,22,14,.96),rgba(10,9,7,.96));
+  box-shadow:0 24px 80px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.045);
+  animation:afsana-note-detail-in .55s cubic-bezier(.2,.8,.2,1) both;
+}
+.afsana-note-detail-heading{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:24px;
+  padding-bottom:24px;
+  border-bottom:1px solid rgba(255,255,255,.12);
+}
+.afsana-note-detail-heading>div>p{
+  margin:0!important;
+  color:#d9ad5d!important;
+  font-size:8px!important;
+  font-weight:800!important;
+  letter-spacing:.25em!important;
+}
+.afsana-note-detail-heading h3{
+  margin:10px 0 0!important;
+  color:#fff8ee!important;
+  font-family:'Cormorant Garamond','Playfair Display',Georgia,serif!important;
+  font-size:clamp(27px,4vw,45px)!important;
+  font-weight:500!important;
+  line-height:1.03!important;
+}
+.afsana-note-detail-heading h3 em{color:#e2b45e!important;font-style:italic}
+.afsana-note-detail-heading>div>span{
+  display:block;
+  margin-top:8px;
+  color:rgba(255,248,238,.58);
+  font-size:11px;
+}
+.afsana-note-detail-heading>button{
+  display:inline-flex;
+  flex:0 0 auto;
+  align-items:center;
+  gap:9px;
+  padding:9px 12px;
+  border:1px solid rgba(255,255,255,.2);
+  background:rgba(255,255,255,.035);
+  color:rgba(255,248,238,.76);
+  font-size:8px;
+  font-weight:800;
+  letter-spacing:.17em;
+  transition:border-color .25s,color .25s;
+}
+.afsana-note-detail-heading>button span{font-size:16px;line-height:1}
+.afsana-note-detail-heading>button:hover{border-color:#d9ad5d;color:#f0c775}
+.afsana-note-matches{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+  padding-top:24px;
+}
+.afsana-note-match-card{
+  display:grid;
+  grid-template-columns:minmax(112px,.34fr) minmax(0,1fr);
+  min-width:0;
+  overflow:hidden;
+  border:1px solid rgba(219,173,91,.2);
+  background:rgba(255,255,255,.035);
+  transition:border-color .3s,transform .3s,background .3s;
+}
+.afsana-note-match-card:hover{
+  transform:translateY(-3px);
+  border-color:rgba(226,180,94,.6);
+  background:rgba(255,255,255,.055);
+}
+.afsana-note-match-image{
+  display:grid;
+  min-height:240px;
+  place-items:center;
+  overflow:hidden;
+  background:radial-gradient(circle at 50% 42%,rgba(211,166,91,.2),transparent 60%),#100d09;
+}
+.afsana-note-match-image img{
+  width:100%;
+  height:100%;
+  min-height:240px;
+  object-fit:contain;
+  padding:12px;
+  transition:transform .7s;
+}
+.afsana-note-match-card:hover .afsana-note-match-image img{transform:scale(1.06)}
+.afsana-note-match-image>span{
+  color:#d9ad5d;
+  font-family:'Cormorant Garamond',Georgia,serif;
+  font-size:27px;
+  letter-spacing:.14em;
+}
+.afsana-note-match-copy{min-width:0;padding:clamp(14px,2vw,24px)}
+.afsana-note-match-kicker{
+  margin:0!important;
+  color:#d9ad5d!important;
+  font-size:7px!important;
+  font-weight:800!important;
+  letter-spacing:.2em!important;
+  line-height:1.6!important;
+}
+.afsana-note-match-copy h4{
+  margin:9px 0 16px!important;
+  color:#fff8ee!important;
+  font-family:'Cormorant Garamond','Playfair Display',Georgia,serif!important;
+  font-size:clamp(22px,2.5vw,32px)!important;
+  font-weight:500!important;
+  line-height:1.05!important;
+}
+.afsana-note-match-phases{display:grid;gap:10px}
+.afsana-note-match-phases>div{display:grid;gap:3px}
+.afsana-note-match-phases b{
+  color:#e5bd78;
+  font-size:7px;
+  font-weight:800;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+}
+.afsana-note-match-phases span{
+  color:rgba(255,248,238,.78);
+  font-size:10px;
+  line-height:1.65;
+  overflow-wrap:anywhere;
+}
+.afsana-note-match-link{
+  display:inline-flex;
+  align-items:center;
+  gap:9px;
+  margin-top:17px;
+  padding-bottom:5px;
+  border-bottom:1px solid rgba(226,180,94,.58);
+  color:#edc778;
+  font-size:8px;
+  font-weight:800;
+  letter-spacing:.12em;
+  text-decoration:none;
+  text-transform:uppercase;
+}
+.afsana-note-match-link svg{transition:transform .25s}
+.afsana-note-match-link:hover svg{transform:translateX(4px)}
+.afsana-note-detail-state{
+  display:flex;
+  min-height:130px;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  padding:30px 12px 8px;
+  color:rgba(255,248,238,.7);
+  font-size:12px;
+  line-height:1.7;
+  text-align:center;
+}
+.afsana-note-detail-state p{margin:0}
+.afsana-note-detail-state a,
+.afsana-note-detail-state button{
+  color:#e7bd6a;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+}
+.afsana-note-loading-orbit{
+  width:28px;
+  height:28px;
+  border:1px solid rgba(224,180,94,.24);
+  border-top-color:#e4b45e;
+  border-radius:50%;
+  animation:afsana-note-orbit 1s linear infinite;
+}
+.afsana-note-discovery-footer{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+  margin-top:36px;
+  padding-top:16px;
+  border-top:1px solid rgba(255,255,255,.1);
+  color:rgba(255,248,238,.38);
+  font-size:7px;
+  font-weight:800;
+  letter-spacing:.23em;
+}
+@keyframes afsana-note-detail-in{
+  from{opacity:0;transform:translateY(17px)}
+  to{opacity:1;transform:translateY(0)}
+}
+@keyframes afsana-note-orbit{to{transform:rotate(360deg)}}
+@media(max-width:1100px){
+  .afsana-note-family-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .afsana-note-family-card{min-height:300px}
+}
+@media(max-width:720px){
+  .afsana-note-discovery{padding:65px 0 35px}
+  .afsana-note-discovery-heading{margin-bottom:30px;padding:0 5px}
+  .afsana-note-discovery-eyebrow{font-size:8px!important;letter-spacing:.22em!important}
+  .afsana-note-discovery-eyebrow span{width:20px}
+  .afsana-note-discovery-heading h2{font-size:clamp(2.55rem,11vw,4.1rem)!important}
+  .afsana-note-discovery-heading>p:last-child{font-size:12px!important;line-height:1.75!important}
+  .afsana-note-family-grid{
+    display:grid;
+    grid-auto-flow:column;
+    grid-auto-columns:minmax(245px,78vw);
+    grid-template-columns:none;
+    gap:12px;
+    overflow-x:auto;
+    padding:2px 2px 15px;
+    scroll-snap-type:x mandatory;
+    overscroll-behavior-x:contain;
+    scrollbar-width:thin;
+    scrollbar-color:rgba(221,177,99,.5) rgba(255,255,255,.06);
+  }
+  .afsana-note-family-card{min-height:340px;padding:17px}
+  .afsana-note-family-copy strong{font-size:31px}
+  .afsana-note-family-card:hover{transform:none}
+  .afsana-note-family-detail{margin-top:25px;padding:18px 14px}
+  .afsana-note-detail-heading{gap:14px}
+  .afsana-note-detail-heading>button{padding:8px 9px;font-size:7px}
+  .afsana-note-matches{grid-template-columns:1fr;gap:11px;padding-top:16px}
+  .afsana-note-match-card{grid-template-columns:105px minmax(0,1fr)}
+  .afsana-note-match-image,.afsana-note-match-image img{min-height:220px}
+  .afsana-note-match-copy{padding:14px 12px}
+  .afsana-note-match-copy h4{font-size:24px!important}
+  .afsana-note-discovery-footer{flex-direction:column;align-items:flex-start;gap:8px;margin-top:24px}
+}
+@media(max-width:380px){
+  .afsana-note-family-grid{grid-auto-columns:83vw}
+  .afsana-note-match-card{grid-template-columns:88px minmax(0,1fr)}
+  .afsana-note-match-image,.afsana-note-match-image img{min-height:215px}
+}
+@media(prefers-reduced-motion:reduce){
+  .afsana-note-family-card,.afsana-note-family-card>img,.afsana-note-family-open,
+  .afsana-note-match-card,.afsana-note-match-image img,.afsana-note-match-link svg{
+    transition:none!important;
+  }
+  .afsana-note-family-card:hover,.afsana-note-match-card:hover{transform:none}
+  .afsana-note-family-detail{animation:none!important}
+  .afsana-note-loading-orbit{animation:none!important}
+}
