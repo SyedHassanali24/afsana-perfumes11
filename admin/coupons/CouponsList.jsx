@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Pencil, Trash2, RotateCcw, Power } from "lucide-react";
+import { Plus, Pencil, Trash2, RotateCcw, Power, TicketPercent } from "lucide-react";
 import Card from "../components/Card";
 import Button from "../components/Button";
 import ConfirmDialog from "../components/ConfirmDialog";
@@ -66,6 +66,13 @@ export default function CouponsList() {
           {!inTrash && can("coupons.create") && <Button icon={Plus} onClick={() => setDrawer({ open: true, coupon: null })}>Add coupon</Button>}
         </div>
       </div>
+      <Card className="border border-[#b99552]/30 bg-[#fbf4e5] shadow-sm" padded>
+        <div className="flex items-start gap-3"><span className="shrink-0 rounded-xl bg-[#b99552]/15 p-2.5 text-[#8a6a2f]"><TicketPercent className="h-5 w-5" /></span>
+          <div className="space-y-1"><h2 className="text-sm font-semibold text-[#5d4724]">Create offers customers can use at checkout</h2>
+            <p className="text-sm leading-6 text-[#6f5a36]">Coupons give shoppers a percentage or fixed-price discount, or free shipping. Customers enter the coupon code in the cart or checkout; you can control minimum spend, validity dates and usage limits here.</p>
+          </div>
+        </div>
+      </Card>
       {notice && <p role="status" className={`text-sm rounded-sm px-3 py-2 ${notice.type === "ok" ? "bg-[#e6f0e4] text-[#3d6b3d]" : "bg-[#f7e7e5] text-[#9b3f3f]"}`}>{notice.text}</p>}
       <Card padded={false}>
         <div className="p-5 space-y-4">

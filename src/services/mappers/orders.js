@@ -87,6 +87,7 @@ export const toDetail = (o) => {
     discount: o.discount ?? 0,
     total: o.total ?? null,
     couponCode: o.couponCode || '',
+    referral: o.referral && (o.referral.code || o.referral.partnerName) ? { partnerName: o.referral.partnerName || '', code: o.referral.code || '', source: o.referral.source || '', discountAmount: o.referral.discountAmount ?? 0 } : null,
     cancelledReason: o.cancelledReason || '',
     items,
     timeline: (o.timeline || []).map((t) => ({ event: t.event, at: when(t.at), note: t.note || '', done: true })),

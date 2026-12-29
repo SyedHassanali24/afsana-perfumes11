@@ -78,53 +78,63 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }) {
 
         {o && (
           <div className="space-y-6">
-            {/* customer + address */}
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div className="space-y-0.5">
-                <p className="text-sm text-[#182308]">{o.customer.name}</p>
-                <p className="text-xs text-[#182308]-muted">{o.customer.phone || "Phone hidden"}</p>
-                {o.customer.email && <p className="text-xs text-[#182308]-muted">{o.customer.email}</p>}
-                {o.address ? (
-                  <div className="text-xs text-[#182308]-muted pt-1">
-                    {o.address.fullName && <p>{o.address.fullName}</p>}
-                    {o.address.lines.map((l) => <p key={l}>{l}</p>)}
-                    {o.address.cityLine && <p>{o.address.cityLine}</p>}
-                  </div>
-                ) : <p className="text-xs text-[#182308]-muted pt-1">Address hidden</p>}
+            <section className="rounded-2xl border border-[#263e0e]/10 bg-[#f3f1e9] p-4 sm:p-5">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div><p className="text-xs font-semibold uppercase tracking-wider text-[#5f654f]">Order total</p>
+                  <p className="font-display text-2xl sm:text-3xl text-[#182308] mt-1">{money(o.total)}</p>
+                  <p className="text-xs text-[#5f654f] mt-1">{o.orderNumber} · {o.createdAt ? new Date(o.createdAt).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short" }) : "Date unavailable"}</p>
+                </div>
+                <div className="flex flex-wrap gap-2"><StatusPill status={o.status} /><StatusPill status={o.paymentStatus} tone={PAYMENT_TONE[o.paymentStatus]} /></div>
               </div>
-              <div className="flex flex-row flex-wrap sm:flex-col items-start sm:items-end gap-2">
-                <StatusPill status={o.status} />
-                <StatusPill status={o.paymentStatus} tone={PAYMENT_TONE[o.paymentStatus]} />
-                <span className="text-xs text-[#182308]-muted">{o.methodLabel}</span>
-              </div>
-            </div>
-            {o.status === "Cancelled" && o.cancelledReason && <p className="text-sm text-[#182308]-muted">Cancelled: “{o.cancelledReason}”</p>}
+            </section>
 
-            {/* items + totals */}
-            <div>
-              <p className="text-sm text-[#182308] mb-2">Items</p>
-              <div className="border border-[#263e0e]/10 rounded-sm divide-y divide-border">
-                {o.items.length === 0 && <p className="px-3 py-2.5 text-sm text-[#182308]-muted">No items found.</p>}
-                {o.items.map((i) => (
-                  <div key={i.key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2.5 text-sm">
-                    <div>
-                      <p className="text-[#182308]">{i.name}</p>
-                      <p className="text-[#182308]-muted text-xs">
-                        {[i.sku, i.sizeMl ? `${i.sizeMl}ml` : ""].filter(Boolean).join(" · ")}{i.sku || i.sizeMl ? " · " : ""}Qty {i.quantity} × {money(i.unitPrice)}
-                        {i.costPrice !== null && ` · Cost ${money(i.costPrice)}`}
-                      </p>
+            <section className="rounded-2xl border border-[#263e0e]/10 bg-white p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-[#182308]">Order details</h3><span className="text-[11px] text-[#5f654f]">Reference & customer information</span></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div><p className="text-xs text-[#5f654f]">Order ID</p><p className="font-medium text-[#182308] break-all">{o.orderNumber}</p></div>
+                <div><p className="text-xs text-[#5f654f]">Payment method</p><p className="font-medium text-[#182308]">{o.methodLabel}</p></div>
+                <div><p className="text-xs text-[#5f654f]">Customer</p><p className="font-medium text-[#182308]">{o.customer.name}</p></div>
+                <div><p className="text-xs text-[#5f654f]">Phone / Email</p><p className="font-medium text-[#182308] break-words">{o.customer.phone || "Phone hidden"}{o.customer.email ? ` · ${o.customer.email}` : ""}</p></div>
+                <div className="sm:col-span-2"><p className="text-xs text-[#5f654f]">Delivery address</p>
+                  {o.address ? <div className="font-medium text-[#182308]">{o.address.fullName && <p>{o.address.fullName}</p>}{o.address.lines.map((line, index) => <p key={index}>{line}</p>)}{o.address.cityLine && <p>{o.address.cityLine}</p>}</div> : <p className="text-[#5f654f]">Address hidden</p>}
+                </div>
+              </div>
+            </section>
+            {o.status === "Cancelled" && o.cancelledReason && <p className="rounded-xl bg-[#f7e7e5] px-4 py-3 text-sm text-[#9b3f3f]">Cancelled: “{o.cancelledReason}”</p>}
+
+            <section className="rounded-2xl border border-[#263e0e]/10 bg-white p-4 sm:p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-[#182308]">Products in this order</h3><span className="rounded-full bg-[#f3f1e9] px-2.5 py-1 text-xs text-[#5f654f]">{o.items.length} {o.items.length === 1 ? "item" : "items"}</span></div>
+              {o.items.length === 0 ? <p className="text-sm text-[#5f654f] py-2">No items found.</p> : (
+                <div className="space-y-2">
+                  {o.items.map((i, index) => (
+                    <div key={i.key} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#263e0e]/10 bg-[#faf8f4] p-3">
+                      <div className="min-w-0"><p className="text-sm font-semibold text-[#182308] break-words">{index + 1}. {i.name}</p>
+                        <p className="text-xs text-[#5f654f] mt-1">{[i.sku, i.sizeMl ? `${i.sizeMl} ml` : ""].filter(Boolean).join(" · ")}</p>
+                        <p className="text-xs text-[#5f654f] mt-1">Qty {i.quantity} × {money(i.unitPrice)}{i.costPrice !== null ? ` · Cost ${money(i.costPrice)}` : ""}</p>
+                      </div>
+                      <p className="font-semibold text-[#182308] tabular-nums">{money(i.lineTotal)}</p>
                     </div>
-                    <span className="text-[#182308]">{money(i.lineTotal)}</span>
-                  </div>
-                ))}
+                  ))}
+                </div>
+              )}
+              <div className="rounded-xl bg-[#f3f1e9] p-4 space-y-2 text-sm">
+                <div className="flex justify-between gap-4 text-[#5f654f]"><span>Items subtotal</span><span className="tabular-nums">{money(o.subtotal)}</span></div>
+                <div className="flex justify-between gap-4 text-[#5f654f]"><span>Delivery / shipping</span><span className="tabular-nums">{money(o.shipping)}</span></div>
+                {o.discount > 0 && <div className="flex justify-between gap-4 text-[#3d6b3d]"><span>Discount{o.couponCode ? ` · ${o.couponCode}` : ""}</span><span className="tabular-nums">−{money(o.discount)}</span></div>}
+                <div className="flex justify-between gap-4 border-t border-[#263e0e]/15 pt-3 text-base font-bold text-[#182308]"><span>Final total</span><span className="tabular-nums">{money(o.total)}</span></div>
               </div>
-              <div className="mt-3 space-y-1 text-sm">
-                <div className="flex justify-between gap-4 text-[#182308]-muted"><span>Subtotal</span><span>{money(o.subtotal)}</span></div>
-                <div className="flex justify-between text-[#182308]-muted"><span>Shipping</span><span>{money(o.shipping)}</span></div>
-                {o.discount > 0 && <div className="flex justify-between text-[#182308]-muted"><span>Discount{o.couponCode ? ` (${o.couponCode})` : ""}</span><span>-{money(o.discount)}</span></div>}
-                <div className="flex justify-between gap-4 text-[#182308] font-medium pt-1 border-t border-[#263e0e]/10"><span>Total</span><span>{money(o.total)}</span></div>
-              </div>
-            </div>
+            </section>
+            {o.referral && (
+              <section className="rounded-2xl border border-[#b99552]/40 bg-[#fbf4e5] p-4 space-y-2">
+                <h3 className="text-sm font-semibold text-[#6f5425]">Referral applied</h3>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  {o.referral.partnerName && <div><p className="text-xs text-[#8a7042]">Partner</p><p className="font-medium text-[#5d4724]">{o.referral.partnerName}</p></div>}
+                  {o.referral.code && <div><p className="text-xs text-[#8a7042]">Referral code</p><p className="font-medium text-[#5d4724]">{o.referral.code}</p></div>}
+                  {o.referral.source && <div><p className="text-xs text-[#8a7042]">Source</p><p className="font-medium text-[#5d4724]">{o.referral.source === "referral_link" ? "Referral link" : "Promo code"}</p></div>}
+                  {o.referral.discountAmount > 0 && <div><p className="text-xs text-[#8a7042]">Referral benefit</p><p className="font-medium text-[#5d4724]">{money(o.referral.discountAmount)}</p></div>}
+                </div>
+              </section>
+            )}
 
             {/* status */}
             <div className="space-y-3">
@@ -179,12 +189,12 @@ export default function OrderDetailDrawer({ orderId, onClose, onChanged }) {
                   <p>Status: <span className="text-[#182308]">{o.shipment.status}</span></p>
                   <p>Courier: {o.shipment.courier || "—"}</p>
                   <p>Tracking number: {o.shipment.trackingNumber ? (/^https:\/\//i.test(o.shipment.trackingUrl || "") ? <a href={o.shipment.trackingUrl} target="_blank" rel="noopener noreferrer" className="text-[#748e40] hover:underline">{o.shipment.trackingNumber}</a> : <span className="text-[#182308]">{o.shipment.trackingNumber}</span>) : "—"}</p>
-                  {can("shipping.view") && <Link to="/admin/shipping" className="inline-block text-[#748e40] hover:underline">Manage in Shipping</Link>}
+                  {can("shipping.view") && <Link to={`/admin/shipping?orderId=${encodeURIComponent(o.id)}`} className="inline-block text-[#748e40] hover:underline">Manage shipment for this order</Link>}
                 </div>
               ) : (
                 <p className="text-sm text-[#182308]-muted">
                   No shipment yet.{" "}
-                  {["Confirmed", "Processing", "Packed"].includes(o.status) && can("shipping.view") && <Link to="/admin/shipping" className="text-[#748e40] hover:underline">Open Shipping</Link>}
+                  {["Confirmed", "Processing", "Packed"].includes(o.status) && can("shipping.view") && <Link to={`/admin/shipping?orderId=${encodeURIComponent(o.id)}`} className="text-[#748e40] hover:underline">Create shipment for this order</Link>}
                 </p>
               )}
             </div>

@@ -164,6 +164,7 @@ export const notificationsApi = { // staff bell. list -> { notifications:[{id,ty
   list: () => api('/notifications/admin'),
   markRead: (id) => api(`/notifications/admin/${id}/read`, { method: 'POST' }),
   readAll: () => api('/notifications/admin/read-all', { method: 'POST' }),
+  dismiss: (id) => api(`/notifications/admin/${id}`, { method: 'DELETE' }),
 };
 export const reviewsApi = { // public list: { summary:{avg,count,breakdown}, reviews, pagination }; mine -> { canReview, review|null }; staff: adminList -> { reviews, counts, pagination }
   list: (slug, query) => api(`/reviews/product/${slug}`, { query }),

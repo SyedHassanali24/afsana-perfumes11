@@ -20,9 +20,20 @@ async function markRead(ctx, id) {
   return {};
 }
 async function markAllRead(ctx) {
-  const ids = (await recent()).filter((n) => R.isVisibleTo(n, ctx.perms.can, ctx) && !R.isReadBy(n, ctx.user._id)).map((n) => n._id);
+  const ids = (await recent()).filter((n) => R.isVisibleTo(n, ctx.perms.can, ctx) && !R.isDismissedBy(n, ctx.user._id) && !R.isReadBy(n, ctx.user._id)).map((n) => n._id);
   if (ids.length) await Notification.updateMany({ _id: { $in: ids } }, { $addToSet: { readBy: ctx.user._id } });
   return { marked: ids.length };
+}
+
+// Admin removal is deliberately per-user: it hides the item for this admin only,
+// preserving the notification and read history for every other staff member.
+async function dismiss(ctx, id) {
+  if (!R.isAdmin(ctx)) throw E.forbidden('Only an administrator can remove notifications.');
+  if (!ID.test(String(id))) throw E.notFound('Notification not found.');
+  const n = await Notification.findById(id).lean();
+  if (!n || !R.isVisibleTo(n, ctx.perms.can, ctx)) throw E.notFound('Notification not found.');
+  await Notification.updateOne({ _id: id }, { $addToSet: { dismissedBy: ctx.user._id } });
+  return {};
 }
 async function notifyAdmin({ type = 'security_alert', title, body = '', link = '/admin', forPermission, idempotencyKey }) {
   let notification = null;
@@ -46,4 +57,4 @@ async function notifyAdmin({ type = 'security_alert', title, body = '', link = '
   // Zero-cost mode: dashboard and email alerts remain active. WhatsApp is shared manually.
   return notification;
 }
-module.exports = { list, markRead, markAllRead, notifyAdmin };
+module.exports = { list, markRead, markAllRead, dismiss, notifyAdmin };

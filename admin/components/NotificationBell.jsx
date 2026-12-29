@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell } from "lucide-react";
+import { Bell, Trash2 } from "lucide-react";
 import { notificationsApi } from "../../src/services";
 
 const POLL_MS = 20000;
@@ -12,8 +12,9 @@ const ago = (d) => {
 
 export default function NotificationBell() {
   const navigate = useNavigate();
-  const [state, setState] = useState({ notifications: [], unread: 0 });
+  const [state, setState] = useState({ notifications: [], unread: 0, canDismiss: false });
   const [open, setOpen] = useState(false);
+  const [removing, setRemoving] = useState({});
   const alive = useRef(true);
 
   const load = useCallback(async () => {
@@ -34,6 +35,13 @@ export default function NotificationBell() {
     navigate(safeLink(n.link));
   };
   const readAll = async () => { try { await notificationsApi.readAll(); } catch {} load(); };
+  const remove = async (event, n) => {
+    event.stopPropagation();
+    setRemoving((current) => ({ ...current, [n.id]: true }));
+    try { await notificationsApi.dismiss(n.id); await load(); }
+    catch { /* keep the notification visible if the server rejects removal */ }
+    finally { setRemoving((current) => ({ ...current, [n.id]: false })); }
+  };
 
   return (
     <div className="relative">
@@ -46,21 +54,27 @@ export default function NotificationBell() {
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
           <div className="absolute right-0 mt-2 w-80 max-w-[90vw] z-50 rounded-2xl border border-border bg-surface shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-              <p className="text-sm text-ink">Notifications</p>
+              <p className="text-sm font-medium text-ink">Notifications</p>
               {state.unread > 0 && <button type="button" onClick={readAll} className="text-xs text-[var(--primary)] hover:text-ink hover:underline">Mark all read</button>}
             </div>
             <ul className="max-h-96 overflow-y-auto">
-              {!state.notifications.length && <li className="px-4 py-6 text-sm text-ink-muted text-center">Nothing new.</li>}
+              {!state.notifications.length && <li className="px-4 py-6 text-sm text-ink-muted text-center">No notifications to show.</li>}
               {state.notifications.map((n) => (
-                <li key={n.id}>
-                  <button type="button" onClick={() => go(n)} className={`w-full text-left px-4 py-3 border-b border-border hover:bg-bg ${n.read ? "" : "bg-[var(--primary)]/10"}`}>
-                    <p className="text-sm text-ink">{n.title}</p>
-                    {n.body && <p className="text-xs text-ink-muted mt-0.5">{n.body}</p>}
-                    <p className="text-[11px] text-ink-muted mt-1">{ago(n.createdAt)}</p>
+                <li key={n.id} className={`flex items-stretch gap-1 px-2 border-b border-border hover:bg-bg ${n.read ? "" : "bg-[var(--primary)]/10"}`}>
+                  <button type="button" onClick={() => go(n)} className="min-w-0 flex-1 text-left px-2 py-3">
+                    <p className="text-sm text-ink break-words">{n.title}</p>
+                    {n.body && <p className="text-xs text-ink-muted mt-0.5 break-words">{n.body}</p>}
+                    <p className="text-[11px] text-ink-muted mt-1">{ago(n.createdAt)}{n.read ? " · Read" : " · Unread"}</p>
                   </button>
+                  {state.canDismiss && (
+                    <button type="button" onClick={(event) => remove(event, n)} disabled={!!removing[n.id]} className="self-center shrink-0 p-2 rounded-lg text-ink-muted hover:text-[#9b3f3f] hover:bg-[#9b3f3f]/10 disabled:opacity-50" aria-label={`Remove notification: ${n.title}`} title="Remove from my notifications">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
+            {state.canDismiss && state.notifications.length > 0 && <p className="px-4 py-2 text-[10px] text-ink-muted border-t border-border">Remove hides a notification from your admin view only.</p>}
           </div>
         </>
       )}
