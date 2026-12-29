@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { PackageCheck, Truck, MapPin, Clock3, TicketPercent } from 'lucide-react';
+import { PackageCheck, Truck, MapPin, Clock3 } from 'lucide-react';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import StatusPill from '../components/StatusPill';
