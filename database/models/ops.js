@@ -17,6 +17,7 @@ const notificationSchema = new Schema({
   title: String, body: String, link: String,
   forPermission: String, // only staff holding this permission see it
   readBy: [{ type: ObjectId, ref: 'User' }],
+  dismissedBy: [{ type: ObjectId, ref: 'User' }], // per-admin removal; never deletes the shared notification
 }, { timestamps: true });
 notificationSchema.index({ createdAt: -1 });
 
