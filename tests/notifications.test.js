@@ -69,7 +69,7 @@ test('notifications service: list, mark one read, mark all read (only what the m
   assert.equal((await N.list(ctxFor('u2', 'orders.view'))).unread, 2, 'read state is per person');
 });
 
-test('notifications handler: three routes for any signed-in staff (no module permission)', () => {
+test('notifications handler: routes allow signed-in staff, with admin-only removal enforced in the service', () => {
   stub('middleware/withApi.js', { createHandler: (g, routes) => ({ group: g, routes }) });
   const { group, routes } = require('../cloudflare/api/notifications/index.js').handler;
   assert.equal(group, 'notifications');
