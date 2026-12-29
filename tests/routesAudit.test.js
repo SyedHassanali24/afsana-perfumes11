@@ -36,7 +36,7 @@ for (const d of dirs) {
 
 // Staff routes that are intentionally open to ANY signed-in staff member (no module permission).
 const STAFF_NO_PERMISSION = new Set([
-  'notifications GET /admin', 'notifications POST /admin/read-all', 'notifications POST /admin/:id/read',
+  'notifications GET /admin', 'notifications POST /admin/read-all', 'notifications POST /admin/:id/read', 'notifications DELETE /admin/:id',
   'permissions GET /catalog',   // static labels only
   'analytics GET /insights',   // handler enforces one of the four analytics-specific view permissions
   'media POST /admin',          // checks "can upload for any content module" inside the handler
