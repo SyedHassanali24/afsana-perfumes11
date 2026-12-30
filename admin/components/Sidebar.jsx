@@ -38,6 +38,7 @@ const NAV_GROUPS = [
     { label: "Staff & roles", icon: ShieldCheck, href: "/admin/staff", permission: "staff.view" },
     { label: "Agent operations", icon: UsersRound, href: "/admin/agent-operations", permissions: ["agentInventory.view", "agentSales.view", "stockTransfers.view", "franchises.view", "franchiseSupplies.view", "teamRoom.view", "agentCommissions.view", "businessPeriods.view", "employeePayroll.view", "employeeAttendance.view", "leaveRequests.view", "leaveRequests.create", "leaveBalances.view", "workCalendar.view", "shiftSchedules.view"] },
     { label: "Agent profit settings", icon: Package, href: "/admin/agent-profit-settings", permission: "agentCommissions.edit" },
+    { label: "Staff stock requests", icon: Package, href: "/admin/agent-stock-requests", permission: "agentInventory.approve" },
     { label: "Backup", icon: DatabaseBackup, href: "/admin/backup", permission: "backup.export" },
     { label: "Storage & cache", icon: Database, href: "/admin/storage", permission: "backup.export" },
     { label: "Settings", icon: Settings, href: "/admin/settings", permission: "settings.view" },
