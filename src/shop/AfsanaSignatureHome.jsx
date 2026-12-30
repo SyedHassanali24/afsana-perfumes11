@@ -290,6 +290,8 @@ function getOrbitOptions(step, answers) {
 function Finder({ section = {} }){
   const navigate=useNavigate();
   const finderRef=useRef(null);
+  const stepHeadingRef=useRef(null);
+  const focusStepHeading=useRef(false);
   const transitionTimer=useRef(null);
   const transitionBusy=useRef(false);
   const resultAnalyticsSent=useRef(false);
@@ -362,6 +364,12 @@ function Finder({ section = {} }){
 
   useEffect(()=>()=>{if(transitionTimer.current)clearTimeout(transitionTimer.current);},[]);
 
+  useEffect(()=>{
+    if(!focusStepHeading.current)return;
+    focusStepHeading.current=false;
+    stepHeadingRef.current?.focus({preventScroll:true});
+  },[step]);
+
   const choose=(option)=>{
     if(transitionBusy.current||!option)return;
     transitionBusy.current=true;
@@ -373,6 +381,7 @@ function Finder({ section = {} }){
       setIsTransitioning(false);
       transitionBusy.current=false;
       transitionTimer.current=null;
+      focusStepHeading.current=true;
       setStep((previous)=>Math.min(5,previous+1));
     },680);
   };
@@ -383,6 +392,7 @@ function Finder({ section = {} }){
     setSelectedChoiceId('');
     resultAnalyticsSent.current=false;
     setAnswers((previous)=>previous.slice(0,Math.max(0,step-1)));
+    focusStepHeading.current=true;
     setStep((previous)=>Math.max(0,previous-1));
   };
   const reset=()=>{
@@ -391,6 +401,7 @@ function Finder({ section = {} }){
     resultAnalyticsSent.current=false;
     setIsTransitioning(false);
     setSelectedChoiceId('');
+    focusStepHeading.current=true;
     setStep(0);
     setAnswers([]);
   };
@@ -415,7 +426,7 @@ function Finder({ section = {} }){
             <div className={'afsana-ref-finder-state'+(isTransitioning?' is-transitioning':'')} key={step}>
               {step<5 ? <>
                 <p className="afsana-ref-finder-step">{(c.stepLabel||'ORBIT')} {String(step+1).padStart(2,'0')} / 05</p>
-                <h3>{c['step'+(step+1)+'Title']||prompt[0]}</h3>
+                <h3 ref={stepHeadingRef} tabIndex="-1">{c['step'+(step+1)+'Title']||prompt[0]}</h3>
                 <p className="afsana-ref-finder-sub">{c['step'+(step+1)+'Subtitle']||prompt[1]}</p>
                 <div className="afsana-orbit-scene" role="group" aria-label="Choose one of four fragrance elements">
                   <div className="afsana-orbit-ring afsana-orbit-ring-outer" aria-hidden="true"/>
@@ -451,7 +462,7 @@ function Finder({ section = {} }){
                 </div>
               </> : <>
                 <p className="afsana-ref-finder-step">{c.resultEyebrow||'YOUR SCENT MATCH IS READY'}</p>
-                <h3>{c.resultTitle||<>Your next chapter<br/>smells like this.</>}</h3>
+                <h3 ref={stepHeadingRef} tabIndex="-1">{c.resultTitle||<>Your next chapter<br/>smells like this.</>}</h3>
                 <section className="afsana-scent-dna" aria-label="Your five selected fragrance elements">
                   <div className="afsana-scent-dna-heading">
                     <div>
