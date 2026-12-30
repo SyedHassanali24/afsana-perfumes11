@@ -455,7 +455,7 @@ function Finder({ section = {} }){
                     <small>SCENT ORBIT</small>
                   </div>
                 </div>
-                <p className="afsana-orbit-hint">{isTransitioning?'Following your selection…':'Select one orbiting element to continue'}</p>
+                <p className="afsana-orbit-hint" role="status" aria-live="polite" aria-atomic="true">{isTransitioning?'Following your selection…':'Select one orbiting element to continue'}</p>
                 <div className="afsana-ref-finder-footer">
                   <button type="button" disabled={step===0||isTransitioning} onClick={goBack}>{c.backText||'← Back'}</button>
                   <span className="afsana-orbit-pick-count">4 ELEMENTS · 1 CHOICE</span>
