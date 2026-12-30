@@ -45,7 +45,7 @@ export default function StaffSelfServiceDashboard() {
   const refresh = useCallback(async () => {
     setLoading(true); setError("");
     const [me, products, referral, ownRequests] = await Promise.allSettled([
-      employeeOpsApi.myOverview(), employeeOpsApi.catalog(), growthApi.me(), growthApi.myRequests(),
+      employeeOpsApi.myOverview(), employeeOpsApi.myCatalog(), growthApi.me(), growthApi.myRequests(),
     ]);
     if (me.status === "fulfilled") {
       setOverview(me.value);
