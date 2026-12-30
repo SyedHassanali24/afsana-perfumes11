@@ -32,6 +32,7 @@ module.exports = function defaultRoleGrants(C) {
         ...all(['view'], ['dashboard', 'orders', 'products']),
         ...own(['view', 'create', 'edit'], ['agentInventory']),
         ...own(['view', 'create'], ['agentSales']),
+        ...own(['view', 'create'], ['influencerRequests']),
         ...own(['view', 'create'], ['employeeAttendance', 'leaveRequests']),
         ...own(['view'], ['leaveBalances', 'shiftSchedules']),
         ...own(['view', 'create'], ['teamRoom']),
