@@ -912,9 +912,9 @@ function AdminAgentOperationsPage() {
 }
 
 
-export default function AgentOperationsPage() {
+export default function AgentOperationsPage({ forceAdminView = false } = {}) {
   const { user, can } = useAuth();
-  const hasAdminOperations = can("staff.edit") || can("roles.edit") || can("agentInventory.approve") || can("agentInventory.manageStock") || can("agentSales.edit") || can("agentCommissions.edit") || can("franchises.view") || can("teamRoom.create");
-  if (user?.staffId && !hasAdminOperations) return <StaffSelfServiceDashboard />;
+  const hasAdminOperations = can("staff.edit") || can("roles.edit") || can("agentInventory.approve") || can("agentInventory.manageStock") || can("agentSales.edit") || can("agentCommissions.edit") || can("franchises.view");
+  if (!forceAdminView && user?.staffId && !hasAdminOperations) return <StaffSelfServiceDashboard />;
   return <AdminAgentOperationsPage />;
 }
