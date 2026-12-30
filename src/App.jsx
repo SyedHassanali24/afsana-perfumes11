@@ -29,6 +29,7 @@ const SettingsPage = lazy(() => import('../admin/settings/SettingsPage'));
 const StaffPage = lazy(() => import('../admin/staff/StaffPage'));
 const AgentOperationsPage = lazy(() => import('../admin/agent-operations/AgentOperationsPage'));
 const AgentProfitSettingsPage = lazy(() => import('../admin/agent-operations/AgentProfitSettingsPage'));
+const InfluencerRequestsPage = lazy(() => import('../admin/growth/InfluencerRequestsPage'));
 const MyAccountPage = lazy(() => import('../admin/account/MyAccountPage'));
 import RequireCustomer from './customer/RequireCustomer';
 const CustomerLoginPage = lazy(() => import('./customer/CustomerLoginPage'));
@@ -353,6 +354,7 @@ export default function App() {
           <Route path="/admin/staff" element={page(undefined, <StaffPage />)} />
           <Route path="/admin/agent-operations" element={page(undefined, <AgentOperationsPage />)} />
           <Route path="/admin/agent-profit-settings" element={page("agentCommissions.edit", <AgentProfitSettingsPage />)} />
+          <Route path="/admin/influencer-requests" element={page("referrals.view", <InfluencerRequestsPage />)} />
           <Route path="/admin/account" element={page(undefined, <MyAccountPage />)} />
           <Route path="/admin/*" element={<Navigate to="/admin" replace />} />
           </Route>
