@@ -5938,7 +5938,7 @@ undefined
   border-radius:20px;
   background:transparent;
   cursor:pointer;
-  transform:translate(-50%,-50%) rotate(var(--orbit-angle)) translateY(calc(-1 * var(--orbit-radius)));
+  transform:translate(-50%,-50%) rotate(var(--orbit-angle)) translateY(calc(0px - var(--orbit-radius)));
   -webkit-tap-highlight-color:transparent;
 }
 .afsana-orbit-option-face{
