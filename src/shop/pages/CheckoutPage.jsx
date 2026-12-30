@@ -23,6 +23,36 @@ function newCheckoutKey() {
   return `checkout-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+const CHECKOUT_KEY_PREFIX = 'afsana_checkout_pending_v1:';
+const CHECKOUT_KEY_TTL = 24 * 60 * 60 * 1000;
+
+async function checkoutPayloadSignature(payload) {
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function pendingCheckoutKey(signature) {
+  const storageKey = CHECKOUT_KEY_PREFIX + signature;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+    if (saved?.expiresAt > Date.now() && /^[A-Za-z0-9._:-]{8,128}$/.test(saved.key || '')) return saved.key;
+  } catch {}
+  const key = newCheckoutKey();
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify({ key, expiresAt: Date.now() + CHECKOUT_KEY_TTL }));
+  } catch {}
+  return key;
+}
+
+function clearPendingCheckoutKey(signature, key) {
+  try {
+    const storageKey = CHECKOUT_KEY_PREFIX + signature;
+    const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+    if (saved?.key === key) sessionStorage.removeItem(storageKey);
+  } catch {}
+}
+
 export default function CheckoutPage() {
   useTitle('Checkout');
   const shop = useShopSettings();
@@ -77,13 +107,20 @@ export default function CheckoutPage() {
       shippingAddress: { fullName: f.name.trim(), phone: f.phone.trim(), line1: f.line1.trim(), line2: f.line2.trim() || undefined, city: f.city.trim(), postalCode: f.postalCode.trim() || undefined },
     };
     // A Turnstile token is single-use and rotates after a failed attempt. It must not
-    // create a new checkout idempotency key for the same order payload.
-    const signature = JSON.stringify({ ...checkoutPayload, turnstileToken: undefined });
-    if (checkoutAttempt.current.signature !== signature) checkoutAttempt.current = { signature, key: newCheckoutKey() };
-    const idempotencyKey = checkoutAttempt.current.key;
+    // create a new checkout idempotency key for the same order payload. Keep only a
+    // SHA-256 fingerprint in sessionStorage so a page refresh can safely retry.
     setBusy(true);
+    let signature = '';
+    let idempotencyKey = '';
     try {
+      signature = await checkoutPayloadSignature({ ...checkoutPayload, turnstileToken: undefined });
+      idempotencyKey = checkoutAttempt.current.signature === signature
+        ? checkoutAttempt.current.key
+        : pendingCheckoutKey(signature);
+      checkoutAttempt.current = { signature, key: idempotencyKey };
       const { order } = await ordersApi.checkout(checkoutPayload, idempotencyKey);
+      clearPendingCheckoutKey(signature, idempotencyKey);
+      checkoutAttempt.current = { signature: '', key: '' };
       sendAnalyticsEvent('purchase', {
         orderValue: Number(order?.total || q.total || 0),
         couponCode: couponCode || '',
