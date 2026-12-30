@@ -5,6 +5,8 @@ const C = require('../../../services/agentCommissionService');
 
 const routes = [
   { method: 'GET', path: '/rules', permission: ['agentCommissions', 'view'], handler: ({ ctx }) => C.listRules(ctx) },
+  { method: 'GET', path: '/product-profit-rules', permission: ['agentCommissions', 'view'], handler: ({ ctx }) => C.listProductProfitRules(ctx) },
+  { method: 'PUT', path: '/product-profit-rules', permission: ['agentCommissions', 'edit'], body: S.productProfitRulesBody, reauth: true, handler: ({ ctx, body }) => C.saveProductProfitRules(ctx, body) },
   { method: 'POST', path: '/rules', permission: ['agentCommissions', 'create'], body: S.ruleBody, reauth: true,
     handler: async ({ ctx, body }) => res(201, await C.createRule(ctx, body)) },
   { method: 'PATCH', path: '/rules/:id', permission: ['agentCommissions', 'edit'], body: S.rulePatch, reauth: true,
