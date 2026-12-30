@@ -9,6 +9,7 @@ const { paging, pageMeta, escapeRegex } = require('../middleware/pagination');
 const { withTx } = require('./tx');
 const { withIdempotency } = require('./idempotency');
 const { audit } = require('./audit');
+const { notifyAdmin } = require('./notificationService');
 const { normalizePhone } = require('./phone');
 const { granted, canViewProfit, canViewCosts, visibleStockLines, visibleAgentPerformance } = require('./employeeOpsPrivacy');
 
@@ -172,6 +173,12 @@ async function requestStock(ctx, body) {
   const lines = await prepareRequestLines(body.lines);
   const request = await AgentStockRequest.create({
     staffId, lines, requestNote: body.requestNote || '', createdBy: ctx.user._id,
+  });
+  await notifyAdmin({
+    type: 'inventory_change', title: 'Staff stock request awaiting approval',
+    body: (ctx.staff?.name || ctx.user.name || 'A staff member') + ' requested ' + lines.length + ' stock item(s).',
+    link: '/admin/agent-stock-requests', forPermission: 'agentInventory.approve',
+    idempotencyKey: 'agent-stock-request-' + String(request._id),
   });
   return { request: { id: request._id, status: request.status, lines: request.lines, createdAt: request.createdAt } };
 }
