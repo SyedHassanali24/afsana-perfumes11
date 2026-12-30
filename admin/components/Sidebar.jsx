@@ -29,6 +29,7 @@ const NAV_GROUPS = [
     { label: "Email Marketing", icon: Mail, href: "/admin/email-marketing", permission: "campaigns.view" },
     { label: "WhatsApp Marketing", icon: MessageCircle, href: "/admin/whatsapp-marketing", permission: "campaigns.view" },
     { label: "Growth & referrals", icon: Target, href: "/admin/growth", permission: "dashboard.view" },
+    { label: "Influencer requests", icon: Users, href: "/admin/influencer-requests", permission: "referrals.view" },
     { label: "CMS", icon: LayoutTemplate, href: "/admin/cms", permission: "homepage.view" },
   ]},
   { label: "Operations", items: [
