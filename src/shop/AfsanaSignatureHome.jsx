@@ -153,10 +153,152 @@ function AfsanaMemoryFeature({ products = [], loading = false }){
   </section>;
 }
 
+
+const orbitItem = (id,name,description,symbol,color,branch,tags) => ({id,name,description,symbol,color,branch,tags});
+
+const ORBIT_ROOT = [
+  orbitItem('red-rose','Red Rose','Velvety petals and a romantic first impression.','🌹','#ff416d','floral',['rose','floral','petal','romantic']),
+  orbitItem('sandalwood','Sandalwood','Creamy wood with a smooth, grounded feel.','🪵','#d5a56b','woods',['sandalwood','wood','creamy','woody']),
+  orbitItem('bergamot','Bergamot','Sparkling citrus with a bright, crisp lift.','🍋','#f4d13d','fresh',['bergamot','citrus','fresh','bright']),
+  orbitItem('amber-resin','Amber Resin','Golden warmth with a rich, glowing character.','🟠','#ff9b43','warm',['amber','resin','warm','rich'])
+];
+
+const ORBIT_DECKS = {
+  floral: [
+    [
+      orbitItem('jasmine','Jasmine Bloom','Soft white petals with a luminous feel.','🌼','#f7c9ef','floral',['jasmine','floral','white flower']),
+      orbitItem('peony','Peony Petals','A fresh, airy floral impression.','🌸','#ff9abc','floral',['peony','floral','petal']),
+      orbitItem('neroli','Neroli','A bright blossom with a citrus edge.','🍊','#ffbd68','fresh',['neroli','citrus','fresh']),
+      orbitItem('white-musk','White Musk','Clean, soft and close to the skin.','🤍','#dce8ff','warm',['musk','clean','soft'])
+    ],
+    [
+      orbitItem('magnolia','Magnolia','Creamy petals with a gentle elegance.','🌺','#f4a9d4','floral',['magnolia','floral','petal']),
+      orbitItem('green-tea','Green Tea','Fresh leaves and a cool, clear lift.','🍃','#75d8a1','fresh',['green tea','fresh','green']),
+      orbitItem('sandalwood-heart','Sandalwood Heart','Smooth woods with a creamy depth.','🪵','#c79a6a','woods',['sandalwood','wood','creamy']),
+      orbitItem('honey','Honey Accord','Golden sweetness with soft warmth.','🍯','#f2b83c','warm',['honey','sweet','warm'])
+    ],
+    [
+      orbitItem('violet','Violet','Powder-soft petals with a cool edge.','💜','#b99aff','floral',['violet','floral','powder']),
+      orbitItem('bergamot-leaf','Bergamot Leaf','Green citrus with a lively sparkle.','🍋','#e9d64b','fresh',['bergamot','citrus','green']),
+      orbitItem('vetiver','Vetiver','Earthy roots and dry, elegant woods.','🌿','#8ebc78','woods',['vetiver','earthy','wood']),
+      orbitItem('tonka','Tonka Bean','Smooth, sweet warmth with a soft finish.','🫘','#c88b58','warm',['tonka','sweet','warm'])
+    ],
+    [
+      orbitItem('rosewater','Rosewater','A sheer petal note with a fresh finish.','🌹','#ff658b','floral',['rose','floral','fresh']),
+      orbitItem('saffron','Saffron','A warm, golden aromatic accent.','🧡','#f3a047','warm',['saffron','spice','warm']),
+      orbitItem('cedar','Cedarwood','Dry, clean wood with quiet presence.','🪵','#b78654','woods',['cedar','wood','dry']),
+      orbitItem('citrus-blossom','Citrus Blossom','Bright petals with a sunny lift.','🍊','#ffc45b','fresh',['citrus','blossom','fresh'])
+    ]
+  ],
+  woods: [
+    [
+      orbitItem('oud','Oud','Deep, resinous wood with a magnetic edge.','🌑','#9b82cb','woods',['oud','wood','resin','deep']),
+      orbitItem('cedarwood','Cedarwood','Dry timber with a clean, calm character.','🪵','#c18b5d','woods',['cedar','wood','dry']),
+      orbitItem('bergamot-wood','Bergamot Peel','A crisp citrus contrast to dark woods.','🍋','#e8d64d','fresh',['bergamot','citrus','fresh']),
+      orbitItem('labdanum','Labdanum','A rich resin with glowing warmth.','🟤','#d99050','warm',['labdanum','resin','amber','warm'])
+    ],
+    [
+      orbitItem('vetiver-root','Vetiver Root','Earthy, dry and quietly distinctive.','🌿','#8fbf74','woods',['vetiver','earthy','wood']),
+      orbitItem('violet-wood','Violet','A cool floral contrast with soft depth.','💜','#b89ae9','floral',['violet','floral']),
+      orbitItem('lemon-zest','Lemon Zest','Bright citrus with an energetic snap.','🍋','#f1db36','fresh',['lemon','citrus','fresh']),
+      orbitItem('vanilla','Vanilla Pod','Smooth sweetness with a warm finish.','🤎','#d8a16b','warm',['vanilla','sweet','warm'])
+    ],
+    [
+      orbitItem('patchouli','Patchouli','Earthy leaves with a textured depth.','🍂','#a77d50','woods',['patchouli','earthy','wood']),
+      orbitItem('neroli-leaf','Neroli','Fresh blossom with a bright green edge.','🍊','#ffbd68','fresh',['neroli','fresh','citrus']),
+      orbitItem('amber-drop','Amber','Warm resin with a golden glow.','🟠','#f29a45','warm',['amber','resin','warm']),
+      orbitItem('rosewood','Rose','A soft floral contrast to rich woods.','🌹','#ff557d','floral',['rose','floral','wood'])
+    ],
+    [
+      orbitItem('oakmoss','Oakmoss','Green, earthy depth with a forest feel.','🌳','#79a66c','woods',['oakmoss','moss','earthy']),
+      orbitItem('white-tea','White Tea','Airy freshness with a delicate feel.','🍵','#b8d9bd','fresh',['tea','fresh','clean']),
+      orbitItem('cacao','Cacao','Dark, smooth warmth with a gourmand edge.','🍫','#bb8059','warm',['cacao','chocolate','warm']),
+      orbitItem('peony-wood','Peony','A bright floral touch against deep tones.','🌸','#ff9abd','floral',['peony','floral','petal'])
+    ]
+  ],
+  fresh: [
+    [
+      orbitItem('lemon','Lemon Zest','Crisp citrus with a bright first spark.','🍋','#efdb3c','fresh',['lemon','citrus','fresh']),
+      orbitItem('grapefruit','Grapefruit','Juicy, tangy and full of energy.','🍊','#ff9a68','fresh',['grapefruit','citrus','fresh']),
+      orbitItem('jasmine-fresh','Jasmine','Soft blossoms floating over fresh air.','🌼','#f3c5ed','floral',['jasmine','floral']),
+      orbitItem('sandal-fresh','Sandalwood','A creamy wood to ground the brightness.','🪵','#cca06c','woods',['sandalwood','wood','creamy'])
+    ],
+    [
+      orbitItem('mint','Wild Mint','Cool green freshness with a lively lift.','🌿','#58d79a','fresh',['mint','green','fresh']),
+      orbitItem('magnolia-fresh','Magnolia','A soft floral note with a clean feel.','🌺','#f4abd2','floral',['magnolia','floral']),
+      orbitItem('cedar-fresh','Cedar','Dry wood that adds a calm foundation.','🪵','#bd8958','woods',['cedar','wood']),
+      orbitItem('amber-fresh','Amber','A warm golden counterpoint to fresh notes.','🟠','#f2a04d','warm',['amber','warm','resin'])
+    ],
+    [
+      orbitItem('sea-salt','Sea Salt','Mineral freshness with an open-air feel.','🌊','#6bc9ef','fresh',['sea salt','mineral','fresh']),
+      orbitItem('rose-fresh','Rosewater','A light petal note with a fresh finish.','🌹','#ff6c90','floral',['rose','floral','fresh']),
+      orbitItem('vetiver-fresh','Vetiver','A dry green note with earthy character.','🌿','#90b87b','woods',['vetiver','earthy','wood']),
+      orbitItem('tonka-fresh','Tonka','Soft warmth to round the citrus edge.','🫘','#d09a68','warm',['tonka','warm','sweet'])
+    ],
+    [
+      orbitItem('green-tea-fresh','Green Tea','Clean leaves and a gentle coolness.','🍵','#9dd0a7','fresh',['green tea','tea','fresh']),
+      orbitItem('vanilla-fresh','Vanilla','A creamy finish beneath bright notes.','🤎','#d7aa7b','warm',['vanilla','warm','sweet']),
+      orbitItem('violet-fresh','Violet','A cool floral accent with a soft edge.','💜','#b79ae7','floral',['violet','floral']),
+      orbitItem('oud-fresh','Oud','A deep base for a bright opening.','🌑','#9981c4','woods',['oud','wood','deep'])
+    ]
+  ],
+  warm: [
+    [
+      orbitItem('vanilla-pod','Vanilla Pod','Creamy sweetness with a soft glow.','🤎','#d6a16f','warm',['vanilla','sweet','warm']),
+      orbitItem('tonka-warm','Tonka Bean','Smooth warmth with a gently toasted feel.','🫘','#c58b59','warm',['tonka','warm','sweet']),
+      orbitItem('neroli-warm','Neroli','A sparkling blossom to lift the warmth.','🍊','#ffc16a','fresh',['neroli','fresh','citrus']),
+      orbitItem('cedar-warm','Cedarwood','A calm woody anchor with dry texture.','🪵','#bd8958','woods',['cedar','wood','dry'])
+    ],
+    [
+      orbitItem('saffron-warm','Saffron','Golden spice with a rich character.','🧡','#f09b46','warm',['saffron','spice','warm']),
+      orbitItem('bergamot-warm','Bergamot','Bright citrus that cuts through the warmth.','🍋','#e9d34a','fresh',['bergamot','citrus','fresh']),
+      orbitItem('iris-warm','Iris','Powder-soft floral elegance.','💜','#b5a1e8','floral',['iris','floral','powder']),
+      orbitItem('oud-warm','Oud','Dark woods with a resinous depth.','🌑','#9580c2','woods',['oud','wood','resin'])
+    ],
+    [
+      orbitItem('cacao-warm','Cacao','A dark, velvety gourmand note.','🍫','#b87b57','warm',['cacao','chocolate','warm']),
+      orbitItem('mint-warm','Mint','A cool green contrast to warm notes.','🌿','#58d69a','fresh',['mint','green','fresh']),
+      orbitItem('rose-warm','Rose','A soft floral contrast with rich warmth.','🌹','#ff5d84','floral',['rose','floral','petal']),
+      orbitItem('patchouli-warm','Patchouli','Earthy depth with a dry woody edge.','🍂','#a47a51','woods',['patchouli','wood','earthy'])
+    ],
+    [
+      orbitItem('labdanum-warm','Labdanum','A resinous golden finish.','🟤','#d99050','warm',['labdanum','resin','amber']),
+      orbitItem('grapefruit-warm','Grapefruit','A bright citrus flash at the finish.','🍊','#ff9e6c','fresh',['grapefruit','citrus','fresh']),
+      orbitItem('peony-warm','Peony','A gentle petal note with airy softness.','🌸','#ff9abd','floral',['peony','floral','petal']),
+      orbitItem('vetiver-warm','Vetiver','Earthy green roots with a clean dry trail.','🌿','#8db77a','woods',['vetiver','earthy','wood'])
+    ]
+  ]
+};
+
+const ORBIT_PROMPTS = [
+  ['Which fragrance element pulls you in?','Choose the first ingredient that catches your eye.'],
+  ['Follow that first note.','Explore the scent world it opens up.'],
+  ['Which detail belongs in your blend?','Choose the element that makes the scent feel more personal.'],
+  ['What texture feels right?','Move closer to the character you want to wear.'],
+  ['Choose the trail you want to leave.','One final choice will reveal your AFSANA match.']
+];
+
+const ORBIT_PRODUCT_SLUGS = ['astral-drift','red-forest','mood-swing','ember-light'];
+const ORBIT_BRANCH_PRODUCT = {fresh:'astral-drift',woods:'red-forest',floral:'mood-swing',warm:'ember-light'};
+
+function getOrbitOptions(step, answers) {
+  if (step === 0) return ORBIT_ROOT;
+  const branch = answers[step - 1]?.branch || 'fresh';
+  return ORBIT_DECKS[branch]?.[step - 1] || ORBIT_DECKS.fresh[step - 1];
+}
+
 function Finder({ section = {} }){
   const navigate=useNavigate();
   const finderRef=useRef(null);
+  const transitionTimer=useRef(null);
+  const transitionBusy=useRef(false);
+  const resultAnalyticsSent=useRef(false);
   const [catalogueNeeded,setCatalogueNeeded]=useState(false);
+  const [step,setStep]=useState(0);
+  const [answers,setAnswers]=useState([]);
+  const [selectedChoiceId,setSelectedChoiceId]=useState('');
+  const [isTransitioning,setIsTransitioning]=useState(false);
+
   useEffect(()=>{
     const element=finderRef.current;
     if(!element)return undefined;
@@ -173,90 +315,158 @@ function Finder({ section = {} }){
     observer.observe(element);
     return ()=>observer.disconnect();
   },[]);
+
   const {data,loading}=useApi(
-    ()=>catalogueNeeded?productsApi.list({sort:'popular',limit:36}):Promise.resolve({products:[]}),
+    ()=>catalogueNeeded?productsApi.list({sort:'popular',limit:100}):Promise.resolve({products:[]}),
     [catalogueNeeded]
   );
   const products=data?.products||[];
   const c=section.config||{};
-  const defaults=[
-    {q:'How do you want your fragrance to feel?',sub:'Start with the energy you want to carry.',opts:[['Magnetic','Deep, confident and a little mysterious.'],['Luminous','Fresh, airy and effortlessly radiant.'],['Electric','Bright, bold and full of energy.'],['Comforting','Warm, soft and quietly addictive.']]},
-    {q:'Which world pulls you in?',sub:'Think about the atmosphere you love.',opts:[['After dark','Warm lights, velvet textures and late nights.'],['Open air','Sunlight, fresh air and wide-open spaces.'],['City pulse','Art, movement, music and new ideas.'],['Slow mornings','Soft light, calm rituals and comfort.']]},
-    {q:'Which notes sound most like you?',sub:'Choose what you naturally gravitate towards.',opts:[['Amber & woods','Warm resin, sandalwood and smoky depth.'],['Florals & musk','Petals, clean skin and soft elegance.'],['Citrus & spice','Fresh zest, pepper and aromatic lift.'],['Vanilla & tonka','Creamy warmth and gentle sweetness.']]},
-    {q:'When will you wear it most?',sub:'A scent can change with the moment.',opts:[['Everyday signature','Something that feels like you, daily.'],['Evening presence','A memorable trail after sunset.'],['Special occasions','Something expressive and distinctive.'],['A little of everything','Versatile, balanced and easy to love.']]},
-    {q:'How should it announce you?',sub:'The final detail makes the match personal.',opts:[['Close & intimate','A personal discovery, just for those close.'],['Noticeable & elegant','A beautiful trail that turns heads.'],['Bold & unforgettable','A confident entrance with presence.'],['Fresh & effortless','A clean impression that feels natural.']]}
-  ];
-  const qs=defaults.map((base,index)=>{
-    const n=index+1, raw=String(c['step'+n+'Options']||'').trim();
-    const opts=raw?raw.split(/\r?\n/).map(line=>{const [title='',description='',slugs='']=line.split('|');return [title.trim(),description.trim(),slugs.split(',').map(x=>x.trim()).filter(Boolean)]}).filter(x=>x[0]):base.opts.map(x=>[...x,[]]);
-    return {q:c['step'+n+'Title']||base.q,sub:c['step'+n+'Subtitle']||base.sub,opts:opts.length?opts:base.opts.map(x=>[...x,[]])};
-  });
-  const [step,setStep]=useState(0),[answers,setAnswers]=useState([]);
-  const resultAnalyticsSent=useRef(false);
-  const tags=[['oud','amber','wood'],['fresh','citrus','floral'],['citrus','spice','aromatic'],['amber','vanilla','musk']];
-  const selectedNotes=tags[answers[2] ?? 0] || tags[0];
-  const mappedVotes={};
-  answers.forEach((answer,index)=>{const option=qs[index]?.opts?.[answer];(option?.[2]||[]).forEach(slug=>{mappedVotes[slug]=(mappedVotes[slug]||0)+1;});});
-  const mappedSlug=Object.keys(mappedVotes).sort((a,b)=>mappedVotes[b]-mappedVotes[a])[0];
-  const mappedProduct=mappedSlug?products.find(p=>String(p.slug||'').toLowerCase()===mappedSlug.toLowerCase()):null;
-  const ranked=[...products].sort((a,b)=>{
-    const text=(p)=>[p.name,p.fragrance?.family,p.fragrance?.gender,p.notes?.top,p.notes?.heart,p.notes?.base].flat().filter(Boolean).join(' ').toLowerCase();
-    const score=(p)=>selectedNotes.reduce((n,k)=>n+(text(p).includes(k)?1:0),0)+(answers[0]===0&&/evening|unisex/i.test(text(p))?1:0)+(answers[0]===1&&/fresh|floral/i.test(text(p))?1:0);
-    return score(b)-score(a);
-  });
-  const match=mappedProduct||ranked[0];
-  useEffect(()=>{if(step>=qs.length&&match&&!resultAnalyticsSent.current){resultAnalyticsSent.current=true;sendAnalyticsEvent('scent_finder_result',{scentFamily:String(match.fragrance?.family||match.fragrance?.gender||'AFSANA').slice(0,80),scentNotes:selectedNotes});}},[step,match?.id,match?.name,selectedNotes.join(',')]);
+  const currentOptions=step<5?getOrbitOptions(step,answers):[];
+  const prompt=ORBIT_PROMPTS[Math.min(step,4)];
+  const selectedTags=answers.flatMap((answer)=>answer?.tags||[]);
+  const branchCounts=answers.reduce((counts,answer)=>{
+    if(answer?.branch) counts[answer.branch]=(counts[answer.branch]||0)+1;
+    return counts;
+  },{});
+  const dominantBranch=Object.keys(branchCounts).sort((a,b)=>branchCounts[b]-branchCounts[a])[0]||'fresh';
+  const curatedProducts=ORBIT_PRODUCT_SLUGS
+    .map((slug)=>products.find((product)=>String(product?.slug||'').toLowerCase()===slug))
+    .filter(Boolean);
+  const rankedProducts=curatedProducts.map((product)=>{
+    const profile=[
+      product?.name,product?.slug,product?.fragrance?.family,product?.fragrance?.gender,
+      product?.fragrance?.concentration,product?.notes?.top,product?.notes?.heart,product?.notes?.base,
+      product?.content?.shortDescription,product?.content?.description
+    ].map((value)=>Array.isArray(value)?value.join(' '):String(value||'')).join(' ').toLowerCase();
+    const noteScore=selectedTags.reduce((score,tag)=>score+(tag&&profile.includes(String(tag).toLowerCase())?3:0),0);
+    const branchScore=product.slug===ORBIT_BRANCH_PRODUCT[dominantBranch]?(branchCounts[dominantBranch]||0)*2:0;
+    return {...product,_orbitScore:noteScore+branchScore};
+  }).sort((a,b)=>b._orbitScore-a._orbitScore);
+  const match=rankedProducts[0]||null;
   const matchImage=match?.image?.url || match?.media?.find?.((item)=>item?.kind==='main' && item?.url)?.url || match?.media?.find?.((item)=>item?.url)?.url || '';
-  const choose=(index)=>setAnswers(prev=>{const next=[...prev];next[step]=index;return next;});
-  const next=()=>{if(answers[step]===undefined)return;setStep(v=>Math.min(qs.length,v+1));};
-  const reset=()=>{resultAnalyticsSent.current=false;setStep(0);setAnswers([]);};
-  const total=String(qs.length).padStart(2,'0');
+  const matchNotes=['top','heart','base'].flatMap((phase)=> {
+    const value=match?.notes?.[phase];
+    return Array.isArray(value)?value:(typeof value==='string'?value.split(/[,;·]/).map((item)=>item.trim()).filter(Boolean):[]);
+  }).filter(Boolean).slice(0,6);
+  const noteSummary=Array.from(new Set(selectedTags)).slice(0,10);
+  useEffect(()=>{
+    if(step>=5&&match&&!resultAnalyticsSent.current){
+      resultAnalyticsSent.current=true;
+      sendAnalyticsEvent('scent_finder_result',{
+        scentFamily:String(match.fragrance?.family||match.fragrance?.gender||'AFSANA').slice(0,80),
+        scentNotes:noteSummary
+      });
+    }
+  },[step,match?.id,match?.name,noteSummary.join(',')]);
+
+  useEffect(()=>()=>{if(transitionTimer.current)clearTimeout(transitionTimer.current);},[]);
+
+  const choose=(option)=>{
+    if(transitionBusy.current||!option)return;
+    transitionBusy.current=true;
+    setSelectedChoiceId(option.id);
+    setIsTransitioning(true);
+    transitionTimer.current=setTimeout(()=>{
+      setAnswers((previous)=>[...previous.slice(0,step),option]);
+      setSelectedChoiceId('');
+      setIsTransitioning(false);
+      transitionBusy.current=false;
+      transitionTimer.current=null;
+      setStep((previous)=>Math.min(5,previous+1));
+    },680);
+  };
+  const goBack=()=>{
+    if(transitionTimer.current){clearTimeout(transitionTimer.current);transitionTimer.current=null;}
+    transitionBusy.current=false;
+    setIsTransitioning(false);
+    setSelectedChoiceId('');
+    resultAnalyticsSent.current=false;
+    setAnswers((previous)=>previous.slice(0,Math.max(0,step-1)));
+    setStep((previous)=>Math.max(0,previous-1));
+  };
+  const reset=()=>{
+    if(transitionTimer.current){clearTimeout(transitionTimer.current);transitionTimer.current=null;}
+    transitionBusy.current=false;
+    resultAnalyticsSent.current=false;
+    setIsTransitioning(false);
+    setSelectedChoiceId('');
+    setStep(0);
+    setAnswers([]);
+  };
+  const matchFamily=match?.fragrance?.family||match?.fragrance?.concentration||'AFSANA SIGNATURE';
+  const matchDescription=match?.content?.shortDescription||'A fragrance selected from the live AFSANA collection using your five scent choices.';
   return <>
-    <section ref={finderRef} className={`afsana-ref-finder${step>=qs.length?' afsana-ref-finder-result':''}`} id="finderSection">
+    <section ref={finderRef} className={'afsana-ref-finder'+(step>=5?' afsana-ref-finder-result':'')} id="finderSection">
       <div className="container-xl">
         <div className="afsana-ref-finder-grid">
           <div className="afsana-ref-finder-intro">
             <p className="afsana-ref-eyebrow">{c.finderEyebrow||'AFSANA SCENT INTELLIGENCE'}</p>
             <h2>{c.finderHeading||'Your scent'}<br/><em>{c.finderHeadingAccent||'has a personality.'}</em></h2>
-            <p>{c.finderIntro||'Answer five thoughtful questions and discover a fragrance from the live AFSANA collection that matches your mood, notes and moment.'}</p>
+            <p>{c.finderIntro||'Move through five scent orbits. Follow the notes and discover the AFSANA fragrance that feels like you.'}</p>
             <div className="afsana-ref-finder-signature" aria-hidden="true">
-              <span>THE ART OF SCENT</span><b>✦</b><span>FIVE QUESTIONS · ONE SIGNATURE</span>
+              <span>THE ART OF SCENT</span><b>✦</b><span>FIVE ORBITS · ONE SIGNATURE</span>
             </div>
           </div>
           <div className="afsana-ref-finder-box">
-            <div className="afsana-ref-finder-progress" role="progressbar" aria-label="Scent discovery progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow={Math.min(step,qs.length)}>
-              <span style={{width:`${(step/qs.length)*100}%`}}/>
+            <div className="afsana-ref-finder-progress" role="progressbar" aria-label="Scent discovery progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow={Math.min(step,5)}>
+              <span style={{width:(step/5*100)+'%'}}/>
             </div>
-            <div className="afsana-ref-finder-state" key={step}>
-              {step<qs.length ? <>
-                <p className="afsana-ref-finder-step">{(c.stepLabel||'STEP')} {String(step+1).padStart(2,'0')} / {total}</p>
-                <h3>{qs[step].q}</h3>
-                <p className="afsana-ref-finder-sub">{qs[step].sub}</p>
-                <div className="afsana-ref-finder-options">
-                  {qs[step].opts.map(([title,description],i)=><button type="button" key={title+'-'+i} onClick={()=>choose(i)} className={answers[step]===i?'selected':''}>
-                    <b>{title}</b><small>{description}</small>
-                  </button>)}
+            <div className={'afsana-ref-finder-state'+(isTransitioning?' is-transitioning':'')} key={step}>
+              {step<5 ? <>
+                <p className="afsana-ref-finder-step">{(c.stepLabel||'ORBIT')} {String(step+1).padStart(2,'0')} / 05</p>
+                <h3>{c['step'+(step+1)+'Title']||prompt[0]}</h3>
+                <p className="afsana-ref-finder-sub">{c['step'+(step+1)+'Subtitle']||prompt[1]}</p>
+                <div className="afsana-orbit-scene" role="group" aria-label="Choose one of four fragrance elements">
+                  <div className="afsana-orbit-ring afsana-orbit-ring-outer" aria-hidden="true"/>
+                  <div className="afsana-orbit-ring afsana-orbit-ring-inner" aria-hidden="true"/>
+                  <div className="afsana-orbit-track">
+                    {currentOptions.map((option,index)=><button
+                      type="button"
+                      key={option.id}
+                      className={'afsana-orbit-option'+(selectedChoiceId===option.id?' is-selected':'')}
+                      style={{'--orbit-angle':(index*90)+'deg','--orbit-color':option.color}}
+                      onClick={()=>choose(option)}
+                      disabled={isTransitioning}
+                      aria-label={'Choose '+option.name+'. '+option.description}
+                      aria-pressed={selectedChoiceId===option.id}
+                    >
+                      <span className="afsana-orbit-option-face">
+                        <span className="afsana-orbit-symbol" aria-hidden="true">{option.symbol}</span>
+                        <strong>{option.name}</strong>
+                        <small>{option.description}</small>
+                      </span>
+                    </button>)}
+                  </div>
+                  <div className="afsana-orbit-core" aria-hidden="true">
+                    <span className="afsana-orbit-core-star">✦</span>
+                    <strong>AFSANA</strong>
+                    <small>SCENT ORBIT</small>
+                  </div>
                 </div>
+                <p className="afsana-orbit-hint">{isTransitioning?'Following your selection…':'Select one orbiting element to continue'}</p>
                 <div className="afsana-ref-finder-footer">
-                  <button type="button" disabled={step===0} onClick={()=>setStep(v=>Math.max(0,v-1))}>{c.backText||'← Back'}</button>
-                  <button type="button" disabled={answers[step]===undefined} onClick={next}>{step===qs.length-1?(c.revealText||'Reveal my scent'):(c.nextText||'Next step')} ↗</button>
+                  <button type="button" disabled={step===0||isTransitioning} onClick={goBack}>{c.backText||'← Back'}</button>
+                  <span className="afsana-orbit-pick-count">4 ELEMENTS · 1 CHOICE</span>
                 </div>
               </> : <>
                 <p className="afsana-ref-finder-step">{c.resultEyebrow||'YOUR SCENT MATCH IS READY'}</p>
                 <h3>{c.resultTitle||<>Your next chapter<br/>smells like this.</>}</h3>
                 {match ? <div className="afsana-ref-match">
                   <div className="afsana-ref-match-image">
-                    {matchImage ? <img src={matchImage} srcSet={responsiveUnsplashSrcSet(matchImage, 66)} sizes="(max-width: 700px) 90vw, 40vw" alt={match.name||'Matched AFSANA fragrance'} width="1000" height="1250" loading="lazy"/> : <div className="afsana-ref-match-image-empty"><span>AFSANA</span><small>PRODUCT IMAGE NOT AVAILABLE</small></div>}
+                    {matchImage ? <img src={matchImage} srcSet={responsiveUnsplashSrcSet(matchImage,66)} sizes="(max-width: 700px) 90vw, 40vw" alt={match.name||'Matched AFSANA fragrance'} width="1000" height="1250" loading="lazy"/> : <div className="afsana-ref-match-image-empty"><span>AFSANA</span><small>PRODUCT IMAGE NOT AVAILABLE</small></div>}
                   </div>
                   <div className="afsana-ref-match-copy">
-                    <p>{c.matchLabel||'YOUR MATCH · CURATED FROM THE LIVE COLLECTION'}</p>
+                    <p>{c.matchLabel||'YOUR MATCH · FROM THE LIVE AFSANA COLLECTION'}</p>
                     <h4>{match.name}</h4>
-                    <span>{match.fragrance?.family||match.fragrance?.concentration||'AFSANA SIGNATURE'}</span>
-                    <p>{match.content?.shortDescription||c.matchFallback||'A fragrance selected from the AFSANA collection based on your answers.'}</p>
-                    <strong>{match.priceFrom? `From PKR ${Number(match.priceFrom).toLocaleString('en-PK')}`:'Explore fragrance'}</strong>
+                    <span>{matchFamily}</span>
+                    <p>{matchDescription}</p>
+                    {matchNotes.length>0&&<div className="afsana-ref-match-notes"><small>NOTES IN THE LIVE CATALOGUE</small><div>{matchNotes.map((note,index)=><span key={note+'-'+index}>{note}</span>)}</div></div>}
+                    <strong>{match.priceFrom?'From PKR '+Number(match.priceFrom).toLocaleString('en-PK'):'Explore fragrance'}</strong>
                   </div>
-                </div> : <p className="afsana-ref-finder-sub">{c.noMatchText||'Your matching collection is loading. Browse the complete collection to find your scent.'}</p>}
+                </div> : <p className="afsana-ref-finder-sub">{loading?'Loading the four signature matches from AFSANA…':'The four selected signature fragrances are not available in the current public catalogue.'}</p>}
                 <div className="afsana-ref-finder-footer">
+                  <button type="button" onClick={goBack}>{c.backText||'← Back'}</button>
                   <button type="button" onClick={reset}>{c.restartText||'Start again'}</button>
                   <button type="button" onClick={()=>navigate(match?.slug?'/product/'+match.slug:'/shop')}>{match?(c.matchButtonText||'Explore my match'):(c.noMatchButtonText||'Explore collection')} ↗</button>
                 </div>
@@ -266,9 +476,10 @@ function Finder({ section = {} }){
         </div>
       </div>
     </section>
-    <AfsanaMemoryFeature products={products} loading={!catalogueNeeded || loading}/>
+    <AfsanaMemoryFeature products={products} loading={!catalogueNeeded||loading}/>
   </>;
 }
+
 function Story(){return <section className="bg-[#faf8f4] py-20 sm:py-32"><div className="container-xl"><div className="story-grid"><div className="story-image"><div className="absolute -inset-4 border border-[#748e40]/35 translate-x-4 translate-y-4"/><img src={img.story} srcSet={responsiveUnsplashSrcSet(img.story, 66)} sizes="(max-width: 700px) 100vw, 50vw" alt="The House of Afsana" width="1000" height="1136" loading="lazy" decoding="async" className="relative aspect-[.88] w-full object-cover"/></div><div><Eyebrow>The House of Afsana</Eyebrow><h2 className="mt-6 font-display text-5xl sm:text-7xl leading-[.9]">A fragrance<br/>is a <em className="text-[#263e0e]">memory.</em></h2><p className="mt-7 text-sm leading-7 text-[#5f654f]">We believe the most powerful fragrances are not simply smelled — they are remembered.</p><p className="mt-4 text-sm leading-7 text-[#5f654f]">Our perfumers combine traditional craftsmanship with contemporary composition, creating scents that feel timeless yet distinctly personal.</p><div className="mt-9 font-display italic text-2xl text-[#263e0e]">Crafted for the unforgettable.</div></div></div></div></section>;}
 function Film(){const cards=[['01 / Atmosphere','The First Impression',img.signature],['02 / Ingredient','Dark Woods',img.woods],['03 / Craft','Made by Hand',img.floral],['04 / Emotion','Leave a Trace',img.gifting]];return <section className="bg-[#182308] py-20 sm:py-28 text-white"><div className="container-xl"><div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-7 mb-12"><div><Eyebrow light>A moving story</Eyebrow><h2 className="mt-6 font-display text-5xl sm:text-7xl leading-[.9]">Watch the<br/><em className="text-[#b4bf41]">world of Afsana.</em></h2></div><p className="max-w-md text-sm leading-7 text-white/55">Four glimpses into the atmosphere, ingredients, craftsmanship and emotion behind the house.</p></div><div className="video-wall cinematic-video-wall">{cards.map(([n,t,src])=><article key={t} className="video-card group cinematic-video-card"><video className="absolute inset-0 h-full w-full object-cover opacity-70 transition duration-1000 group-hover:scale-110 group-hover:opacity-95" autoPlay muted loop playsInline preload="metadata" poster={src} aria-label={t}><source src={video} type="video/mp4"/></video><div className="absolute inset-0 bg-gradient-to-t from-[#182308] via-[#182308]/10 to-transparent"/><div className="video-label"><span>{n}</span><h3>{t}</h3><p className="mt-2 max-w-[18rem] text-[10px] leading-5 text-white/55">A moving glimpse into the world, material and emotion of Afsana.</p></div></article>)}</div></div></section>;}
 function Ritual(){const items=[['01','Prepare','Apply to clean, moisturised skin to give the fragrance a soft foundation.'],['02','Pulse','Focus on pulse points where warmth allows the fragrance to evolve naturally.'],['03','Layer','Combine complementary notes to create a scent that feels entirely yours.'],['04','Leave','The final note should arrive softly — and stay in someone’s memory.']];return <section className="bg-white py-20 sm:py-28"><div className="container-xl"><Eyebrow>The fragrance ritual</Eyebrow><h2 className="mt-6 font-display text-5xl sm:text-7xl">Make it<br/><em className="text-[#263e0e]">yours.</em></h2><div className="ritual-grid">{items.map(([n,t,d])=><article key={n} className="bg-white p-7 sm:p-9"><span className="font-display text-4xl text-[#748e40]">{n}</span><h3 className="mt-7 font-display text-2xl">{t}</h3><p className="mt-3 text-sm leading-7 text-[#5f654f]">{d}</p></article>)}</div></div></section>;}
