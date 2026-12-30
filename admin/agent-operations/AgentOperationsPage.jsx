@@ -10,6 +10,7 @@ import ConfirmPasswordModal from "../components/ConfirmPasswordModal";
 import { findStockItemByCode } from "../../src/lib/employeeBarcode";
 import EmployeeAttendancePanel from "./EmployeeAttendancePanel";
 import BarcodeCameraScanner from "./BarcodeCameraScanner";
+import StaffSelfServiceDashboard from "./StaffSelfServiceDashboard";
 
 const money = (value) => `Rs. ${Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 const date = (value) => value ? new Date(value).toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" }) : "—";
@@ -130,7 +131,7 @@ function downloadCsv(filename, rows) {
   return true;
 }
 
-export default function AgentOperationsPage() {
+function AdminAgentOperationsPage() {
   const { user, can } = useAuth();
   const permissions = useMemo(() => ({
     franchises: can("franchises.view"),
@@ -908,4 +909,12 @@ export default function AgentOperationsPage() {
 
     </div>
   );
+}
+
+
+export default function AgentOperationsPage() {
+  const { user, can } = useAuth();
+  const hasAdminOperations = can("staff.edit") || can("roles.edit") || can("agentInventory.approve") || can("agentInventory.manageStock") || can("agentSales.edit") || can("agentCommissions.edit") || can("franchises.view") || can("teamRoom.create");
+  if (user?.staffId && !hasAdminOperations) return <StaffSelfServiceDashboard />;
+  return <AdminAgentOperationsPage />;
 }
