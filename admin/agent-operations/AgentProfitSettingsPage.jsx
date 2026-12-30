@@ -98,6 +98,6 @@ export default function AgentProfitSettingsPage() {
       <p className="text-sm text-amber-950">Profit is saved as a snapshot when a staff sale is recorded. Updating these settings will not rewrite old sales. If a sold item has no matching individual or default rate, its profit total will be marked incomplete in the staff dashboard instead of showing a false zero.</p>
     </div>
     <div className="flex justify-end"><button className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-50" onClick={() => setConfirmOpen(true)} disabled={loading || saving || defaults.bottle === "" || defaults.tester === ""}><Save className="h-4 w-4"/> Save profit settings</button></div>
-    {confirmOpen && <ConfirmPasswordModal title="Confirm profit settings" description="Enter your password to update staff profit settings." confirmLabel="Save settings" onClose={() => setConfirmOpen(false)} onConfirm={save}/>}
+    {confirmOpen && <ConfirmPasswordModal open={confirmOpen} title="Confirm profit settings" message="Enter your password to update staff profit settings." confirmLabel="Save settings" onClose={() => setConfirmOpen(false)} onConfirm={save}/>}
   </div>;
 }
