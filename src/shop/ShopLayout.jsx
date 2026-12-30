@@ -1,5 +1,5 @@
 import { responsiveUnsplashSrcSet } from './responsiveImages';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, Search, ShoppingBag, User, X, Heart, Truck, CreditCard, Headphones, Instagram, Facebook, Youtube, Music2, Pin } from 'lucide-react';
 import { useCart } from './CartContext';
@@ -59,6 +59,9 @@ export default function ShopLayout(){
  const [showIntro,setShowIntro]=useState(false);
  const [homeReady,setHomeReady]=useState(false);
  const {count}=useCart(),{count:wishlistCount}=useWishlist(),{status}=useCustomer(),location=useLocation(),navigate=useNavigate(),isHome=location.pathname==='/',[menu,setMenu]=useState(false),[search,setSearch]=useState(false),[q,setQ]=useState(''),[suggestions,setSuggestions]=useState([]),[suggesting,setSuggesting]=useState(false);
+ const mobileMenuTriggerRef=useRef(null);
+ const searchDialogRef=useRef(null);
+ const searchTriggerRef=useRef(null);
  const {data:cmsData}=useCmsPublicContent();
  const shopSettings=useShopSettings();
  const footerConfig=(cmsData?.pageSections?.site_footer||[]).find((s)=>s.type==='custom_footer')?.config||{};
@@ -103,6 +106,18 @@ export default function ShopLayout(){
 
  useEffect(()=>{setMenu(false)},[location.pathname,location.search]);
  useEffect(()=>{
+  if(!menu)return undefined;
+  document.querySelector('#mobile-navigation a[href]')?.focus();
+  const onKey=e=>{
+   if(e.key==='Escape'){
+    setMenu(false);
+    mobileMenuTriggerRef.current?.focus();
+   }
+  };
+  document.addEventListener('keydown',onKey);
+  return()=>document.removeEventListener('keydown',onKey);
+ },[menu]);
+ useEffect(()=>{
   let timer;
   // The homepage is the primary landing page: do not cover its first paint with
   // a 1.65s cinematic overlay. Keep the intro for first visits to inner pages.
@@ -119,7 +134,37 @@ export default function ShopLayout(){
   }
   return()=>{if(timer)window.clearTimeout(timer)};
  },[location.pathname]);
- useEffect(()=>{if(!search)return;const onKey=e=>{if(e.key==='Escape')setSearch(false)};document.addEventListener('keydown',onKey);const prev=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.removeEventListener('keydown',onKey);document.body.style.overflow=prev}},[search]);
+ useEffect(()=>{
+  if(!search)return undefined;
+  const dialog=searchDialogRef.current;
+  const previousOverflow=document.body.style.overflow;
+  document.body.style.overflow='hidden';
+  dialog?.querySelector('input[aria-label="Search fragrances"]')?.focus();
+  const getFocusable=()=>Array.from(dialog?.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')||[])
+   .filter(element=>!element.hasAttribute('hidden')&&element.getAttribute('aria-hidden')!=='true');
+  const onKey=e=>{
+   if(e.key==='Escape'){
+    e.preventDefault();
+    setSearch(false);
+    return;
+   }
+   if(e.key!=='Tab')return;
+   const items=getFocusable();
+   if(!items.length){e.preventDefault();return;}
+   const first=items[0],last=items[items.length-1];
+   if(e.shiftKey&&(document.activeElement===first||!dialog?.contains(document.activeElement))){
+    e.preventDefault();last.focus();
+   }else if(!e.shiftKey&&(document.activeElement===last||!dialog?.contains(document.activeElement))){
+    e.preventDefault();first.focus();
+   }
+  };
+  document.addEventListener('keydown',onKey);
+  return()=>{
+   document.removeEventListener('keydown',onKey);
+   document.body.style.overflow=previousOverflow;
+   if(searchTriggerRef.current?.isConnected)searchTriggerRef.current.focus();
+  };
+ },[search]);
  useEffect(()=>{
   const term=q.trim();
   if(!search||term.length<2){setSuggestions([]);setSuggesting(false);return;}
@@ -157,7 +202,7 @@ export default function ShopLayout(){
   <header className="storefront-header sticky top-0 z-40 text-[#100d24]">
    <div className="storefront-header-surface absolute inset-0 border-b border-[#100d24]/10 bg-[#f7f4ed]/95 backdrop-blur-xl shadow-[0_10px_36px_rgba(16,13,36,.08)]"/>
    <Container className="container-xl storefront-header-inner relative flex h-[82px] items-center justify-between gap-4">
-    <button className="storefront-mobile-toggle lg:hidden" onClick={()=>setMenu(!menu)} aria-label="Menu" aria-expanded={menu} aria-controls="mobile-navigation">{menu?<X/>:<Menu/>}</button>
+    <button ref={mobileMenuTriggerRef} className="storefront-mobile-toggle lg:hidden" onClick={()=>setMenu(value=>!value)} aria-label={menu?'Close menu':'Open menu'} aria-expanded={menu} aria-controls="mobile-navigation">{menu?<X/>:<Menu/>}</button>
     <Link to="/" className="logo storefront-brand group flex shrink-0 items-center gap-3" aria-label={`${brandName} ${brandTagline}`}>
       <span className="storefront-brand-mark grid h-10 w-10 place-items-center overflow-hidden rounded-[13px] bg-[#17112f] shadow-[0_5px_16px_rgba(23,17,47,.2)]">{logoUrl ? <img src={logoUrl} alt="" width="400" height="400" className="h-full w-full object-contain" onError={(e)=>{e.currentTarget.style.display='none';}}/> : <span className="font-display text-[23px] italic text-[#d9ff55]">A</span>}</span>
       <span className="block font-display text-[20px] leading-none tracking-[.17em] text-[#100d24]">{brandName}<small className="mt-[5px] block font-mono text-[7px] font-semibold tracking-[.34em] text-[#5e566b]">{brandTagline}</small></span>
@@ -166,7 +211,7 @@ export default function ShopLayout(){
       {contactNav.map(([to,label])=><NavLink key={to} to={to} end={to==='/'} className={({isActive})=>'storefront-nav-link '+(isActive?'is-active':'')}>{label}</NavLink>)}
     </nav>
     <div className="header-actions storefront-header-actions ml-auto flex shrink-0 items-center gap-2">
-      <button className="storefront-header-action storefront-search-trigger" onClick={()=>setSearch(true)} aria-label="Search fragrances" aria-expanded={search}><Search className="h-[17px] w-[17px]"/></button>
+      <button className="storefront-header-action storefront-search-trigger" onClick={event=>{searchTriggerRef.current=event.currentTarget;setSearch(true)}} aria-label="Search fragrances" aria-expanded={search}><Search className="h-[17px] w-[17px]"/></button>
       <Link className="storefront-header-action relative" to="/wishlist" aria-label="Wishlist" title="Wishlist"><Heart className="h-[17px] w-[17px]"/>{wishlistCount>0&&<span className="storefront-header-count">{wishlistCount}</span>}</Link>
       <Link className="storefront-header-action" to={status==='authed'?'/account':'/login'} aria-label={status==='authed'?'My account':'Sign in'} title={status==='authed'?'My account':'Sign in'}><User className="h-[17px] w-[17px]"/></Link>
       <Link className="storefront-header-action storefront-cart-action relative" to="/cart" aria-label="Open shopping cart" title="Shopping cart"><ShoppingBag className="h-[17px] w-[17px]"/>{count>0&&<span className="storefront-cart-count absolute -right-1 -top-1 min-w-[18px] h-[18px] rounded-full bg-[#ffbd37] px-1 text-[#194629] text-[9px] leading-[18px] text-center">{count}</span>}</Link>
@@ -233,11 +278,11 @@ export default function ShopLayout(){
     role="presentation"
     onMouseDown={(event)=>{if(event.target===event.currentTarget)setSearch(false)}}
   >
-    <div className="storefront-search-panel mx-auto w-full max-w-5xl overflow-hidden rounded-[26px] border border-white/60 bg-[#f7f4ed] text-[#17112f] shadow-[0_28px_100px_rgba(0,0,0,.38)]">
+    <div ref={searchDialogRef} className="storefront-search-panel mx-auto w-full max-w-5xl overflow-hidden rounded-[26px] border border-white/60 bg-[#f7f4ed] text-[#17112f] shadow-[0_28px_100px_rgba(0,0,0,.38)]" role="dialog" aria-modal="true" aria-labelledby="afsana-search-title">
       <div className="storefront-search-heading flex items-start justify-between gap-5 bg-[#17112f] px-5 py-6 text-white sm:px-9 sm:py-8">
         <div>
           <div className="text-[9px] font-semibold uppercase tracking-[.36em] text-[#d9ff55]">The AFSANA edit</div>
-          <h2 className="mt-3 font-display text-3xl leading-tight sm:text-5xl">Find your next signature.</h2>
+          <h2 id="afsana-search-title" className="mt-3 font-display text-3xl leading-tight sm:text-5xl">Find your next signature.</h2>
           <p className="mt-2 text-xs leading-5 text-white/55">Search by fragrance, mood or note.</p>
         </div>
         <button className="storefront-search-close" onClick={()=>setSearch(false)} aria-label="Close search" autoFocus><X className="h-5 w-5"/></button>
