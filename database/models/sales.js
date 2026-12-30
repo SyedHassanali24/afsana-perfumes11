@@ -129,6 +129,7 @@ const cartSchema = new Schema({
   guestToken: { type: String, index: true },
   items: [{ productId: ObjectId, variantId: ObjectId, quantity: { type: Number, min: 1 } }],
   couponCode: String,
+  guestMergeKeys: [{ type: String, maxlength: 128 }],
   lastActivityAt: { type: Date, default: Date.now, index: true },
 }, { timestamps: true });
 // A signed-in shopper has exactly one saved cart. Sparse keeps guest carts (without customerId) independent.

@@ -178,6 +178,7 @@ const offerLeadQuery = z.object({
 const cartItems = z.array(z.object({ variantId: objectId, quantity: z.number().int().min(1).max(20) })).max(30);
 const quoteBody = z.object({ items: cartItems, couponCode: z.string().trim().max(40).optional(), referralCode: z.string().trim().max(30).optional(), city: z.string().trim().max(80).optional() });
 const cartBody = z.object({ items: cartItems, couponCode: z.string().trim().max(40).optional().or(z.literal('')).transform((v) => v || undefined) });
+const cartMergeBody = z.object({ items: cartItems, couponCode: z.string().trim().max(40).optional().or(z.literal('')).transform((v) => v || undefined), mergeKey: z.string().trim().min(12).max(128).regex(/^[A-Za-z0-9._:-]+$/) });
 const addressBody = z.object({
   type: z.enum(['Home', 'Office', 'Other']).default('Home'), fullName: z.string().trim().min(2).max(100), phone,
   line1: z.string().trim().min(5).max(200), line2: z.string().trim().max(200).optional(), city: z.string().trim().min(2).max(80),
@@ -466,7 +467,7 @@ module.exports = {
   reviewBody, publicReviewsQuery, adminReviewsQuery, reviewStatusBody,
   courierBody, courierPatch, shippingRateBody, shippingRatePatch, shipmentBody, shipmentPatch,
   returnCreate, returnStatusBody, refundBody, returnsQuery, myReturnsQuery,
-  quoteBody, cartBody, addressBody, addressPatch, myOrdersQuery,
+  quoteBody, cartBody, cartMergeBody, addressBody, addressPatch, myOrdersQuery,
   taxonomyBody, taxonomyPatch, taxonomyQuery, supplierBody, supplierPatch, supplierQuery, poCreate, poPatch, poReceive, poQuery, thresholdBody,
   changePasswordBody, staffQuery, staffCreate, staffPatch, staffProfile, staffPasswordBody, overrideBody, roleCreate, roleUpdate, historyQuery2, auditQuery,
   registerBody, customerLoginBody, profilePatch, customerChangePassword, forgotBody, verifyForgotBody, resetBody, offerLeadBody, offerLeadQuery,
