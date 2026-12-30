@@ -18,6 +18,8 @@ export function CartProvider({ children }) {
   const [serverReady, setServerReady] = useState(false);
   const wasAuthed = useRef(false);
   const lastSaved = useRef('');
+  const latestSignature = useRef('');
+  const saveQueue = useRef(Promise.resolve());
 
   useEffect(() => {
     if (status === 'authed' && !wasAuthed.current) {
@@ -37,11 +39,47 @@ export function CartProvider({ children }) {
   }, [status]);
 
   const sig = JSON.stringify(state);
+  latestSignature.current = sig;
   useEffect(() => {
     if (status === 'guest') { writeLocal(state); return undefined; }
     if (status !== 'authed' || !serverReady || sig === lastSaved.current) return undefined;
-    const t = setTimeout(() => { lastSaved.current = sig; cartApi.save({ items: state.items, couponCode: state.couponCode }).catch(() => {}); }, 600);
-    return () => clearTimeout(t);
+
+    let active = true;
+    let retryTimer = null;
+    let retryAttempt = 0;
+    const payload = { items: state.items, couponCode: state.couponCode };
+    const save = async () => {
+      if (!active) return;
+      try {
+        await cartApi.save(payload);
+        // Only acknowledge this snapshot after the server confirms it was saved.
+        lastSaved.current = sig;
+        retryAttempt = 0;
+      } catch {
+        // A newer cart snapshot will be queued by its own effect. Retry only
+        // while this snapshot is still the latest one to avoid stale overwrites.
+        if (!active || latestSignature.current !== sig) return;
+        retryAttempt += 1;
+        const delay = Math.min(30000, 1500 * (2 ** Math.min(retryAttempt - 1, 4)));
+        retryTimer = window.setTimeout(() => {
+          retryTimer = null;
+          if (!active || latestSignature.current !== sig) return;
+          saveQueue.current = saveQueue.current.catch(() => {}).then(save);
+        }, delay);
+      }
+    };
+
+    const debounceTimer = window.setTimeout(() => {
+      // Serialize writes so a slow older request cannot finish after and replace
+      // a newer cart snapshot on the server.
+      saveQueue.current = saveQueue.current.catch(() => {}).then(save);
+    }, 600);
+
+    return () => {
+      active = false;
+      window.clearTimeout(debounceTimer);
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig, status, serverReady]);
 
