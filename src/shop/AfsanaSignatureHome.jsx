@@ -452,6 +452,23 @@ function Finder({ section = {} }){
               </> : <>
                 <p className="afsana-ref-finder-step">{c.resultEyebrow||'YOUR SCENT MATCH IS READY'}</p>
                 <h3>{c.resultTitle||<>Your next chapter<br/>smells like this.</>}</h3>
+                <section className="afsana-scent-dna" aria-label="Your five selected fragrance elements">
+                  <div className="afsana-scent-dna-heading">
+                    <div>
+                      <span>YOUR SCENT DNA</span>
+                      <strong>Five choices. One signature.</strong>
+                    </div>
+                    <b>01 — 05</b>
+                  </div>
+                  <div className="afsana-scent-dna-trail">
+                    {answers.slice(0,5).map((answer,index)=><div className="afsana-scent-dna-node" key={answer.id+'-'+index} style={{'--dna-color':answer.color}}>
+                      <span className="afsana-scent-dna-number">{String(index+1).padStart(2,'0')}</span>
+                      <span className="afsana-scent-dna-symbol" aria-hidden="true">{answer.symbol}</span>
+                      <strong>{answer.name}</strong>
+                    </div>)}
+                  </div>
+                  <p>Your selected notes come together to shape this fragrance direction.</p>
+                </section>
                 {match ? <div className="afsana-ref-match">
                   <div className="afsana-ref-match-image">
                     {matchImage ? <img src={matchImage} srcSet={responsiveUnsplashSrcSet(matchImage,66)} sizes="(max-width: 700px) 90vw, 40vw" alt={match.name||'Matched AFSANA fragrance'} width="1000" height="1250" loading="lazy"/> : <div className="afsana-ref-match-image-empty"><span>AFSANA</span><small>PRODUCT IMAGE NOT AVAILABLE</small></div>}
