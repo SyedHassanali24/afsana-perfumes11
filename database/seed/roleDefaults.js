@@ -30,6 +30,8 @@ module.exports = function defaultRoleGrants(C) {
       deniedFields: ['product.costPrice', 'order.profit', 'customer.address'],
       grants: [
         ...all(['view'], ['dashboard', 'orders', 'products']),
+        ...own(['view', 'create', 'edit'], ['agentInventory']),
+        ...own(['view', 'create'], ['agentSales']),
         ...own(['view', 'create'], ['employeeAttendance', 'leaveRequests']),
         ...own(['view'], ['leaveBalances', 'shiftSchedules']),
         ...own(['view', 'create'], ['teamRoom']),
