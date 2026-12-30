@@ -5951,11 +5951,12 @@ undefined
   gap:4px;
   overflow:hidden;
   padding:9px 10px;
-  border:1px solid color-mix(in srgb,var(--orbit-color) 56%,rgba(255,255,255,.18));
+  border:1px solid rgba(255,255,255,.2);
+  border-color:var(--orbit-color);
   border-radius:20px;
   color:#fff;
   text-align:center;
-  background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.035)),radial-gradient(circle at 50% 0%,color-mix(in srgb,var(--orbit-color) 28%,transparent),transparent 70%),rgba(17,22,45,.92);
+  background:linear-gradient(145deg,rgba(255,255,255,.13),rgba(255,255,255,.035)),radial-gradient(circle at 50% 0%,rgba(255,255,255,.1),transparent 70%),rgba(17,22,45,.92);
   box-shadow:0 12px 32px rgba(0,0,0,.27),inset 0 1px rgba(255,255,255,.15);
   backdrop-filter:blur(12px);
   animation:afsana-orbit-counter 34s linear infinite;
@@ -5967,7 +5968,7 @@ undefined
   border-color:var(--orbit-color);
   box-shadow:0 0 0 2px var(--orbit-color),0 0 26px var(--orbit-color),0 15px 36px rgba(0,0,0,.35);
   filter:brightness(1.22);
-  background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.055)),radial-gradient(circle at 50% 0%,color-mix(in srgb,var(--orbit-color) 42%,transparent),transparent 75%),rgba(17,22,45,.96);
+  background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.055)),radial-gradient(circle at 50% 0%,rgba(255,255,255,.18),transparent 75%),rgba(17,22,45,.96);
 }
 .afsana-orbit-option:focus-visible{outline:2px solid var(--orbit-color);outline-offset:7px}
 .afsana-orbit-option:disabled{cursor:default}
