@@ -917,7 +917,9 @@ export default function AgentOperationsPage({ forceAdminView = false } = {}) {
   const inventoryModule = "agent" + String.fromCharCode(73) + "nventory";
   const roleKey = String(user?.role?.key || "").toLowerCase();
   const isAdminRole = user?.role?.isUnrestricted === true || ["owner", "admin", "manager"].includes(roleKey);
-  const hasAdminOperations = isAdminRole || can("staff.edit") || can("roles.edit") || can(inventoryModule + ".approve") || can(inventoryModule + ".manageStock") || can("agentSales.edit") || can("agentCommissions.edit") || can("franchises.view") || can("employeeAttendance.view") || can("leaveRequests.view") || can("workCalendar.view") || can("shiftSchedules.view") || can("teamRoom.create");
+  // Ordinary Staff roles also receive limited attendance/leave/team permissions.
+  // Those must not divert them away from the simplified staff workspace.
+  const hasAdminOperations = isAdminRole || can("staff.edit") || can("roles.edit") || can(inventoryModule + ".approve") || can(inventoryModule + ".manageStock") || can("agentSales.edit") || can("agentCommissions.edit") || can("franchises.view");
   if (!forceAdminView && user?.staffId && !hasAdminOperations) return <StaffSelfServiceDashboard />;
   return <AdminAgentOperationsPage />;
 }
