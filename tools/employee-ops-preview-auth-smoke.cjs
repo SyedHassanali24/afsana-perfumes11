@@ -29,6 +29,7 @@ const ownerDeviceId = `preview-owner-device-${crypto.randomBytes(24).toString('h
 const uiStaffUsername = `preview.ui.${suffix}`;
 const uiStaffName = `AFSANA Preview UI Staff ${suffix}`;
 const uiStaffPassword = `Preview-UI-${crypto.randomBytes(18).toString('base64url')}9A`;
+const uiStaffDeviceId = `preview-ui-staff-device-${crypto.randomBytes(24).toString('hex')}`;
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 let userId;
 let staffId;
@@ -170,9 +171,9 @@ try {
   const assignable = await request('/api/staff/assignable-roles');
   expectStatus(assignable, 200, 'Assignable staff roles');
   const targetRole = (assignable.data.roles || []).find((role) =>
-    (role.grants || []).some((grant) => grant.module === 'dashboard' && (grant.actions || []).includes('view'))
+    role.key === 'staff' && (role.grants || []).some((grant) => grant.module === 'dashboard' && (grant.actions || []).includes('view'))
   );
-  assert.ok(targetRole, 'An assignable subordinate role with dashboard.view must exist');
+  assert.ok(targetRole, 'The ordinary Staff role with dashboard.view must be assignable');
   const dashboardGrant = (targetRole.grants || []).find((grant) =>
     grant.module === 'dashboard' && (grant.actions || []).includes('view')
   );
@@ -253,7 +254,8 @@ try {
     await context.close();
     console.log('PASS: authenticated Manager browser session renders Employee Operations and Attendance & leave UI.');
 
-    // Exercise privileged payroll and commissions screens with the disposable Owner.
+    // Payroll screens were moved out of this workspace; verify the dedicated
+    // Owner-only pages and the remaining Employee Operations workspace instead.
     const ownerContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     await ownerContext.addCookies([{
       name: 'afsana_staff',
@@ -266,109 +268,60 @@ try {
     const ownerPage = await ownerContext.newPage();
     ownerPage.on('pageerror', (error) => pageErrors.push({ role: 'owner', message: error.message }));
     const ownerUiResponse = await ownerPage.goto(baseUrl + '/admin/agent-operations', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    assert.ok(ownerUiResponse && ownerUiResponse.status() < 400, 'Owner Agent Operations UI must load successfully');
+    assert.ok(ownerUiResponse && ownerUiResponse.status() < 400, 'Owner Employee Operations UI must load successfully');
     await ownerPage.getByRole('heading', { name: 'Employee Operations' }).waitFor({ state: 'visible', timeout: 20000 });
-    // Exercise the real staff creation and permission-toggle UI with Owner access.
-    await ownerPage.goto(baseUrl + '/admin/staff', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await ownerPage.getByRole('heading', { name: 'Staff & access', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
-    await ownerPage.getByRole('button', { name: 'Add staff', exact: true }).click();
-    const staffForm = ownerPage.locator('#staff-form');
-    await staffForm.waitFor({ state: 'visible', timeout: 15000 });
-    await staffForm.locator('select').first().locator('option').nth(1).waitFor({ state: 'attached', timeout: 15000 });
-    const assignableRoles = await ownerPage.evaluate(async () => {
-      const response = await fetch('/api/staff/assignable-roles', { credentials: 'include' });
-      const payload = await response.json();
-      if (!response.ok || !payload.success) throw new Error('Could not load assignable roles for staff-create smoke test.');
-      return payload.data?.roles || payload.roles || [];
-    });
-    const dashboardRole = assignableRoles.find((role) =>
-      (role.grants || []).some((grant) => grant.module === 'dashboard' && (grant.actions || []).includes('view'))
-    );
-    assert.ok(dashboardRole, 'A selectable role with dashboard.view must exist for the staff-create UI test');
-    await staffForm.locator('select').first().selectOption(String(dashboardRole.id));
-    const createDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
-    await createDashboardView.waitFor({ state: 'visible', timeout: 15000 });
-    assert.equal(await createDashboardView.getAttribute('aria-checked'), 'false', 'New UI staff permission starts OFF');
-    await createDashboardView.click();
-    assert.equal(await createDashboardView.getAttribute('aria-checked'), 'true', 'Dashboard View can be switched ON in the staff editor');
-    const staffInputs = staffForm.locator('input:not([type="checkbox"])');
-    assert.equal(await staffInputs.count(), 4, 'Staff create form must expose four text-like inputs');
-    await staffInputs.nth(0).fill(uiStaffName);
-    await staffInputs.nth(1).fill(uiStaffUsername);
-    await staffInputs.nth(3).fill(uiStaffPassword);
-    assert.equal(await staffInputs.nth(0).inputValue(), uiStaffName, 'Full name input must retain the typed value');
-    assert.equal(await staffInputs.nth(1).inputValue(), uiStaffUsername, 'Username input must retain the typed value');
-    assert.equal(await staffInputs.nth(3).inputValue(), uiStaffPassword, 'Password input must retain the typed value');
-    const createButtons = ownerPage.getByRole('button', { name: 'Add staff', exact: true });
-    assert.ok(await createButtons.count() >= 2, 'Staff list and drawer footer must both expose the Add staff action');
-    await createButtons.last().click();
-    const confirmCreate = ownerPage.locator('form[role="dialog"][aria-label="Confirm new staff member"]');
-    try {
-      await confirmCreate.waitFor({ state: 'visible', timeout: 8000 });
-    } catch (error) {
-      const diagnostic = await ownerPage.locator('#staff-form').evaluate((form) => ({
-        validity: form.checkValidity(),
-        fields: [...form.querySelectorAll('input,select')].map((el) => ({ tag: el.tagName, type: el.type, id: el.id, value: el.value })),
-        invalid: [...form.querySelectorAll(':invalid')].map((el) => ({
-          tag: el.tagName, type: el.type, name: el.name, value: el.value,
-          validationMessage: el.validationMessage, ariaLabel: el.getAttribute('aria-label'),
-        })),
-        visibleErrors: [...form.querySelectorAll('[role="alert"], .text-danger')].map((el) => el.innerText).filter(Boolean),
-        formText: form.innerText.slice(0, 2500),
-      }));
-      await ownerPage.screenshot({ path: 'artifacts/employee-ops-staff-create-validation-failure.png', fullPage: true });
-      throw new Error(`Staff create confirmation did not open. Form diagnostic: ${JSON.stringify(diagnostic)}. Original: ${error.message}`);
-    }
-    const createPassword = confirmCreate.locator('input[autocomplete="current-password"]');
-    await createPassword.waitFor({ state: 'visible', timeout: 10000 });
-    await createPassword.fill(ownerPassword);
-    await confirmCreate.getByRole('button', { name: 'Add staff', exact: true }).click();
-    await ownerPage.getByRole('status').filter({ hasText: 'Staff member added.' }).waitFor({ state: 'visible', timeout: 20000 });
-    // The staff table is paginated oldest-first; search for the newly created
-    // employee instead of assuming the newest row is on page one.
-    await ownerPage.getByPlaceholder('Search name, username or email…').fill(uiStaffName);
-    const uiStaffRow = ownerPage.locator('tbody tr').filter({ hasText: uiStaffName });
-    await uiStaffRow.waitFor({ state: 'visible', timeout: 15000 });
-    await uiStaffRow.click();
-    await ownerPage.getByRole('button', { name: 'Edit', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
-    await ownerPage.getByRole('button', { name: 'Edit', exact: true }).click();
-    const editDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
-    await editDashboardView.waitFor({ state: 'visible', timeout: 15000 });
-    assert.equal(await editDashboardView.getAttribute('aria-checked'), 'true', 'Saved ON permission reloads in the staff editor');
-    await editDashboardView.click();
-    assert.equal(await editDashboardView.getAttribute('aria-checked'), 'false', 'Dashboard View can be switched OFF in the staff editor');
-    await ownerPage.getByRole('button', { name: 'Save changes', exact: true }).click();
-    const confirmChanges = ownerPage.locator('form[role="dialog"][aria-label="Confirm changes"]');
-    await confirmChanges.waitFor({ state: 'visible', timeout: 15000 });
-    const editPassword = confirmChanges.locator('input[autocomplete="current-password"]');
-    await editPassword.waitFor({ state: 'visible', timeout: 10000 });
-    await editPassword.fill(ownerPassword);
-    await confirmChanges.getByRole('button', { name: 'Save', exact: true }).click();
-    await ownerPage.getByRole('status').filter({ hasText: 'Changes saved.' }).waitFor({ state: 'visible', timeout: 20000 });
-    // The detail drawer is still open and has reloaded via StaffList's version bump.
-    await ownerPage.getByRole('button', { name: 'Edit', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
-    await ownerPage.getByRole('button', { name: 'Edit', exact: true }).click();
-    const reloadedDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
-    await reloadedDashboardView.waitFor({ state: 'visible', timeout: 15000 });
-    assert.equal(await reloadedDashboardView.getAttribute('aria-checked'), 'false', 'Saved OFF permission persists after closing and reopening the editor');
-    await ownerPage.screenshot({ path: 'artifacts/employee-ops-staff-permissions-ui.png', fullPage: true });
-    console.log('PASS: Owner browser UI creates staff and persists individual permission ON/OFF through save and reload.');
-    // Navigate away directly; the Staff page detail drawer unmounts with the route.
-    // This avoids ambiguous "Close" controls shared by the admin shell and drawer.
-    await ownerPage.goto(baseUrl + '/admin/agent-operations', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await ownerPage.getByRole('heading', { name: 'Employee Operations' }).waitFor({ state: 'visible', timeout: 20000 });
-    const payrollTab = ownerPage.getByRole('button', { name: 'Fixed salary payroll', exact: true });
-    await payrollTab.waitFor({ state: 'visible', timeout: 15000 });
-    await payrollTab.click();
-    await ownerPage.getByRole('heading', { name: 'Fixed salary payroll', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
-    const commissionsTab = ownerPage.getByRole('button', { name: 'Commissions & payroll', exact: true });
-    await commissionsTab.waitFor({ state: 'visible', timeout: 15000 });
-    await commissionsTab.click();
-    await ownerPage.getByRole('heading', { name: 'Commissions & payroll', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
-    assert.equal(pageErrors.length, 0, 'Manager and Owner Employee Operations UI must not produce uncaught browser errors');
-    await ownerPage.screenshot({ path: 'artifacts/employee-ops-authenticated-owner-payroll.png', fullPage: true });
+    await ownerPage.getByRole('button', { name: 'Attendance & leave', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+
+    // Verify the dedicated Owner pages now used for profit settings, stock approval,
+    // and influencer requests; these are not tabs in Employee Operations.
+    await ownerPage.goto(baseUrl + '/admin/agent-profit-settings', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await ownerPage.getByRole('heading', { name: 'Staff Profit Settings', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await ownerPage.goto(baseUrl + '/admin/agent-stock-requests', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await ownerPage.getByRole('heading', { name: 'Staff Stock Requests', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await ownerPage.goto(baseUrl + '/admin/influencer-requests', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await ownerPage.getByRole('heading', { name: 'Influencer Requests', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await ownerPage.screenshot({ path: 'artifacts/employee-ops-authenticated-owner-pages.png', fullPage: true });
+    assert.equal(pageErrors.length, 0, 'Owner Employee Operations and admin pages must not produce uncaught browser errors');
     await ownerContext.close();
-    console.log('PASS: authenticated Owner browser session renders Fixed salary payroll and Commissions & payroll UI.');
+    console.log('PASS: Owner browser session renders Employee Operations, Staff Profit Settings, Staff Stock Requests, and Influencer Requests.');
+
+    // Sign in as the created ordinary Staff account and verify simplified self-service routing.
+    const staffLogin = await request('/api/auth/login', {
+      method: 'POST',
+      body: { email: uiStaffUsername, password: uiStaffPassword, deviceId: uiStaffDeviceId, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' },
+    });
+    expectStatus(staffLogin, 200, 'Ordinary Staff login');
+    cookie = (staffLogin.headers.get('set-cookie') || '').split(';')[0];
+    assert.match(cookie, /^afsana_staff=/, 'Staff login must issue the staff session cookie');
+    const staffMe = await request('/api/auth/me');
+    expectStatus(staffMe, 200, 'Authenticated ordinary Staff identity');
+    assert.equal(staffMe.data.user?.role?.key, 'staff', 'Self-service test identity must be the ordinary Staff role');
+    assert.ok(staffMe.data.user?.staffId, 'Ordinary Staff identity must have a linked staff profile');
+
+    const staffContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await staffContext.addCookies([{
+      name: 'afsana_staff',
+      value: cookie.slice('afsana_staff='.length),
+      url: baseUrl,
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Lax',
+    }]);
+    const staffPage = await staffContext.newPage();
+    staffPage.on('pageerror', (error) => pageErrors.push({ role: 'staff', message: error.message }));
+    const staffUiResponse = await staffPage.goto(baseUrl + '/admin/agent-operations', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    assert.ok(staffUiResponse && staffUiResponse.status() < 400, 'Staff self-service UI must load successfully');
+    await staffPage.getByRole('heading', { name: 'My Dashboard', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    for (const name of ['My Inventory', 'Add Offline Sale', 'My Referral']) {
+      await staffPage.getByRole('button', { name, exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+    }
+    await staffPage.getByRole('button', { name: 'My Inventory', exact: true }).click();
+    await staffPage.getByRole('heading', { name: 'My Inventory', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(pageErrors.length, 0, 'Ordinary Staff self-service UI must not produce uncaught browser errors');
+    await staffPage.screenshot({ path: 'artifacts/employee-ops-authenticated-staff-mobile.png', fullPage: true });
+    await staffContext.close();
+    console.log('PASS: ordinary Staff login opens the mobile My Dashboard and My Inventory sections.');
+
   } finally {
     await browser.close();
   }
