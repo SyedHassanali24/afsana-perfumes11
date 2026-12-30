@@ -307,6 +307,7 @@ try {
     expectStatus(staffMe, 200, 'Authenticated ordinary Staff identity');
     assert.equal(staffMe.data.user?.role?.key, 'staff', 'Self-service test identity must be the ordinary Staff role');
     assert.ok(staffMe.data.user?.staffId, 'Ordinary Staff identity must have a linked staff profile');
+    assert.equal(staffMe.data.mustChangePassword, false, 'Smoke-test Staff identity must not be blocked by first-login password change');
     const staffOverview = await request('/api/agent-operations/me/overview');
     expectStatus(staffOverview, 200, 'Ordinary Staff own dashboard overview');
     const staffCatalog = await request('/api/agent-operations/me/catalog');
