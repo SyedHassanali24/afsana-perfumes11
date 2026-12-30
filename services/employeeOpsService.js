@@ -17,7 +17,7 @@ const objectId = (v) => new mongoose.Types.ObjectId(String(v));
 const asNumber = (v) => Math.max(0, Number(v) || 0);
 const pct = (profit, revenue) => revenue > 0 ? Math.round((profit / revenue) * 10000) / 100 : 0;
 const { weightedAverageCost } = require('./employeeOpsMath');
-const { createForSaleCommission } = require('./agentCommissionService');
+const { createForSaleCommission, resolveProductProfit } = require('./agentCommissionService');
 const { assertPeriodOpen } = require('./agentOperationsPeriodService');
 const { periodForDate } = require('./agentCommissionRules');
 const currentAgent = (ctx) => ctx.staff && ctx.staff._id;
@@ -63,7 +63,7 @@ async function prepareRequestLines(lines, session) {
       out.push({ ...snapshot, quantity: line.quantity });
     } else {
       const kind = line.kind;
-      const name = String(line.name || (kind === 'bag' ? 'AFSANA Bag' : kind === 'box' ? 'AFSANA Box' : 'Accessory')).trim();
+      const name = String(line.name || (kind === 'bag' ? 'AFSANA Bag' : kind === 'box' ? 'AFSANA Box' : kind === 'testerbox' ? 'Tester Box' : 'Accessory')).trim();
       const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70) || kind;
       out.push({ itemKey: `pack:${kind}:${slug}`, kind, name, quantity: line.quantity, unitCost: 0 });
     }
@@ -88,7 +88,7 @@ async function listProductCatalog() {
       name: v.productId.name, sku: v.sku, barcode: v.barcode || '', size: v.label || (v.sizeMl ? `${v.sizeMl}ml` : ''),
       price: v.salePrice || v.price || 0, image: v.productId.media?.[0]?.url || '',
     }));
-  return { products, packaging: [{ itemKey: 'pack:bag:afsana-bag', kind: 'bag', name: 'AFSANA Bag' }, { itemKey: 'pack:box:afsana-box', kind: 'box', name: 'AFSANA Box' }] };
+  return { products, packaging: [{ itemKey: 'pack:bag:afsana-bag', kind: 'bag', name: 'AFSANA Bag' }, { itemKey: 'pack:box:afsana-box', kind: 'box', name: 'AFSANA Box' }, { itemKey: 'pack:testerbox:tester-box', kind: 'testerbox', name: 'Tester Box' }] };
 }
 
 async function listStock(ctx, query) {
@@ -261,7 +261,9 @@ async function createSale(ctx, body, requestKey) {
       const lineCost = unitCost * line.quantity;
       const lineTotal = unitPrice * line.quantity;
       const lineProfit = lineTotal - lineCost;
-      lines.push({ itemKey: stock.itemKey, kind: stock.kind, variantId: stock.variantId, productId: stock.productId, name: stock.name, sku: stock.sku, image: stock.image, quantity: line.quantity, unitCost, unitPrice, lineCost, lineTotal, lineProfit });
+      const staffProfitUnit = await resolveProductProfit(stock, session);
+      const staffProfit = staffProfitUnit === null ? null : staffProfitUnit * line.quantity;
+      lines.push({ itemKey: stock.itemKey, kind: stock.kind, variantId: stock.variantId, productId: stock.productId, name: stock.name, sku: stock.sku, image: stock.image, quantity: line.quantity, unitCost, unitPrice, lineCost, lineTotal, lineProfit, staffProfitUnit, staffProfit });
       await AgentStockMovement.create([{
         staffId, itemKey: stock.itemKey, kind: stock.kind, name: stock.name, variantId: stock.variantId,
         delta: -line.quantity, before: stock.quantity, after: updated.quantity, unitCost,
@@ -271,19 +273,96 @@ async function createSale(ctx, body, requestKey) {
     const revenue = lines.reduce((sum, l) => sum + l.lineTotal, 0);
     const cost = lines.reduce((sum, l) => sum + l.lineCost, 0);
     const profit = revenue - cost;
+    const staffProfitConfigured = lines.every((line) => line.staffProfit !== null && line.staffProfit !== undefined);
+    const staffProfit = staffProfitConfigured ? lines.reduce((sum, line) => sum + line.staffProfit, 0) : null;
+    const staffMargin = staffProfitConfigured ? pct(staffProfit, revenue) : null;
     const amountReceived = body.amountReceived === undefined ? revenue : asNumber(body.amountReceived);
     if (amountReceived > revenue) throw E.badRequest('Amount received cannot exceed sale total.');
     const paymentStatus = amountReceived >= revenue ? 'Paid' : amountReceived > 0 ? 'Partially Paid' : 'Pending';
     const [sale] = await AgentSale.create([{
       saleNumber, staffId,
-      customer: { name: body.customer.name, phone: normalizePhone(body.customer.phone), email: body.customer.email },
-      lines, revenue, cost, profit, margin: pct(profit, revenue), paymentStatus, amountReceived,
+      customer: { name: body.customer.name, ...(body.customer.phone ? { phone: normalizePhone(body.customer.phone) } : {}), email: body.customer.email },
+      lines, saleType: body.saleType || 'product', dealName: body.saleType === 'deal' ? body.dealName : '',
+      revenue, cost, profit, margin: pct(profit, revenue), staffProfit, staffMargin, staffProfitConfigured, paymentStatus, amountReceived,
       note: body.note || '', soldAt, createdBy: ctx.user._id,
     }], { session });
     await createForSaleCommission(sale, ctx, session);
     await audit(ctx, { action: 'agent_sale.created', module: 'agentSales', recordId: sale._id, newValue: { saleNumber, revenue, cost, profit } }, session);
-    return { sale: { id: sale._id, saleNumber, lines: visibleStockLines(lines, ctx.perms), revenue, ...(exposeCosts ? { cost } : {}), ...(exposeProfit ? { profit, margin: sale.margin } : {}), paymentStatus, amountReceived, soldAt: sale.soldAt } };
+    return { sale: { id: sale._id, saleNumber, saleType: sale.saleType, dealName: sale.dealName, lines: visibleStockLines(lines, ctx.perms), revenue, ...(exposeCosts ? { cost } : {}), ...(exposeProfit ? { profit, margin: sale.margin } : {}), staffProfit, staffMargin, staffProfitConfigured, paymentStatus, amountReceived, soldAt: sale.soldAt } };
   });
+}
+
+
+async function updateMyStock(ctx, body) {
+  const staffId = currentAgent(ctx);
+  if (!staffId) throw E.forbidden('This account is not linked to a staff profile.');
+  return withTx(async (session) => {
+    const stock = await AgentStock.findOne({ staffId, itemKey: body.itemKey }).session(session);
+    if (!stock) throw E.notFound('This item is not assigned to your inventory.');
+    if (body.countedQuantity < (stock.reserved || 0)) throw E.conflict('The count cannot be lower than stock reserved for a pending transfer.');
+    const before = Number(stock.quantity || 0);
+    const delta = body.countedQuantity - before;
+    if (delta === 0) return { adjustment: { itemKey: stock.itemKey, before, after: before, delta: 0, unchanged: true } };
+    const updated = await AgentStock.findOneAndUpdate(
+      { _id: stock._id, staffId, quantity: before, reserved: { $lte: body.countedQuantity } },
+      { $set: { quantity: body.countedQuantity, lastMovementAt: new Date() } },
+      { new: true, session },
+    );
+    if (!updated) throw E.conflict('Your stock changed while saving. Refresh and try again.');
+    await AgentStockMovement.create([{
+      staffId, itemKey: stock.itemKey, kind: stock.kind, name: stock.name, variantId: stock.variantId,
+      delta, before, after: updated.quantity, unitCost: stock.unitCost,
+      type: 'adjustment', refKind: 'Manual', note: body.note || 'Staff stock count update', by: ctx.user._id,
+    }], { session });
+    await audit(ctx, {
+      action: 'agent_stock.self_reconciled', module: 'agentInventory', recordId: stock._id,
+      newValue: { itemKey: stock.itemKey, before, after: updated.quantity, delta, note: body.note || '' },
+    }, session);
+    return { adjustment: { itemKey: stock.itemKey, before, after: updated.quantity, delta } };
+  });
+}
+
+async function myOverview(ctx) {
+  const staffId = currentAgent(ctx);
+  if (!staffId) throw E.forbidden('This account is not linked to a staff profile.');
+  const now = new Date();
+  const period = periodForDate(now);
+  const [year, month] = period.split('-').map(Number);
+  const from = new Date(Date.UTC(year, month - 1, 1) - 5 * 60 * 60 * 1000);
+  const to = new Date(Date.UTC(year, month, 1) - 5 * 60 * 60 * 1000);
+  const [stockRows, totalsRows, recentRows] = await Promise.all([
+    AgentStock.find({ staffId }).sort({ kind: 1, name: 1 }).limit(500).lean(),
+    AgentSale.aggregate([
+      { $match: { staffId, soldAt: { $gte: from, $lt: to } } },
+      { $group: {
+        _id: null, sales: { $sum: 1 }, units: { $sum: { $sum: '$lines.quantity' } },
+        revenue: { $sum: '$revenue' },
+        configuredProfit: { $sum: { $cond: [{ $eq: ['$staffProfitConfigured', true] }, { $ifNull: ['$staffProfit', 0] }, 0] } },
+        unconfiguredSales: { $sum: { $cond: [{ $eq: ['$staffProfitConfigured', true] }, 0, 1] } },
+      } },
+    ]),
+    AgentSale.find({ staffId }).sort({ soldAt: -1 }).limit(8).lean(),
+  ]);
+  const total = totalsRows[0] || {};
+  const revenue = Number(total.revenue || 0);
+  const staffProfit = Number(total.configuredProfit || 0);
+  const profitComplete = Number(total.unconfiguredSales || 0) === 0;
+  return {
+    period, staffId,
+    stock: stockRows.map((row) => stockShape(row, false)),
+    overview: {
+      sales: total.sales || 0, units: total.units || 0, revenue,
+      staffProfit, profitPercent: revenue > 0 ? pct(staffProfit, revenue) : 0,
+      profitComplete, unconfiguredSales: total.unconfiguredSales || 0,
+    },
+    recentSales: recentRows.map((row) => ({
+      id: row._id, saleNumber: row.saleNumber, saleType: row.saleType || 'product',
+      dealName: row.dealName || '', revenue: row.revenue, staffProfit: row.staffProfit ?? null,
+      staffMargin: row.staffMargin ?? null, staffProfitConfigured: !!row.staffProfitConfigured,
+      paymentStatus: row.paymentStatus, soldAt: row.soldAt,
+      lines: (row.lines || []).map((line) => ({ name: line.name, quantity: line.quantity, unitPrice: line.unitPrice, lineTotal: line.lineTotal })),
+    })),
+  };
 }
 
 async function listSales(ctx, query) {
@@ -309,6 +388,7 @@ async function listSales(ctx, query) {
         ...safe, id: row._id, staffName: row.staffId?.name || '', staffId: row.staffId?._id || row.staffId,
         lines: visibleStockLines(lines, ctx.perms),
         ...(exposeCosts ? { cost } : {}), ...(exposeProfit ? { profit, margin } : {}),
+        ...(id(row.staffId?._id || row.staffId) === id(currentAgent(ctx)) ? { staffProfit: row.staffProfit ?? null, staffMargin: row.staffMargin ?? null, staffProfitConfigured: !!row.staffProfitConfigured, saleType: row.saleType || 'product', dealName: row.dealName || '' } : {}),
       };
     }),
     canSeeProfit: exposeProfit, canSeeCosts: exposeCosts, pagination: pageMeta(total, page, limit),
@@ -1225,7 +1305,7 @@ async function pinTeamMessage(ctx, messageId, body) {
 }
 
 module.exports = {
-  listProductCatalog, listStock, listStockMovements, reconcileStock, requestStock, listStockRequests, reviewStockRequest,
+  listProductCatalog, listStock, listStockMovements, reconcileStock, updateMyStock, myOverview, requestStock, listStockRequests, reviewStockRequest,
   createSale, listSales, monthlyReport, listTransfers, listTransferRecipients, createTransfer, decideTransfer,
   createFranchise, listFranchises, createFranchiseSupply, listFranchiseSupplies, addFranchisePayment,
   listTeamRooms, listTeamContacts, createTeamDirectRoom, listTeamDirectory, createTeamRoom, addTeamRoomMembers, listTeamMessages, postTeamMessage,
