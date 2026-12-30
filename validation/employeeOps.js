@@ -4,7 +4,7 @@ const positiveQty = z.number().int().min(1).max(10000);
 const phone = z.string().trim().regex(/^[0-9+\-\s]{10,15}$/, 'Enter a valid mobile number');
 const itemKey = z.string().trim().min(1).max(100);
 const agentLine = z.object({
-  kind: z.enum(['product', 'bag', 'box', 'accessory']),
+  kind: z.enum(['product', 'bag', 'box', 'accessory', 'testerbox', 'other']),
   variantId: objectId.optional(),
   name: z.string().trim().max(160).optional(),
   quantity: positiveQty,
@@ -15,6 +15,11 @@ const agentLine = z.object({
 const stockRequestBody = z.object({
   lines: z.array(agentLine).min(1).max(30),
   requestNote: z.string().trim().max(500).optional(),
+});
+const stockSelfUpdateBody = z.object({
+  itemKey,
+  countedQuantity: z.number().int().min(0).max(1000000),
+  note: z.string().trim().max(500).optional(),
 });
 const stockReconcileBody = z.object({
   staffId: objectId.optional(),
@@ -31,13 +36,19 @@ const stockReviewBody = z.object({
 const saleBody = z.object({
   customer: z.object({
     name: z.string().trim().min(2).max(100),
-    phone,
+    phone: phone.optional(),
     email: z.preprocess((v) => v === '' ? undefined : v, z.string().trim().email().max(254).optional()),
   }),
+  saleType: z.enum(['product', 'deal']).default('product'),
+  dealName: z.string().trim().max(120).optional(),
   lines: z.array(z.object({ itemKey, quantity: positiveQty, unitPrice: z.number().min(0).max(10000000) })).min(1).max(30),
   amountReceived: z.number().min(0).max(100000000).optional(),
   note: z.string().trim().max(500).optional(),
   soldAt: z.coerce.date().optional(),
+}).superRefine((value, ctx) => {
+  if (value.saleType === 'deal' && !String(value.dealName || '').trim()) {
+    ctx.addIssue({ code: 'custom', path: ['dealName'], message: 'Enter the name of the deal.' });
+  }
 });
 const transferBody = z.object({
   toStaffId: objectId,
@@ -125,7 +136,7 @@ const teamMessagesQuery = query.extend({
   read: z.preprocess((value) => value === true || value === 'true', z.boolean()).default(false),
 });
 module.exports = {
-  stockRequestBody, stockReviewBody, stockReconcileBody, saleBody, transferBody, transferDecisionBody,
+  stockRequestBody, stockReviewBody, stockReconcileBody, stockSelfUpdateBody, saleBody, transferBody, transferDecisionBody,
   franchiseBody, franchiseSupplyBody, paymentBody, teamRoomBody, teamRoomMembersBody, teamRoomClearBody, teamDirectBody, teamMessageBody,
   teamMessagesQuery, teamMessageUpdateBody, teamMessageDeleteBody, teamAttachmentBody, teamPollBody, teamReactionBody, teamPollVoteBody, pinBody, query,
 };
