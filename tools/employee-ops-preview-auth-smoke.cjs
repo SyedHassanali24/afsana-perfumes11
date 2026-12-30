@@ -208,6 +208,22 @@ try {
   assert.deepEqual(reloadedNarrowed.data.staff.permissionGrants, [], 'Explicit OFF state must persist after reload');
   console.log('PASS: per-staff permission ON and explicit OFF states persist across API save/reload using Owner access.');
 
+  // Create a separate ordinary Staff account with inherited Staff role grants.
+  // It is isolated to this preview run and disabled by cleanup() in finally.
+  const uiStaffCreated = await request('/api/staff', {
+    method: 'POST',
+    body: {
+      name: uiStaffName,
+      username: uiStaffUsername,
+      password: uiStaffPassword,
+      roleId: targetRole.id,
+      confirmPassword: ownerPassword,
+    },
+  });
+  expectStatus(uiStaffCreated, 201, 'Create ordinary Staff self-service test account');
+  assert.equal(uiStaffCreated.data.staff?.username, uiStaffUsername, 'Created self-service account must retain its test username');
+  console.log('PASS: disposable ordinary Staff account created with inherited Staff role grants.');
+
   // Restore the Manager session for employee self-service and least-privilege checks.
   cookie = managerCookie;
   const checkIn = await request('/api/employee-attendance/attendance/check-in', { method: 'POST', body: {} });
