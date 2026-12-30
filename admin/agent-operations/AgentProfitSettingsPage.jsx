@@ -41,7 +41,7 @@ export default function AgentProfitSettingsPage() {
     const map = new Map();
     for (const row of catalog.products || []) map.set(row.itemKey, { itemKey: row.itemKey, name: row.name + (row.size ? " · " + row.size : ""), kind: "product" });
     for (const row of [...(catalog.packaging || []), ...stock]) {
-      if (row.kind === "testerbox" || row.kind === "other") map.set(row.itemKey, { itemKey: row.itemKey, name: row.name, kind: row.kind });
+      if (["testerbox", "other", "bag", "box", "accessory"].includes(row.kind)) map.set(row.itemKey, { itemKey: row.itemKey, name: row.name, kind: row.kind });
     }
     return [...map.values()].sort((a,b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
   }, [catalog, stock]);
