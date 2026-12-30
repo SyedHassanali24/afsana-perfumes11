@@ -285,6 +285,16 @@ try {
     await ownerContext.close();
     console.log('PASS: Owner browser session renders Employee Operations, Staff Profit Settings, Staff Stock Requests, and Influencer Requests.');
 
+    // Restore role inheritance after the explicit-OFF editor check. The staff
+    // creation screen intentionally starts with a blank allow-list; the live
+    // dashboard acceptance needs the Staff role's normal own-stock/sales grants.
+    const uiStaffUser = await models.User.findOne({ username: uiStaffUsername }).select('_id');
+    assert.ok(uiStaffUser, 'UI-created ordinary Staff account must exist in isolated staging');
+    await Promise.all([
+      models.User.updateOne({ _id: uiStaffUser._id }, { $set: { mustChangePassword: false } }),
+      models.Staff.updateOne({ userId: uiStaffUser._id }, { $unset: { permissionGrants: '' } }),
+    ]);
+
     // Sign in as the created ordinary Staff account and verify simplified self-service routing.
     const staffLogin = await request('/api/auth/login', {
       method: 'POST',
@@ -297,6 +307,10 @@ try {
     expectStatus(staffMe, 200, 'Authenticated ordinary Staff identity');
     assert.equal(staffMe.data.user?.role?.key, 'staff', 'Self-service test identity must be the ordinary Staff role');
     assert.ok(staffMe.data.user?.staffId, 'Ordinary Staff identity must have a linked staff profile');
+    const staffOverview = await request('/api/agent-operations/me/overview');
+    expectStatus(staffOverview, 200, 'Ordinary Staff own dashboard overview');
+    const staffCatalog = await request('/api/agent-operations/me/catalog');
+    expectStatus(staffCatalog, 200, 'Ordinary Staff own catalogue');
 
     const staffContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await staffContext.addCookies([{
