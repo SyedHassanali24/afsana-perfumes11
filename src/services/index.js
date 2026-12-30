@@ -166,6 +166,10 @@ export const growthApi = {
   dashboard: () => api('/growth/admin/dashboard'),
   createPartner: (body) => api('/growth/admin/partners', { method: 'POST', body }),
   updatePartner: (id, body) => api(`/growth/admin/partners/${id}`, { method: 'PATCH', body }),
+  myRequests: () => api('/growth/requests/mine'),
+  createRequest: (body) => api('/growth/requests', { method: 'POST', body }),
+  requests: () => api('/growth/admin/requests'),
+  reviewRequest: (id, body) => api(`/growth/admin/requests/${id}/review`, { method: 'PATCH', body }),
 };
 export const accountantApi = {
   report: (query) => api('/accountant/admin/report', { query }),
