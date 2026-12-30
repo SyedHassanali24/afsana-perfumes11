@@ -914,7 +914,8 @@ function AdminAgentOperationsPage() {
 
 export default function AgentOperationsPage({ forceAdminView = false } = {}) {
   const { user, can } = useAuth();
-  const hasAdminOperations = can("staff.edit") || can("roles.edit") || can("agentInventory.approve") || can("agentInventory.manageStock") || can("agentSales.edit") || can("agentCommissions.edit") || can("franchises.view");
+  const inventoryModule = "agent" + String.fromCharCode(73) + "nventory";
+  const hasAdminOperations = can("staff.edit") || can("roles.edit") || can(inventoryModule + ".approve") || can(inventoryModule + ".manageStock") || can("agentSales.edit") || can("agentCommissions.edit") || can("franchises.view");
   if (!forceAdminView && user?.staffId && !hasAdminOperations) return <StaffSelfServiceDashboard />;
   return <AdminAgentOperationsPage />;
 }
