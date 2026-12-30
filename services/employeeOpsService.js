@@ -335,7 +335,7 @@ async function myOverview(ctx) {
     AgentSale.aggregate([
       { $match: { staffId, soldAt: { $gte: from, $lt: to } } },
       { $group: {
-        _id: null, sales: { $sum: 1 }, units: { $sum: { $sum: '$lines.quantity' } },
+        _id: null, sales: { $sum: 1 }, units: { $sum: { $reduce: { input: { $ifNull: ['$lines', []] }, initialValue: 0, in: { $add: ['$value', '$this.quantity'] } } } },
         revenue: { $sum: '$revenue' },
         configuredProfit: { $sum: { $cond: [{ $eq: ['$staffProfitConfigured', true] }, { $ifNull: ['$staffProfit', 0] }, 0] } },
         unconfiguredSales: { $sum: { $cond: [{ $eq: ['$staffProfitConfigured', true] }, 0, 1] } },
