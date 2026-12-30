@@ -7,6 +7,8 @@ const V = require('../../../validation/agentOperationsPeriods');
 
 const routes = [
   { method: 'GET', path: '/catalog', permission: ['agentInventory', 'view'], handler: () => T.listProductCatalog() },
+  { method: 'GET', path: '/me/overview', permission: ['agentSales', 'view'], handler: ({ ctx }) => T.myOverview(ctx) },
+  { method: 'POST', path: '/me/stock-count', permission: ['agentInventory', 'edit'], body: S.stockSelfUpdateBody, handler: ({ ctx, body }) => T.updateMyStock(ctx, body) },
   { method: 'GET', path: '/stock', permission: ['agentInventory', 'view'], query: S.query, handler: ({ ctx, query }) => T.listStock(ctx, query) },
   { method: 'GET', path: '/stock/movements', permission: ['agentInventory', 'view'], query: S.query, handler: ({ ctx, query }) => T.listStockMovements(ctx, query) },
   { method: 'POST', path: '/stock/reconcile', permission: ['agentInventory', 'manageStock'], body: S.stockReconcileBody, reauth: true, handler: ({ ctx, body }) => T.reconcileStock(ctx, body) },
