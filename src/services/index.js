@@ -75,6 +75,12 @@ export const analyticsApi = {
 
 export const employeeOpsApi = {
   catalog: () => api('/agent-operations/catalog'),
+  myOverview: () => api('/agent-operations/me/overview'),
+  updateMyStock: (body) => api('/agent-operations/me/stock-count', { method: 'POST', body }),
+  stockRequests: (query) => api('/agent-operations/stock-requests', { query }),
+  createStockRequest: (body) => api('/agent-operations/stock-requests', { method: 'POST', body }),
+  sales: (query) => api('/agent-operations/sales', { query }),
+  createSale: (body) => api('/agent-operations/sales', { method: 'POST', body }),
   stock: (query) => api('/agent-operations/stock', { query }),
   franchises: (query) => api('/agent-operations/franchises', { query }),
   createFranchise: (body) => api('/agent-operations/franchises', { method: 'POST', body }),
@@ -97,6 +103,11 @@ export const employeeOpsApi = {
   updateMessage: (id, body) => api(`/agent-operations/team/messages/${id}`, { method: 'PATCH', body }),
   deleteMessage: (id, scope) => api(`/agent-operations/team/messages/${id}`, { method: 'DELETE', body: { scope } }),
   pinMessage: (id, pinned) => api(`/agent-operations/team/messages/${id}/pin`, { method: 'PATCH', body: { pinned } }),
+};
+
+export const agentProductProfitApi = {
+  get: () => api('/agent-commissions/product-profit-rules'),
+  save: (body) => api('/agent-commissions/product-profit-rules', { method: 'PUT', body }),
 };
 
 export const employeeAttendanceApi = {
