@@ -211,7 +211,63 @@ function Finder({ section = {} }){
   const next=()=>{if(answers[step]===undefined)return;setStep(v=>Math.min(qs.length,v+1));};
   const reset=()=>{resultAnalyticsSent.current=false;setStep(0);setAnswers([]);};
   const total=String(qs.length).padStart(2,'0');
-  return <><section ref={finderRef} className={`afsana-ref-finder${step>=qs.length?' afsana-ref-finder-result':''}`} id="finderSection"><div className="container-xl"><div className="afsana-ref-finder-grid"><div><p className="afsana-ref-eyebrow">{c.finderEyebrow||'AFSANA SCENT INTELLIGENCE'}</p><h2>{c.finderHeading||'Your scent'}<br/><em>{c.finderHeadingAccent||'has a personality.'}</em></h2><p>{c.finderIntro||'Answer five thoughtful questions and discover a fragrance from the live AFSANA collection that matches your mood, notes and moment.'}</p></div><div className="afsana-ref-finder-box"><div className="afsana-ref-finder-progress"><span style={{width:`${(step/qs.length)*100}%`}}/></div>{step<qs.length?<><p className="afsana-ref-finder-step">{(c.stepLabel||'STEP')} {String(step+1).padStart(2,'0')} / {total}</p><h3>{qs[step].q}</h3><p className="afsana-ref-finder-sub">{qs[step].sub}</p><div className="afsana-ref-finder-options">{qs[step].opts.map(([title,description],i)=><button type="button" key={title+'-'+i} onClick={()=>choose(i)} className={answers[step]===i?'selected':''}><b>{title}</b><small>{description}</small></button>)}</div><div className="afsana-ref-finder-footer"><button type="button" disabled={step===0} onClick={()=>setStep(v=>Math.max(0,v-1))}>{c.backText||'← Back'}</button><button type="button" disabled={answers[step]===undefined} onClick={next}>{step===qs.length-1?(c.revealText||'Reveal my scent'):(c.nextText||'Next step')} ↗</button></div></>:<><p className="afsana-ref-finder-step">{c.resultEyebrow||'YOUR SCENT MATCH IS READY'}</p><h3>{c.resultTitle||<>Your next chapter<br/>smells like this.</>}</h3>{match?<div className="afsana-ref-match"><div className="afsana-ref-match-image">{matchImage?<img src={matchImage} srcSet={responsiveUnsplashSrcSet(matchImage, 66)} sizes="(max-width: 700px) 90vw, 40vw" alt={match.name||'Matched AFSANA fragrance'} width="1000" height="1250" loading="lazy"/>:<div className="afsana-ref-match-image-empty"><span>AFSANA</span><small>PRODUCT IMAGE NOT AVAILABLE</small></div>}</div><div className="afsana-ref-match-copy"><p>{c.matchLabel||'YOUR MATCH · CURATED FROM THE LIVE COLLECTION'}</p><h4>{match.name}</h4><span>{match.fragrance?.family||match.fragrance?.concentration||'AFSANA SIGNATURE'}</span><p>{match.content?.shortDescription||c.matchFallback||'A fragrance selected from the AFSANA collection based on your answers.'}</p><strong>{match.priceFrom? `From PKR ${Number(match.priceFrom).toLocaleString('en-PK')}`:'Explore fragrance'}</strong></div></div>:<p className="afsana-ref-finder-sub">{c.noMatchText||'Your matching collection is loading. Browse the complete collection to find your scent.'}</p>}<div className="afsana-ref-finder-footer"><button type="button" onClick={reset}>{c.restartText||'Start again'}</button><button type="button" onClick={()=>navigate(match?.slug?'/product/'+match.slug:'/shop')}>{match?(c.matchButtonText||'Explore my match'):(c.noMatchButtonText||'Explore collection')} ↗</button></div></>}</div></div></div></section><AfsanaMemoryFeature products={products} loading={!catalogueNeeded || loading}/></>;
+  return <>
+    <section ref={finderRef} className={`afsana-ref-finder${step>=qs.length?' afsana-ref-finder-result':''}`} id="finderSection">
+      <div className="container-xl">
+        <div className="afsana-ref-finder-grid">
+          <div className="afsana-ref-finder-intro">
+            <p className="afsana-ref-eyebrow">{c.finderEyebrow||'AFSANA SCENT INTELLIGENCE'}</p>
+            <h2>{c.finderHeading||'Your scent'}<br/><em>{c.finderHeadingAccent||'has a personality.'}</em></h2>
+            <p>{c.finderIntro||'Answer five thoughtful questions and discover a fragrance from the live AFSANA collection that matches your mood, notes and moment.'}</p>
+            <div className="afsana-ref-finder-signature" aria-hidden="true">
+              <span>THE ART OF SCENT</span><b>✦</b><span>FIVE QUESTIONS · ONE SIGNATURE</span>
+            </div>
+          </div>
+          <div className="afsana-ref-finder-box">
+            <div className="afsana-ref-finder-progress" role="progressbar" aria-label="Scent discovery progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow={Math.min(step,qs.length)}>
+              <span style={{width:`${(step/qs.length)*100}%`}}/>
+            </div>
+            <div className="afsana-ref-finder-state" key={step}>
+              {step<qs.length ? <>
+                <p className="afsana-ref-finder-step">{(c.stepLabel||'STEP')} {String(step+1).padStart(2,'0')} / {total}</p>
+                <h3>{qs[step].q}</h3>
+                <p className="afsana-ref-finder-sub">{qs[step].sub}</p>
+                <div className="afsana-ref-finder-options">
+                  {qs[step].opts.map(([title,description],i)=><button type="button" key={title+'-'+i} onClick={()=>choose(i)} className={answers[step]===i?'selected':''}>
+                    <b>{title}</b><small>{description}</small>
+                  </button>)}
+                </div>
+                <div className="afsana-ref-finder-footer">
+                  <button type="button" disabled={step===0} onClick={()=>setStep(v=>Math.max(0,v-1))}>{c.backText||'← Back'}</button>
+                  <button type="button" disabled={answers[step]===undefined} onClick={next}>{step===qs.length-1?(c.revealText||'Reveal my scent'):(c.nextText||'Next step')} ↗</button>
+                </div>
+              </> : <>
+                <p className="afsana-ref-finder-step">{c.resultEyebrow||'YOUR SCENT MATCH IS READY'}</p>
+                <h3>{c.resultTitle||<>Your next chapter<br/>smells like this.</>}</h3>
+                {match ? <div className="afsana-ref-match">
+                  <div className="afsana-ref-match-image">
+                    {matchImage ? <img src={matchImage} srcSet={responsiveUnsplashSrcSet(matchImage, 66)} sizes="(max-width: 700px) 90vw, 40vw" alt={match.name||'Matched AFSANA fragrance'} width="1000" height="1250" loading="lazy"/> : <div className="afsana-ref-match-image-empty"><span>AFSANA</span><small>PRODUCT IMAGE NOT AVAILABLE</small></div>}
+                  </div>
+                  <div className="afsana-ref-match-copy">
+                    <p>{c.matchLabel||'YOUR MATCH · CURATED FROM THE LIVE COLLECTION'}</p>
+                    <h4>{match.name}</h4>
+                    <span>{match.fragrance?.family||match.fragrance?.concentration||'AFSANA SIGNATURE'}</span>
+                    <p>{match.content?.shortDescription||c.matchFallback||'A fragrance selected from the AFSANA collection based on your answers.'}</p>
+                    <strong>{match.priceFrom? `From PKR ${Number(match.priceFrom).toLocaleString('en-PK')}`:'Explore fragrance'}</strong>
+                  </div>
+                </div> : <p className="afsana-ref-finder-sub">{c.noMatchText||'Your matching collection is loading. Browse the complete collection to find your scent.'}</p>}
+                <div className="afsana-ref-finder-footer">
+                  <button type="button" onClick={reset}>{c.restartText||'Start again'}</button>
+                  <button type="button" onClick={()=>navigate(match?.slug?'/product/'+match.slug:'/shop')}>{match?(c.matchButtonText||'Explore my match'):(c.noMatchButtonText||'Explore collection')} ↗</button>
+                </div>
+              </>}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <AfsanaMemoryFeature products={products} loading={!catalogueNeeded || loading}/>
+  </>;
 }
 function Story(){return <section className="bg-[#faf8f4] py-20 sm:py-32"><div className="container-xl"><div className="story-grid"><div className="story-image"><div className="absolute -inset-4 border border-[#748e40]/35 translate-x-4 translate-y-4"/><img src={img.story} srcSet={responsiveUnsplashSrcSet(img.story, 66)} sizes="(max-width: 700px) 100vw, 50vw" alt="The House of Afsana" width="1000" height="1136" loading="lazy" decoding="async" className="relative aspect-[.88] w-full object-cover"/></div><div><Eyebrow>The House of Afsana</Eyebrow><h2 className="mt-6 font-display text-5xl sm:text-7xl leading-[.9]">A fragrance<br/>is a <em className="text-[#263e0e]">memory.</em></h2><p className="mt-7 text-sm leading-7 text-[#5f654f]">We believe the most powerful fragrances are not simply smelled — they are remembered.</p><p className="mt-4 text-sm leading-7 text-[#5f654f]">Our perfumers combine traditional craftsmanship with contemporary composition, creating scents that feel timeless yet distinctly personal.</p><div className="mt-9 font-display italic text-2xl text-[#263e0e]">Crafted for the unforgettable.</div></div></div></div></section>;}
 function Film(){const cards=[['01 / Atmosphere','The First Impression',img.signature],['02 / Ingredient','Dark Woods',img.woods],['03 / Craft','Made by Hand',img.floral],['04 / Emotion','Leave a Trace',img.gifting]];return <section className="bg-[#182308] py-20 sm:py-28 text-white"><div className="container-xl"><div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-7 mb-12"><div><Eyebrow light>A moving story</Eyebrow><h2 className="mt-6 font-display text-5xl sm:text-7xl leading-[.9]">Watch the<br/><em className="text-[#b4bf41]">world of Afsana.</em></h2></div><p className="max-w-md text-sm leading-7 text-white/55">Four glimpses into the atmosphere, ingredients, craftsmanship and emotion behind the house.</p></div><div className="video-wall cinematic-video-wall">{cards.map(([n,t,src])=><article key={t} className="video-card group cinematic-video-card"><video className="absolute inset-0 h-full w-full object-cover opacity-70 transition duration-1000 group-hover:scale-110 group-hover:opacity-95" autoPlay muted loop playsInline preload="metadata" poster={src} aria-label={t}><source src={video} type="video/mp4"/></video><div className="absolute inset-0 bg-gradient-to-t from-[#182308] via-[#182308]/10 to-transparent"/><div className="video-label"><span>{n}</span><h3>{t}</h3><p className="mt-2 max-w-[18rem] text-[10px] leading-5 text-white/55">A moving glimpse into the world, material and emotion of Afsana.</p></div></article>)}</div></div></section>;}
