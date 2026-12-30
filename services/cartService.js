@@ -129,15 +129,58 @@ async function saveCart(ctx, { items, couponCode }) {
   const clean = mergeItems(items).filter((i) => live.has(i.variantId)); // drop ids that do not exist at all
   const code = couponCode ? couponCode.toUpperCase() : undefined;
   const c = await Cart.findOneAndUpdate({ customerId: ctx.customer._id },
-    { $set: { items: clean, lastActivityAt: new Date(), ...(code ? { couponCode: code } : {}) }, ...(code ? {} : { $unset: { couponCode: 1 } }) },
+    { $set: { items: clean, lastActivityAt: new Date(), ...(code ? { couponCode: code } : {}) }, ...(code ? {} : { $unset: { couponCode: 1 } }), $inc: { __v: 1 } },
     { upsert: true, new: true });
   return shapeCart(c);
 }
 
-// Called once after login: guest items are added to whatever the account already had.
-async function mergeCart(ctx, { items, couponCode }) {
-  const server = await getCart(ctx);
-  return saveCart(ctx, { items: mergeItems(server.items, items), couponCode: couponCode || server.couponCode });
+// Called after login. mergeKey makes this additive merge safe to retry after a lost response.
+async function mergeCart(ctx, { items, couponCode, mergeKey }) {
+  const key = String(mergeKey || '').trim();
+  if (!/^[A-Za-z0-9._:-]{12,128}$/.test(key)) throw E.badRequest('Invalid cart merge key.');
+  const customerId = ctx.customer._id;
+
+  // Compare-and-set against the cart version. Two identical requests can race,
+  // but only one can add guest quantities; the other reads back that result.
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    const current = await Cart.findOne({ customerId }).lean();
+    if (current?.lastGuestMergeKey === key) return shapeCart(current);
+
+    const server = shapeCart(current);
+    const merged = mergeItems(server.items, items);
+    const live = await liveVariantIds(merged);
+    const clean = merged.filter((item) => live.has(item.variantId));
+    const code = couponCode ? couponCode.toUpperCase() : server.couponCode;
+    const now = new Date();
+    const fields = {
+      items: clean,
+      lastActivityAt: now,
+      lastGuestMergeKey: key,
+      ...(code ? { couponCode: code } : {}),
+    };
+
+    if (!current) {
+      try {
+        const created = await Cart.create({ customerId, ...fields });
+        return shapeCart(created);
+      } catch (error) {
+        if (error?.code === 11000) continue;
+        throw error;
+      }
+    }
+
+    const versionFilter = current.__v === undefined || current.__v === null
+      ? { $or: [{ __v: { $exists: false } }, { __v: 0 }] }
+      : { __v: current.__v };
+    const updated = await Cart.findOneAndUpdate(
+      { _id: current._id, customerId, ...versionFilter },
+      { $set: fields, ...(code ? {} : { $unset: { couponCode: 1 } }), $inc: { __v: 1 } },
+      { new: true },
+    );
+    if (updated) return shapeCart(updated);
+  }
+
+  throw E.conflict('Your saved cart changed while signing in. Please refresh and try again.');
 }
 
 // ---------- wishlist ----------
