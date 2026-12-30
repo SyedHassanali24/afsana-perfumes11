@@ -24,7 +24,7 @@ const agentProductProfitRuleSchema = new Schema({
   ruleKey: { type: String, required: true, trim: true, maxlength: 140 },
   scope: { type: String, enum: ['bottle_default', 'testerbox_default', 'item'], required: true },
   itemKey: { type: String, trim: true, maxlength: 100, default: '' },
-  kind: { type: String, enum: ['product', 'testerbox', 'other'], required: true },
+  kind: { type: String, enum: ['product', 'testerbox', 'other', 'bag', 'box', 'accessory'], required: true },
   label: { type: String, required: true, trim: true, maxlength: 160 },
   unitProfit: { type: Number, required: true, min: 0, max: 10000000 },
   isActive: { type: Boolean, default: true, index: true },
