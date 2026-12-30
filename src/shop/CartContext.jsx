@@ -7,7 +7,22 @@ import { sendAnalyticsEvent } from './trafficTracking';
 // Guest cart lives in localStorage ({variantId, quantity} only). A signed-in shopper's cart lives on the server;
 // on login the guest cart is merged into it once. Must be rendered INSIDE <CustomerAuthProvider>.
 const KEY = 'afsana_cart_v1';
+const MERGE_KEY = 'afsana_cart_merge_key_v1';
 const EMPTY = { items: [], couponCode: '' };
+const newMergeKey = () => {
+  try { if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID(); } catch {}
+  return `merge-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+};
+const getMergeKey = () => {
+  try {
+    const saved = localStorage.getItem(MERGE_KEY) || '';
+    if (/^[A-Za-z0-9._:-]{12,128}$/.test(saved)) return saved;
+    const key = newMergeKey();
+    localStorage.setItem(MERGE_KEY, key);
+    return key;
+  } catch { return newMergeKey(); }
+};
+const clearMergeKey = () => { try { localStorage.removeItem(MERGE_KEY); } catch {} };
 const readLocal = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); return { items: Array.isArray(v.items) ? v.items : [], couponCode: v.couponCode || '' }; } catch { return EMPTY; } };
 const writeLocal = (s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode: cart just won't persist */ } };
 
@@ -23,19 +38,50 @@ export function CartProvider({ children }) {
 
   useEffect(() => {
     if (status === 'authed' && !wasAuthed.current) {
-      wasAuthed.current = true;
-      (async () => {
-        const local = readLocal();
+      let active = true;
+      let retryTimer = null;
+      let retryAttempt = 0;
+      const mergeKey = getMergeKey();
+      const merge = async () => {
+        if (!active) return;
         try {
-          const r = await cartApi.merge({ items: local.items, couponCode: local.couponCode });
+          const local = readLocal();
+          const r = await cartApi.merge({ items: local.items, couponCode: local.couponCode, mergeKey });
+          if (!active) return;
           const next = { items: r.items || [], couponCode: r.couponCode || '' };
+          wasAuthed.current = true;
           lastSaved.current = JSON.stringify(next);
-          writeLocal(EMPTY); setState(next);
+          writeLocal(EMPTY);
+          clearMergeKey();
+          setState(next);
           setServerReady(true);
-        } catch { /* keep the local cart and do not sync it over an existing server cart until merge succeeds */ }
-      })();
+        } catch {
+          // The same persisted merge key makes retries safe even when the server
+          // committed the merge but the response was lost.
+          if (!active) return;
+          retryAttempt += 1;
+          const delay = Math.min(30000, 1500 * (2 ** Math.min(retryAttempt - 1, 4)));
+          retryTimer = window.setTimeout(() => {
+            retryTimer = null;
+            merge();
+          }, delay);
+        }
+      };
+      merge();
+      return () => {
+        active = false;
+        if (retryTimer !== null) window.clearTimeout(retryTimer);
+      };
     }
-    if (status === 'guest' && wasAuthed.current) { wasAuthed.current = false; setServerReady(false); lastSaved.current = ''; writeLocal(EMPTY); setState(EMPTY); }
+    if (status === 'guest' && wasAuthed.current) {
+      wasAuthed.current = false;
+      setServerReady(false);
+      lastSaved.current = '';
+      writeLocal(EMPTY);
+      clearMergeKey();
+      setState(EMPTY);
+    }
+    return undefined;
   }, [status]);
 
   const sig = JSON.stringify(state);
