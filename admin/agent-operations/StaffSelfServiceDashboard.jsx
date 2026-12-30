@@ -28,6 +28,8 @@ export default function StaffSelfServiceDashboard() {
   const [overview, setOverview] = useState(null);
   const [catalog, setCatalog] = useState({ products: [], packaging: [] });
   const [partner, setPartner] = useState(null);
+  const [influencerRequests, setInfluencerRequests] = useState([]);
+  const [influencer, setInfluencer] = useState({ name: "", code: "", platform: "instagram", handle: "", profileUrl: "", discountValue: "10", commissionValue: "10", note: "" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -42,8 +44,8 @@ export default function StaffSelfServiceDashboard() {
   const flash = (message) => { setNotice(message); window.setTimeout(() => setNotice(""), 3500); };
   const refresh = useCallback(async () => {
     setLoading(true); setError("");
-    const [me, products, referral] = await Promise.allSettled([
-      employeeOpsApi.myOverview(), employeeOpsApi.catalog(), growthApi.me(),
+    const [me, products, referral, ownRequests] = await Promise.allSettled([
+      employeeOpsApi.myOverview(), employeeOpsApi.catalog(), growthApi.me(), growthApi.myRequests(),
     ]);
     if (me.status === "fulfilled") {
       setOverview(me.value);
@@ -51,6 +53,7 @@ export default function StaffSelfServiceDashboard() {
     } else setError(me.reason?.message || "Your staff overview could not be loaded.");
     if (products.status === "fulfilled") setCatalog(products.value);
     if (referral.status === "fulfilled") setPartner(referral.value.partner || null);
+    if (ownRequests.status === "fulfilled") setInfluencerRequests(ownRequests.value.requests || []);
     setLoading(false);
   }, []);
   useEffect(() => { refresh(); }, [refresh]);
@@ -111,6 +114,24 @@ export default function StaffSelfServiceDashboard() {
       await refresh();
       if (result?.sale?.staffProfitConfigured === false) setNotice("Sale saved. Ask Admin to configure profit for one or more sold items.");
     } catch (err) { setError(err.message || "Sale could not be saved."); }
+    finally { setSaving(false); }
+  };
+
+
+  const submitInfluencerRequest = async (event) => {
+    event.preventDefault(); setSaving(true); setError("");
+    try {
+      await growthApi.createRequest({
+        influencerName: influencer.name.trim(), code: influencer.code.trim().toUpperCase(),
+        platform: influencer.platform, handle: influencer.handle.trim(),
+        profileUrl: influencer.profileUrl.trim(), discountType: "percentage",
+        discountValue: Number(influencer.discountValue), commissionType: "percentage",
+        commissionValue: Number(influencer.commissionValue), note: influencer.note.trim(),
+      });
+      setInfluencer({ name: "", code: "", platform: "instagram", handle: "", profileUrl: "", discountValue: "10", commissionValue: "10", note: "" });
+      flash("Influencer request sent. The code will work only after Admin approval.");
+      await refresh();
+    } catch (err) { setError(err.message || "Influencer request could not be sent."); }
     finally { setSaving(false); }
   };
 
@@ -214,6 +235,25 @@ export default function StaffSelfServiceDashboard() {
         {referralLink && <><p className="mt-3 break-all text-sm text-slate-700">{referralLink}</p><button className={button + " mt-3 bg-slate-900 text-white"} onClick={copyReferral}><Copy className="h-4 w-4"/> Copy my link</button></>}
       </div> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-600">Your referral code is not available for this staff account. Ask Admin to check your staff profile.</p>}
       <a className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-amber-800" href="/admin/growth">Open referral performance <ArrowUpRight className="h-4 w-4"/></a>
+      <div className="mt-6 border-t border-slate-100 pt-5">
+        <h3 className="font-semibold text-slate-900">Request an Influencer Code</h3>
+        <p className="mt-1 text-sm text-slate-500">Add the influencer you contacted. Admin will verify and approve before the promo code becomes active.</p>
+        <form className="mt-4 grid gap-3 sm:grid-cols-2" onSubmit={submitInfluencerRequest}>
+          <label className="text-xs font-medium text-slate-600">Influencer name<input className={field + " mt-1.5"} required minLength={2} value={influencer.name} onChange={(e) => setInfluencer((v) => ({ ...v, name: e.target.value }))}/></label>
+          <label className="text-xs font-medium text-slate-600">Requested promo code<input className={field + " mt-1.5"} required minLength={3} maxLength={30} value={influencer.code} onChange={(e) => setInfluencer((v) => ({ ...v, code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "") }))} placeholder="AFSNAME"/></label>
+          <label className="text-xs font-medium text-slate-600">Platform<select className={field + " mt-1.5"} value={influencer.platform} onChange={(e) => setInfluencer((v) => ({ ...v, platform: e.target.value }))}><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="youtube">YouTube</option><option value="facebook">Facebook</option><option value="other">Other</option></select></label>
+          <label className="text-xs font-medium text-slate-600">Username / handle<input className={field + " mt-1.5"} value={influencer.handle} onChange={(e) => setInfluencer((v) => ({ ...v, handle: e.target.value }))} placeholder="@username"/></label>
+          <label className="text-xs font-medium text-slate-600 sm:col-span-2">Profile link<input className={field + " mt-1.5"} required type="url" value={influencer.profileUrl} onChange={(e) => setInfluencer((v) => ({ ...v, profileUrl: e.target.value }))} placeholder="https://instagram.com/..."/></label>
+          <label className="text-xs font-medium text-slate-600">Proposed customer discount (%)<input className={field + " mt-1.5"} required type="number" min="1" max="100" value={influencer.discountValue} onChange={(e) => setInfluencer((v) => ({ ...v, discountValue: e.target.value }))}/></label>
+          <label className="text-xs font-medium text-slate-600">Proposed commission (%)<input className={field + " mt-1.5"} required type="number" min="0" max="100" value={influencer.commissionValue} onChange={(e) => setInfluencer((v) => ({ ...v, commissionValue: e.target.value }))}/></label>
+          <label className="text-xs font-medium text-slate-600 sm:col-span-2">Note (optional)<textarea className={field + " mt-1.5"} rows={2} maxLength={500} value={influencer.note} onChange={(e) => setInfluencer((v) => ({ ...v, note: e.target.value }))} placeholder="What did you discuss with the influencer?"/></label>
+          <div className="sm:col-span-2"><button className={button + " bg-amber-700 text-white"} disabled={saving}>Send for Admin approval</button></div>
+        </form>
+        <div className="mt-5">
+          <h3 className="mb-2 text-sm font-semibold text-slate-900">My Influencer Requests</h3>
+          {influencerRequests.length ? <div className="space-y-2">{influencerRequests.map((row) => <div key={row.id} className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 p-3"><div><p className="text-sm font-medium text-slate-800">{row.influencerName} · {row.code}</p><p className="text-xs text-slate-500">{day(row.createdAt)}{row.reviewNote ? " · " + row.reviewNote : ""}</p></div><span className={"rounded-full px-2.5 py-1 text-xs font-semibold " + (row.status === "Approved" ? "bg-emerald-50 text-emerald-700" : row.status === "Rejected" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800")}>{row.status}</span></div>)}</div> : <p className="text-sm text-slate-500">No requests submitted yet.</p>}
+        </div>
+      </div>
     </section>}
   </div>;
 }
