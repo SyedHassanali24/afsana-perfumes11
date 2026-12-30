@@ -211,7 +211,7 @@ export default function ShopLayout(){
       {contactNav.map(([to,label])=><NavLink key={to} to={to} end={to==='/'} className={({isActive})=>'storefront-nav-link '+(isActive?'is-active':'')}>{label}</NavLink>)}
     </nav>
     <div className="header-actions storefront-header-actions ml-auto flex shrink-0 items-center gap-2">
-      <button className="storefront-header-action storefront-search-trigger" onClick={event=>{searchTriggerRef.current=event.currentTarget;setSearch(true)}} aria-label="Search fragrances" aria-expanded={search}><Search className="h-[17px] w-[17px]"/></button>
+      <button className="storefront-header-action storefront-search-trigger" onClick={event=>{searchTriggerRef.current=event.currentTarget;setSearch(true)}} aria-label="Search fragrances" aria-expanded={search} aria-controls="afsana-search-dialog"><Search className="h-[17px] w-[17px]"/></button>
       <Link className="storefront-header-action relative" to="/wishlist" aria-label="Wishlist" title="Wishlist"><Heart className="h-[17px] w-[17px]"/>{wishlistCount>0&&<span className="storefront-header-count">{wishlistCount}</span>}</Link>
       <Link className="storefront-header-action" to={status==='authed'?'/account':'/login'} aria-label={status==='authed'?'My account':'Sign in'} title={status==='authed'?'My account':'Sign in'}><User className="h-[17px] w-[17px]"/></Link>
       <Link className="storefront-header-action storefront-cart-action relative" to="/cart" aria-label="Open shopping cart" title="Shopping cart"><ShoppingBag className="h-[17px] w-[17px]"/>{count>0&&<span className="storefront-cart-count absolute -right-1 -top-1 min-w-[18px] h-[18px] rounded-full bg-[#ffbd37] px-1 text-[#194629] text-[9px] leading-[18px] text-center">{count}</span>}</Link>
@@ -219,7 +219,7 @@ export default function ShopLayout(){
    </Container>
    {menu&&<div id="mobile-navigation" className="storefront-mobile-menu relative lg:hidden">
      <nav className="container-xl grid grid-cols-2 gap-2 px-5 py-5" aria-label="Mobile navigation">
-       {nav.map(([to,label])=><NavLink key={to} onClick={()=>setMenu(false)} to={to} end={to==='/'} className={({isActive})=>'storefront-mobile-nav-link '+(isActive?'is-active':'')}>{label}<span aria-hidden="true">↗</span></NavLink>)}
+       {nav.map(([to,label])=><NavLink key={to} onClick={()=>{setMenu(false);mobileMenuTriggerRef.current?.focus()}} to={to} end={to==='/'} className={({isActive})=>'storefront-mobile-nav-link '+(isActive?'is-active':'')}>{label}<span aria-hidden="true">↗</span></NavLink>)}
      </nav>
    </div>}
   </header>
@@ -278,7 +278,7 @@ export default function ShopLayout(){
     role="presentation"
     onMouseDown={(event)=>{if(event.target===event.currentTarget)setSearch(false)}}
   >
-    <div ref={searchDialogRef} className="storefront-search-panel mx-auto w-full max-w-5xl overflow-hidden rounded-[26px] border border-white/60 bg-[#f7f4ed] text-[#17112f] shadow-[0_28px_100px_rgba(0,0,0,.38)]" role="dialog" aria-modal="true" aria-labelledby="afsana-search-title">
+    <div id="afsana-search-dialog" ref={searchDialogRef} className="storefront-search-panel mx-auto w-full max-w-5xl overflow-hidden rounded-[26px] border border-white/60 bg-[#f7f4ed] text-[#17112f] shadow-[0_28px_100px_rgba(0,0,0,.38)]" role="dialog" aria-modal="true" aria-labelledby="afsana-search-title">
       <div className="storefront-search-heading flex items-start justify-between gap-5 bg-[#17112f] px-5 py-6 text-white sm:px-9 sm:py-8">
         <div>
           <div className="text-[9px] font-semibold uppercase tracking-[.36em] text-[#d9ff55]">The AFSANA edit</div>
