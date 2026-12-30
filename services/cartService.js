@@ -144,7 +144,7 @@ async function mergeCart(ctx, { items, couponCode, mergeKey }) {
   // but only one can add guest quantities; the other reads back that result.
   for (let attempt = 0; attempt < 6; attempt += 1) {
     const current = await Cart.findOne({ customerId }).lean();
-    if (current?.lastGuestMergeKey === key) return shapeCart(current);
+    if (Array.isArray(current?.guestMergeKeys) && current.guestMergeKeys.includes(key)) return shapeCart(current);
 
     const server = shapeCart(current);
     const merged = mergeItems(server.items, items);
@@ -152,10 +152,11 @@ async function mergeCart(ctx, { items, couponCode, mergeKey }) {
     const clean = merged.filter((item) => live.has(item.variantId));
     const code = couponCode ? couponCode.toUpperCase() : server.couponCode;
     const now = new Date();
+    const guestMergeKeys = [...new Set([...(current?.guestMergeKeys || []), key])].slice(-50);
     const fields = {
       items: clean,
       lastActivityAt: now,
-      lastGuestMergeKey: key,
+      guestMergeKeys,
       ...(code ? { couponCode: code } : {}),
     };
 
