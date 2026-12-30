@@ -6181,6 +6181,7 @@
 }
 @media(prefers-reduced-motion:reduce){
   .afsana-orbit-track,.afsana-orbit-ring-outer,.afsana-orbit-ring-inner,.afsana-orbit-core:before,.afsana-orbit-option-face,.afsana-ref-finder-state{animation:none!important}
+  .afsana-orbit-option-face{transform:rotate(var(--orbit-counter-angle,0deg))}
   .afsana-ref-finder-progress span{transition:none}
 }
 
