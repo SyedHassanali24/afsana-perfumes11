@@ -354,6 +354,7 @@ export default function App() {
           <Route path="/admin/storage" element={page('backup.export', <StoragePage />)} />
           <Route path="/admin/staff" element={page(undefined, <StaffPage />)} />
           <Route path="/admin/agent-operations" element={page(undefined, <AgentOperationsPage />)} />
+          <Route path="/admin/team-room" element={page("teamRoom.view", <AgentOperationsPage forceAdminView />)} />
           <Route path="/admin/agent-profit-settings" element={page("agentCommissions.edit", <AgentProfitSettingsPage />)} />
           <Route path="/admin/agent-stock-requests" element={page("agentInventory.approve", <AgentStockRequestsPage />)} />
           <Route path="/admin/influencer-requests" element={page("referrals.view", <InfluencerRequestsPage />)} />
