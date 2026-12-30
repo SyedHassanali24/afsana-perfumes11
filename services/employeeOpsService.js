@@ -383,12 +383,12 @@ async function listSales(ctx, query) {
   const exposeCosts = canViewCosts(ctx.perms);
   return {
     sales: rows.map((row) => {
-      const { cost, profit, margin, lines, ...safe } = row;
+      const { cost, profit, margin, lines, staffProfit, staffMargin, staffProfitConfigured, ...safe } = row;
       return {
         ...safe, id: row._id, staffName: row.staffId?.name || '', staffId: row.staffId?._id || row.staffId,
         lines: visibleStockLines(lines, ctx.perms),
         ...(exposeCosts ? { cost } : {}), ...(exposeProfit ? { profit, margin } : {}),
-        ...(id(row.staffId?._id || row.staffId) === id(currentAgent(ctx)) ? { staffProfit: row.staffProfit ?? null, staffMargin: row.staffMargin ?? null, staffProfitConfigured: !!row.staffProfitConfigured, saleType: row.saleType || 'product', dealName: row.dealName || '' } : {}),
+        ...(id(row.staffId?._id || row.staffId) === id(currentAgent(ctx)) ? { staffProfit: staffProfit ?? null, staffMargin: staffMargin ?? null, staffProfitConfigured: !!staffProfitConfigured, saleType: row.saleType || 'product', dealName: row.dealName || '' } : {}),
       };
     }),
     canSeeProfit: exposeProfit, canSeeCosts: exposeCosts, pagination: pageMeta(total, page, limit),
