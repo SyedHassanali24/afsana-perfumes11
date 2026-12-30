@@ -79,6 +79,7 @@ export const employeeOpsApi = {
   updateMyStock: (body) => api('/agent-operations/me/stock-count', { method: 'POST', body }),
   stockRequests: (query) => api('/agent-operations/stock-requests', { query }),
   createStockRequest: (body) => api('/agent-operations/stock-requests', { method: 'POST', body }),
+  reviewStockRequest: (id, body) => api(`/agent-operations/stock-requests/${id}/review`, { method: 'PATCH', body }),
   sales: (query) => api('/agent-operations/sales', { query }),
   createSale: (body) => api('/agent-operations/sales', { method: 'POST', body }),
   stock: (query) => api('/agent-operations/stock', { query }),
