@@ -31,7 +31,7 @@ const productProfitRulesBody = z.object({
   defaultTesterBoxProfit: z.number().min(0).max(10000000),
   overrides: z.array(z.object({
     itemKey: z.string().trim().min(1).max(100),
-    kind: z.enum(['product', 'testerbox', 'other']),
+    kind: z.enum(['product', 'testerbox', 'other', 'bag', 'box', 'accessory']),
     label: z.string().trim().min(1).max(160),
     unitProfit: z.number().min(0).max(10000000),
   })).max(500).default([]),
