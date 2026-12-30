@@ -15,7 +15,7 @@ import useTitle from '../useTitle';
 import { sendAnalyticsEvent } from '../trafficTracking';
 import { buildProductJsonLd, getCanonicalUrl } from '../seo';
 
-const notes=(p)=>({top:p?.notes?.top||['Citrus','Saffron'],heart:p?.notes?.heart||['Rose','Jasmine','Spice'],base:p?.notes?.base||['Oud','Amber','Musk','Woods']});
+const notes=(p)=>({top:Array.isArray(p?.notes?.top)?p.notes.top:[],heart:Array.isArray(p?.notes?.heart)?p.notes.heart:[],base:Array.isArray(p?.notes?.base)?p.notes.base:[]});
 const mediaUrl = (value) => {
  if (typeof value === 'string') return value.trim();
  if (!value || typeof value !== 'object') return '';
@@ -540,7 +540,7 @@ export default function ProductPage(){
        <p className="afsana-note-card-overline">{title}</p>
        <h3>{label==='TOP'?'The opening.':label==='HEART'?'The character.':'The memory.'}</h3>
        <p className="afsana-note-card-copy">{copy}</p>
-       <div className="afsana-note-pills">{(values||[]).length?(values||[]).map((note,j)=><span key={note+'-'+j}>{note}</span>):<span>Signature accord</span>}</div>
+       <div className="afsana-note-pills">{(values||[]).length?(values||[]).map((note,j)=><span key={note+'-'+j}>{note}</span>):<span>Not listed in the catalogue</span>}</div>
        <span className="afsana-note-card-index">{label==='TOP'?'01':label==='HEART'?'02':'03'}</span>
       </article>)}
      </div>
