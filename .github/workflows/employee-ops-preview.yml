@@ -137,6 +137,23 @@ jobs:
           MONGODB_DB_NAME: afsana_preview_employee_ops
         run: npm run db:upgrade-employee-roles
 
+      - name: Apply employee role defaults to isolated staging only
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_PREVIEW_URI }}
+          MONGODB_DB_NAME: afsana_preview_employee_ops
+        run: |
+          set -euo pipefail
+          if [ -z "$MONGODB_URI" ]; then
+            echo "::error::Missing staging-only MONGODB_PREVIEW_URI."
+            exit 1
+          fi
+          if [ "$MONGODB_DB_NAME" != "afsana_preview_employee_ops" ]; then
+            echo "::error::Refusing to apply employee role grants outside isolated Preview staging."
+            exit 1
+          fi
+          npm run db:upgrade-employee-roles -- --apply
+          npm run db:upgrade-employee-roles
+
       - name: Smoke-test Employee Operations route and authentication guards
         env:
           PREVIEW_URL: ${{ steps.preview_deploy.outputs.preview_url }}
