@@ -15,7 +15,7 @@ const defaultRoleGrants = require('./roleDefaults');
 const { mergeMissingRoleDefaults } = require('./mergeMissingRoleDefaults');
 
 const NEW_MODULES = [
-  'agentInventory', 'agentSales', 'stockTransfers', 'franchises', 'franchiseSupplies',
+  'agentInventory', 'agentSales', 'influencerRequests', 'stockTransfers', 'franchises', 'franchiseSupplies',
   'teamRoom', 'agentCommissions', 'businessPeriods',
   'employeeAttendance', 'leaveRequests', 'leaveBalances', 'workCalendar',
   'shiftSchedules', 'employeePayroll',

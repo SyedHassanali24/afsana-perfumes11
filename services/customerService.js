@@ -1,4 +1,4 @@
-const { Customer, Order } = require('../database/models');
+const { Customer, Order, AgentSale } = require('../database/models');
 const { E } = require('../middleware/errors');
 const { paging, pageMeta } = require('../middleware/pagination');
 const { scopeFilter } = require('../middleware/permissions');
@@ -35,12 +35,34 @@ async function findScoped(id, scopes, uid) {
 }
 
 // GET one: profile + last 20 orders. The order rows carry no phone or address.
-async function get(id, scopes, uid, denied) {
+async function get(id, scopes, uid, denied, staffSalesAccess = null) {
   const c = await findScoped(id, scopes, uid);
   const orderScope = scopeFilter(scopes, uid, ORDER_SCOPE_MAP);
-  const orders = await Order.find({ $and: [{ customerId: c._id }, orderScope] }).select('orderNumber status total paymentStatus createdAt').sort({ createdAt: -1 }).limit(20).lean();
+  const [orders, staffSales] = await Promise.all([
+    Order.find({ $and: [{ customerId: c._id }, orderScope] })
+      .select('orderNumber status total paymentStatus createdAt')
+      .sort({ createdAt: -1 }).limit(20).lean(),
+    staffSalesAccess !== null
+      ? AgentSale.find({
+        customerId: c._id,
+        storeId: 'main',
+        ...(staffSalesAccess === true ? {} : { staffId: staffSalesAccess }),
+      })
+        .select('saleNumber revenue paymentStatus soldAt saleType dealName')
+        .sort({ soldAt: -1 }).limit(20).lean()
+      : Promise.resolve([]),
+  ]);
   const { customer, hidden } = R.shapeCustomer(c, denied);
-  return { customer, orders, hidden };
+  return {
+    customer, orders,
+    staffSalesVisible: staffSalesAccess !== null,
+    staffSales: staffSales.map((sale) => ({
+      id: String(sale._id), saleNumber: sale.saleNumber,
+      total: Number(sale.revenue || 0), status: sale.paymentStatus || 'Paid',
+      createdAt: sale.soldAt, saleType: sale.saleType || 'product', dealName: sale.dealName || '',
+    })),
+    hidden,
+  };
 }
 
 // PATCH: staff notes and group only (name / phone / email belong to the shopper's own account).

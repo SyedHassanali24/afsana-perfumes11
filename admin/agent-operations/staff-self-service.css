@@ -1,0 +1,146 @@
+/* AFSANA Staff Self-Service — black + deep navy theme */
+.afsana-staff-self-service {
+  --staff-bg: #050a13;
+  --staff-panel: #0b1728;
+  --staff-panel-raised: #10213a;
+  --staff-border: #243d60;
+  --staff-text: #edf4ff;
+  --staff-muted: #a8bbd8;
+  --staff-blue: #3b82f6;
+  color: var(--staff-text) !important;
+  background:
+    radial-gradient(ellipse at 85% 0%, rgba(30, 75, 139, .23), transparent 38%),
+    linear-gradient(145deg, #050a13 0%, #071326 58%, #081a31 100%);
+  border: 1px solid #1c3558;
+  border-radius: 24px;
+  padding: clamp(14px, 2vw, 24px);
+}
+.afsana-staff-self-service .text-slate-900 { color: #f5f8ff !important; }
+.afsana-staff-self-service .text-slate-800 { color: #e5efff !important; }
+.afsana-staff-self-service .text-slate-700 { color: #d2e0f5 !important; }
+.afsana-staff-self-service .text-slate-600 { color: #bdcde5 !important; }
+.afsana-staff-self-service .text-slate-500 { color: #9eb3d2 !important; }
+.afsana-staff-self-service .text-slate-400 { color: #8299bb !important; }
+
+.afsana-staff-self-service .bg-white { background-color: #0d1c31 !important; }
+.afsana-staff-self-service .bg-slate-50 { background-color: #081629 !important; }
+.afsana-staff-self-service .bg-slate-100 { background-color: #142945 !important; }
+.afsana-staff-self-service .bg-amber-50 { background-color: #102b4d !important; }
+.afsana-staff-self-service .bg-amber-700,
+.afsana-staff-self-service .bg-slate-900 {
+  background: linear-gradient(135deg, #1d4ed8, #1e40af) !important;
+  color: #ffffff !important;
+}
+.afsana-staff-self-service .bg-amber-700:hover,
+.afsana-staff-self-service .bg-slate-900:hover {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
+}
+.afsana-staff-self-service .border-slate-200,
+.afsana-staff-self-service .border-slate-100,
+.afsana-staff-self-service .border-amber-200 {
+  border-color: var(--staff-border) !important;
+}
+.afsana-staff-self-service .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #203653 !important;
+}
+.afsana-staff-self-service .text-amber-700,
+.afsana-staff-self-service .text-amber-800,
+.afsana-staff-self-service .text-amber-900 {
+  color: #82b7ff !important;
+}
+.afsana-staff-self-service .rounded-2xl.border,
+.afsana-staff-self-service section.rounded-2xl {
+  border-color: #203a5e !important;
+}
+.afsana-staff-self-service section.rounded-2xl {
+  background: linear-gradient(145deg, #0e1d32, #091629) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .2);
+}
+.afsana-staff-self-service .rounded-xl.border {
+  border-color: #29486f !important;
+  background-color: #0b1a2e;
+}
+.afsana-staff-self-service input,
+.afsana-staff-self-service select,
+.afsana-staff-self-service textarea {
+  color: #f0f6ff !important;
+  background-color: #071426 !important;
+  border-color: #2a4568 !important;
+  caret-color: #93c5fd;
+}
+.afsana-staff-self-service input::placeholder,
+.afsana-staff-self-service textarea::placeholder {
+  color: #8299bb !important;
+  opacity: 1;
+}
+.afsana-staff-self-service input:focus,
+.afsana-staff-self-service select:focus,
+.afsana-staff-self-service textarea:focus {
+  border-color: #60a5fa !important;
+  outline: 2px solid rgba(59, 130, 246, .22);
+  outline-offset: 1px;
+}
+.afsana-staff-self-service select option {
+  color: #f0f6ff;
+  background: #0b1a2e;
+}
+.afsana-staff-self-service button.border-slate-200,
+.afsana-staff-self-service button.border {
+  border-color: #34547d !important;
+  color: #e7f0ff;
+}
+.afsana-staff-self-service button.border-slate-200:not(.bg-slate-900):not(.bg-amber-700) {
+  background-color: #10233e !important;
+}
+.afsana-staff-self-service nav button.bg-white {
+  color: #ffffff !important;
+  background: linear-gradient(135deg, #1d4ed8, #153c88) !important;
+  box-shadow: 0 4px 14px rgba(29, 78, 216, .25) !important;
+}
+.afsana-staff-self-service nav button:not(.bg-white) {
+  color: #a9bddb !important;
+}
+.afsana-staff-self-service nav button:not(.bg-white):hover {
+  color: #eff6ff !important;
+  background-color: #10233e !important;
+}
+.afsana-staff-self-service .bg-emerald-50 {
+  background-color: #0d3029 !important;
+}
+.afsana-staff-self-service .border-emerald-200 { border-color: #17634f !important; }
+.afsana-staff-self-service .text-emerald-800,
+.afsana-staff-self-service .text-emerald-700 { color: #7ee7c0 !important; }
+.afsana-staff-self-service .bg-rose-50 {
+  background-color: #351723 !important;
+}
+.afsana-staff-self-service .border-rose-200 { border-color: #7a3045 !important; }
+.afsana-staff-self-service .text-rose-700 { color: #ff9bad !important; }
+.afsana-staff-self-service [role="status"] { color: #a7f3d0 !important; }
+.afsana-staff-self-service [role="alert"] { color: #fecdd3 !important; }
+.afsana-staff-self-service button:focus-visible,
+.afsana-staff-self-service a:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 3px;
+}
+.afsana-staff-self-service button:disabled {
+  filter: saturate(.55);
+  opacity: .55;
+}
+@media (max-width: 640px) {
+  .afsana-staff-self-service {
+    border-radius: 18px;
+    padding: 12px;
+  }
+  .afsana-staff-self-service section.rounded-2xl {
+    border-radius: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .afsana-staff-self-service *,
+  .afsana-staff-self-service *::before,
+  .afsana-staff-self-service *::after {
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

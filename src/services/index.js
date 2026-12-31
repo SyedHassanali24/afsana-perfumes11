@@ -75,6 +75,14 @@ export const analyticsApi = {
 
 export const employeeOpsApi = {
   catalog: () => api('/agent-operations/catalog'),
+  myOverview: () => api('/agent-operations/me/overview'),
+  myCatalog: () => api('/agent-operations/me/catalog'),
+  updateMyStock: (body) => api('/agent-operations/me/stock-count', { method: 'POST', body }),
+  stockRequests: (query) => api('/agent-operations/stock-requests', { query }),
+  createStockRequest: (body) => api('/agent-operations/me/stock-requests', { method: 'POST', body }),
+  reviewStockRequest: (id, body) => api(`/agent-operations/stock-requests/${id}/review`, { method: 'PATCH', body }),
+  sales: (query) => api('/agent-operations/sales', { query }),
+  createSale: (body) => api('/agent-operations/me/sales', { method: 'POST', body }),
   stock: (query) => api('/agent-operations/stock', { query }),
   franchises: (query) => api('/agent-operations/franchises', { query }),
   createFranchise: (body) => api('/agent-operations/franchises', { method: 'POST', body }),
@@ -97,6 +105,11 @@ export const employeeOpsApi = {
   updateMessage: (id, body) => api(`/agent-operations/team/messages/${id}`, { method: 'PATCH', body }),
   deleteMessage: (id, scope) => api(`/agent-operations/team/messages/${id}`, { method: 'DELETE', body: { scope } }),
   pinMessage: (id, pinned) => api(`/agent-operations/team/messages/${id}/pin`, { method: 'PATCH', body: { pinned } }),
+};
+
+export const agentProductProfitApi = {
+  get: () => api('/agent-commissions/product-profit-rules'),
+  save: (body) => api('/agent-commissions/product-profit-rules', { method: 'PUT', body }),
 };
 
 export const employeeAttendanceApi = {
@@ -155,6 +168,10 @@ export const growthApi = {
   dashboard: () => api('/growth/admin/dashboard'),
   createPartner: (body) => api('/growth/admin/partners', { method: 'POST', body }),
   updatePartner: (id, body) => api(`/growth/admin/partners/${id}`, { method: 'PATCH', body }),
+  myRequests: () => api('/growth/requests/mine'),
+  createRequest: (body) => api('/growth/requests', { method: 'POST', body }),
+  requests: () => api('/growth/admin/requests'),
+  reviewRequest: (id, body) => api(`/growth/admin/requests/${id}/review`, { method: 'PATCH', body }),
 };
 export const accountantApi = {
   report: (query) => api('/accountant/admin/report', { query }),
@@ -185,6 +202,7 @@ export const emailMarketingApi = {
   subscribe: (body) => api('/email-marketing/subscribe', { method: 'POST', body }),
   summary: () => api('/email-marketing/admin/summary'),
   contacts: (query) => api('/email-marketing/admin/contacts', { query }),
+  staffContacts: () => api('/email-marketing/admin/staff-contacts'),
   exportContacts: () => api('/email-marketing/admin/contacts/export'),
   campaigns: () => api('/email-marketing/admin/campaigns'),
   createCampaign: (body) => api('/email-marketing/admin/campaigns', { method: 'POST', body }),

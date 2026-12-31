@@ -46,7 +46,7 @@ const customerEmailSchema = new Schema({
   email: { type: String, required: true, lowercase: true, trim: true },
   name: { type: String, default: '' },
   customerId: { type: ObjectId, ref: 'Customer', index: true },
-  source: { type: String, enum: ['checkout', 'newsletter', 'order-history', 'customer-account'], default: 'checkout' },
+  source: { type: String, enum: ['checkout', 'newsletter', 'order-history', 'customer-account', 'staff-sale'], default: 'checkout' },
   consentStatus: { type: String, enum: ['not_consented', 'subscribed', 'unsubscribed'], default: 'not_consented', index: true },
   consentAt: Date, consentSource: String, unsubscribedAt: Date,
   firstSeenAt: { type: Date, default: Date.now }, lastSeenAt: { type: Date, default: Date.now },
@@ -119,7 +119,7 @@ const affiliatePartnerSchema = new Schema({
   type: { type: String, enum: ['influencer', 'staff'], required: true, index: true },
   userId: { type: ObjectId, ref: 'User', index: true },
   staffId: { type: ObjectId, ref: 'Staff', index: true },
-  platform: String, handle: String, email: String, phone: String,
+  platform: String, handle: String, profileUrl: String, email: String, phone: String,
   discountType: { type: String, enum: ['none', 'percentage', 'fixed', 'free_shipping'], default: 'none' },
   discountValue: { type: Number, default: 0 }, maxDiscount: Number, minOrder: { type: Number, default: 0 },
   commissionType: { type: String, enum: ['percentage', 'fixed'], default: 'percentage' },
@@ -133,8 +133,32 @@ affiliatePartnerSchema.index({ code: 1, storeId: 1 }, { unique: true });
 affiliatePartnerSchema.index({ userId: 1, isActive: 1 });
 storeScoped(affiliatePartnerSchema); softDelete(affiliatePartnerSchema);
 
+
+const affiliatePartnerRequestSchema = new Schema({
+  staffId: { type: ObjectId, ref: 'Staff', required: true, index: true },
+  staffName: { type: String, required: true, trim: true, maxlength: 100 },
+  influencerName: { type: String, required: true, trim: true, maxlength: 120 },
+  code: { type: String, required: true, uppercase: true, trim: true, maxlength: 30 },
+  platform: { type: String, enum: ['instagram', 'tiktok', 'youtube', 'facebook', 'other'], default: 'instagram' },
+  handle: { type: String, trim: true, maxlength: 120, default: '' },
+  profileUrl: { type: String, trim: true, maxlength: 500, required: true },
+  discountType: { type: String, enum: ['none', 'percentage', 'fixed', 'free_shipping'], default: 'percentage' },
+  discountValue: { type: Number, min: 0, max: 10000000, default: 10 },
+  commissionType: { type: String, enum: ['percentage', 'fixed'], default: 'percentage' },
+  commissionValue: { type: Number, min: 0, max: 10000000, default: 10 },
+  note: { type: String, trim: true, maxlength: 500, default: '' },
+  status: { type: String, enum: ['Pending', 'Approved', 'Rejected'], default: 'Pending', index: true },
+  reviewNote: { type: String, trim: true, maxlength: 500, default: '' },
+  reviewedBy: { type: ObjectId, ref: 'User' },
+  reviewedAt: Date,
+  partnerId: { type: ObjectId, ref: 'AffiliatePartner' },
+}, { timestamps: true });
+affiliatePartnerRequestSchema.index({ storeId: 1, staffId: 1, createdAt: -1 });
+affiliatePartnerRequestSchema.index({ storeId: 1, status: 1, createdAt: -1 });
+storeScoped(affiliatePartnerRequestSchema); softDelete(affiliatePartnerRequestSchema);
+
 module.exports = {
-  Coupon: model('Coupon', couponSchema), OfferLead: model('OfferLead', offerLeadSchema), AffiliatePartner: model('AffiliatePartner', affiliatePartnerSchema), FlashSale: model('FlashSale', flashSaleSchema),
+  Coupon: model('Coupon', couponSchema), OfferLead: model('OfferLead', offerLeadSchema), AffiliatePartner: model('AffiliatePartner', affiliatePartnerSchema), AffiliatePartnerRequest: model('AffiliatePartnerRequest', affiliatePartnerRequestSchema), FlashSale: model('FlashSale', flashSaleSchema),
   Campaign: model('Campaign', campaignSchema), CustomerEmail: model('CustomerEmail', customerEmailSchema),
   CampaignRecipient: model('CampaignRecipient', campaignRecipientSchema),
   WhatsAppCampaignRecipient: model('WhatsAppCampaignRecipient', whatsappCampaignRecipientSchema),

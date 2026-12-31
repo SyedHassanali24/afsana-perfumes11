@@ -26,7 +26,7 @@ const NAV_GROUPS = [
   { label: "Growth", items: [
     { label: "Marketing", icon: Megaphone, href: "/admin/marketing", permission: "coupons.view" },
     { label: "Privilege cards", icon: Gift, href: "/admin/privilege", permission: "coupons.view" },
-    { label: "Email Marketing", icon: Mail, href: "/admin/email-marketing", permission: "campaigns.view" },
+    { label: "Email Center", icon: Mail, href: "/admin/email-marketing", permission: "campaigns.view" },
     { label: "WhatsApp Marketing", icon: MessageCircle, href: "/admin/whatsapp-marketing", permission: "campaigns.view" },
     { label: "Growth & referrals", icon: Target, href: "/admin/growth", permission: "dashboard.view" },
     { label: "CMS", icon: LayoutTemplate, href: "/admin/cms", permission: "homepage.view" },
@@ -34,8 +34,8 @@ const NAV_GROUPS = [
   { label: "Operations", items: [
     { label: "Finance", icon: Landmark, href: "/admin/finance", permission: "finance.view" },
     { label: "Virtual Accountant", icon: Calculator, href: "/admin/accountant", permission: "finance.view" },
-    { label: "Staff & roles", icon: ShieldCheck, href: "/admin/staff", permission: "staff.view" },
-    { label: "Agent operations", icon: UsersRound, href: "/admin/agent-operations", permissions: ["agentInventory.view", "agentSales.view", "stockTransfers.view", "franchises.view", "franchiseSupplies.view", "teamRoom.view", "agentCommissions.view", "businessPeriods.view", "employeePayroll.view", "employeeAttendance.view", "leaveRequests.view", "leaveRequests.create", "leaveBalances.view", "workCalendar.view", "shiftSchedules.view"] },
+    { label: "Team room", icon: MessageCircle, href: "/admin/team-room", permission: "teamRoom.view" },
+    { label: "Staff Management", icon: UsersRound, href: "/admin/staff-management", permissions: ["staff.view", "staff.edit", "roles.view", "roles.edit", "auditLogs.view", "dashboard.view", "agentInventory.view", "agentInventory.manageStock", "agentSales.view", "agentSales.edit", "stockTransfers.view", "franchises.view", "franchiseSupplies.view", "agentCommissions.view", "agentCommissions.edit", "agentInventory.approve", "businessPeriods.view", "employeePayroll.view", "employeeAttendance.view", "leaveRequests.view", "leaveRequests.create", "leaveBalances.view", "workCalendar.view", "shiftSchedules.view", "referrals.view"] },
     { label: "Backup", icon: DatabaseBackup, href: "/admin/backup", permission: "backup.export" },
     { label: "Storage & cache", icon: Database, href: "/admin/storage", permission: "backup.export" },
     { label: "Settings", icon: Settings, href: "/admin/settings", permission: "settings.view" },

@@ -1,8 +1,10 @@
 'use strict';
 
-const { AffiliatePartner, AnalyticsEvent, Order, Coupon, Staff } = require('../database/models');
+const { AffiliatePartner, AffiliatePartnerRequest, AnalyticsEvent, Order, Coupon, Staff } = require('../database/models');
 const { E } = require('../middleware/errors');
 const { audit } = require('./audit');
+const { withTx } = require('./tx');
+const { notifyAdmin } = require('./notificationService');
 const { ensureStaffPartner } = require('./staffReferral');
 const { CODE_RE, normalizeCode } = require('./affiliateRules');
 const D = require('./dashboardRules');
@@ -12,6 +14,7 @@ async function ensureIndexes() {
   if (!indexesReady) {
     indexesReady = Promise.all([
       AffiliatePartner.createIndexes(),
+      AffiliatePartnerRequest.createIndexes(),
       Order.createIndexes(),
       AnalyticsEvent.createIndexes(),
     ]).catch((error) => { indexesReady = null; throw error; });
@@ -75,6 +78,114 @@ async function createInfluencer(ctx, body) {
   });
   await audit(ctx, { action: 'referral.partner_created', module: 'referrals', recordId: partner._id, newValue: { name: partner.name, code, type: partner.type } });
   return { partner: cleanPartner(partner) };
+}
+
+
+async function createInfluencerRequest(ctx, body) {
+  if (!ctx.staff?._id) throw E.forbidden('Only a linked staff account can request an influencer code.');
+  await ensureIndexes();
+  const code = normalizeCode(body.code);
+  if (!CODE_RE.test(code)) throw E.badRequest('Use 3–30 letters, numbers, hyphens or underscores for the code.');
+  if (await AffiliatePartner.exists({ code, storeId: 'main', isDeleted: false }) ||
+      await Coupon.exists({ code, storeId: 'main', isDeleted: false })) {
+    throw E.conflict('This code is already in use. Choose another code.');
+  }
+  if (await AffiliatePartnerRequest.exists({ code, storeId: 'main', status: 'Pending', isDeleted: false })) {
+    throw E.conflict('A request for this code is already awaiting approval.');
+  }
+  const staffName = ctx.staff.name || ctx.user.name || 'Staff member';
+  const [request] = await AffiliatePartnerRequest.create([{
+    staffId: ctx.staff._id, staffName,
+    influencerName: body.influencerName.trim(), code,
+    platform: body.platform || 'instagram', handle: body.handle || '',
+    profileUrl: body.profileUrl, discountType: body.discountType || 'percentage',
+    discountValue: money(body.discountValue), commissionType: body.commissionType || 'percentage',
+    commissionValue: money(body.commissionValue), note: body.note || '',
+    status: 'Pending',
+  }]);
+  await audit(ctx, {
+    action: 'referral.influencer_request_created', module: 'referrals', recordId: request._id,
+    newValue: { staffId: ctx.staff._id, influencerName: request.influencerName, code: request.code, status: request.status },
+  });
+  await notifyAdmin({
+    type: 'staff_change', title: 'Influencer code approval requested',
+    body: staffName + ' requested an influencer code for ' + request.influencerName + ' (' + code + ').',
+    link: '/admin/influencer-requests', forPermission: 'referrals.view',
+    idempotencyKey: 'influencer-request-' + String(request._id),
+  });
+  return { request: cleanInfluencerRequest(request) };
+}
+
+function cleanInfluencerRequest(request) {
+  return {
+    id: request._id, staffId: request.staffId, staffName: request.staffName,
+    influencerName: request.influencerName, code: request.code,
+    platform: request.platform, handle: request.handle || '', profileUrl: request.profileUrl,
+    discountType: request.discountType, discountValue: request.discountValue,
+    commissionType: request.commissionType, commissionValue: request.commissionValue,
+    note: request.note || '', status: request.status, reviewNote: request.reviewNote || '',
+    partnerId: request.partnerId || null, createdAt: request.createdAt, reviewedAt: request.reviewedAt || null,
+  };
+}
+
+async function listMyInfluencerRequests(ctx) {
+  if (!ctx.staff?._id) throw E.forbidden('Only a linked staff account can view influencer requests.');
+  const rows = await AffiliatePartnerRequest.find({ staffId: ctx.staff._id, storeId: 'main', isDeleted: false })
+    .sort({ createdAt: -1 }).limit(50).lean();
+  return { requests: rows.map(cleanInfluencerRequest) };
+}
+
+async function listInfluencerRequests(ctx) {
+  const scopes = ctx.perms.can('referrals', 'view') || [];
+  if (!scopes.some((scope) => scope.kind === 'all')) throw E.forbidden('All-employee referral access is required.');
+  const rows = await AffiliatePartnerRequest.find({ storeId: 'main', isDeleted: false })
+    .sort({ status: 1, createdAt: -1 }).limit(500).lean();
+  return { requests: rows.map(cleanInfluencerRequest) };
+}
+
+async function reviewInfluencerRequest(ctx, requestId, body) {
+  const scopes = ctx.perms.can('referrals', 'edit') || [];
+  if (!scopes.some((scope) => scope.kind === 'all')) throw E.forbidden('All-employee referral edit access is required.');
+  await ensureIndexes();
+  return withTx(async (session) => {
+    const request = await AffiliatePartnerRequest.findOne({ _id: requestId, storeId: 'main', status: 'Pending', isDeleted: false }).session(session);
+    if (!request) throw E.conflict('This request has already been reviewed or no longer exists.');
+    if (body.decision === 'reject') {
+      request.status = 'Rejected';
+      request.reviewNote = body.note || '';
+      request.reviewedBy = ctx.user._id;
+      request.reviewedAt = new Date();
+      await request.save({ session });
+      await audit(ctx, {
+        action: 'referral.influencer_request_rejected', module: 'referrals', recordId: request._id,
+        newValue: { code: request.code, staffId: request.staffId, note: request.reviewNote },
+      }, session);
+      return { request: cleanInfluencerRequest(request) };
+    }
+
+    const code = normalizeCode(request.code);
+    const duplicate = await AffiliatePartner.exists({ code, storeId: 'main', isDeleted: false }).session(session) ||
+      await Coupon.exists({ code, storeId: 'main', isDeleted: false }).session(session);
+    if (duplicate) throw E.conflict('This code was used while the request was pending. Reject this request or ask staff to submit another code.');
+    const [partner] = await AffiliatePartner.create([{
+      name: request.influencerName, code, type: 'influencer',
+      platform: request.platform, handle: request.handle, profileUrl: request.profileUrl,
+      discountType: request.discountType, discountValue: request.discountValue,
+      commissionType: request.commissionType, commissionValue: request.commissionValue,
+      isActive: true, createdBy: ctx.user._id,
+    }], { session });
+    request.status = 'Approved';
+    request.reviewNote = body.note || '';
+    request.reviewedBy = ctx.user._id;
+    request.reviewedAt = new Date();
+    request.partnerId = partner._id;
+    await request.save({ session });
+    await audit(ctx, {
+      action: 'referral.influencer_request_approved', module: 'referrals', recordId: request._id,
+      newValue: { code, staffId: request.staffId, partnerId: partner._id },
+    }, session);
+    return { request: cleanInfluencerRequest(request), partner: cleanPartner(partner) };
+  });
 }
 
 async function updatePartner(ctx, id, body) {
@@ -218,4 +329,4 @@ async function myDashboard(ctx) {
   const report = await buildDashboard({ partnerId: partner._id });
   return { partner: cleanPartner(partner), ...report };
 }
-module.exports = { cleanPartner, createInfluencer, updatePartner, adminDashboard, myDashboard, buildDashboard };
+module.exports = { cleanPartner, createInfluencer, updatePartner, createInfluencerRequest, listMyInfluencerRequests, listInfluencerRequests, reviewInfluencerRequest, adminDashboard, myDashboard, buildDashboard };

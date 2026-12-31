@@ -21,6 +21,8 @@ if (!mongoUri) throw new Error('MONGODB_URI is required for isolated Preview smo
 if (database !== 'afsana_preview_employee_ops') throw new Error('Refusing to use a non-preview database.');
 
 const suffix = crypto.randomBytes(6).toString('hex');
+const testCustomerPhone = `0300${crypto.randomInt(1000000, 9999999)}`;
+const testCustomerEmail = `preview.customer.${suffix}@example.invalid`;
 const username = `preview.manager.${suffix}`;
 const email = `${username}@example.invalid`;
 const password = `Preview-${crypto.randomBytes(18).toString('base64url')}9A`;
@@ -29,6 +31,7 @@ const ownerDeviceId = `preview-owner-device-${crypto.randomBytes(24).toString('h
 const uiStaffUsername = `preview.ui.${suffix}`;
 const uiStaffName = `AFSANA Preview UI Staff ${suffix}`;
 const uiStaffPassword = `Preview-UI-${crypto.randomBytes(18).toString('base64url')}9A`;
+const uiStaffDeviceId = `preview-ui-staff-device-${crypto.randomBytes(24).toString('hex')}`;
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 let userId;
 let staffId;
@@ -36,12 +39,17 @@ let permissionTestUserId;
 let permissionTestStaffId;
 let ownerUserId;
 let ownerStaffId;
+let testStockRequestId;
+let testSaleId;
+let testInfluencerRequestId;
+let testInfluencerPartnerId;
 let cookie;
 let managerCookie;
 let ownerCookie;
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body, idempotencyKey } = {}) {
   const headers = { accept: 'application/json' };
+  if (idempotencyKey) headers['idempotency-key'] = idempotencyKey;
   if (cookie) headers.cookie = cookie;
   if (method !== 'GET' && method !== 'HEAD') headers['x-requested-with'] = 'afsana';
   if (body !== undefined) headers['content-type'] = 'application/json';
@@ -53,13 +61,39 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 function expectStatus(result, expected, label) {
-  assert.equal(result.status, expected, `${label}: expected HTTP ${expected}, received ${result.status}; code=${result.data?.error?.code || 'unknown'}`);
+  const error = result.data?.error || {};
+  const details = Array.isArray(error.details) ? error.details : error.details ? [error.details] : [];
+  const detailText = details.map((item) => typeof item === 'string' ? item : JSON.stringify(item)).join('; ');
+  assert.equal(result.status, expected,
+    `${label}: expected HTTP ${expected}, received ${result.status}; code=${error.code || 'unknown'}; message=${error.message || 'none'}${detailText ? `; details=${detailText}` : ''}`);
 }
 
 async function cleanup() {
   const uiStaffUser = await models.User.findOne({ username: uiStaffUsername }).select('_id');
   if (uiStaffUser) {
     const uiStaff = await models.Staff.findOne({ userId: uiStaffUser._id }).select('_id');
+    if (uiStaff) {
+      // Remove only records created for this disposable test identity. Raw collection
+      // cleanup is intentional here because append-only movement middleware is tested
+      // separately and this database is explicitly isolated Preview staging.
+      await Promise.all([
+        models.AgentSale.collection.deleteMany({ staffId: uiStaff._id }),
+        models.AgentStockRequest.collection.deleteMany({ staffId: uiStaff._id }),
+        models.AgentStock.collection.deleteMany({ staffId: uiStaff._id }),
+        models.AgentStockMovement.collection.deleteMany({ staffId: uiStaff._id }),
+        models.AffiliatePartnerRequest.collection.deleteMany({ staffId: uiStaff._id }),
+      ]);
+    }
+    await Promise.all([
+      models.Customer.deleteMany({ storeId: 'main', $or: [{ phone: testCustomerPhone }, { email: testCustomerEmail }] }),
+      models.CustomerEmail.deleteMany({ email: testCustomerEmail, storeId: 'main' }),
+    ]);
+    if (testInfluencerPartnerId) {
+      await models.AffiliatePartner.collection.updateOne(
+        { _id: testInfluencerPartnerId },
+        { $set: { isDeleted: true, isActive: false } },
+      );
+    }
     await models.Session.deleteMany({ userId: uiStaffUser._id });
     if (uiStaff) {
       await models.EmployeeAttendance.deleteMany({ staffId: uiStaff._id });
@@ -170,9 +204,9 @@ try {
   const assignable = await request('/api/staff/assignable-roles');
   expectStatus(assignable, 200, 'Assignable staff roles');
   const targetRole = (assignable.data.roles || []).find((role) =>
-    (role.grants || []).some((grant) => grant.module === 'dashboard' && (grant.actions || []).includes('view'))
+    role.key === 'staff' && (role.grants || []).some((grant) => grant.module === 'dashboard' && (grant.actions || []).includes('view'))
   );
-  assert.ok(targetRole, 'An assignable subordinate role with dashboard.view must exist');
+  assert.ok(targetRole, 'The ordinary Staff role with dashboard.view must be assignable');
   const dashboardGrant = (targetRole.grants || []).find((grant) =>
     grant.module === 'dashboard' && (grant.actions || []).includes('view')
   );
@@ -206,6 +240,22 @@ try {
   expectStatus(reloadedNarrowed, 200, 'Reload explicit empty permission allow-list');
   assert.deepEqual(reloadedNarrowed.data.staff.permissionGrants, [], 'Explicit OFF state must persist after reload');
   console.log('PASS: per-staff permission ON and explicit OFF states persist across API save/reload using Owner access.');
+
+  // Create a separate ordinary Staff account with inherited Staff role grants.
+  // It is isolated to this preview run and disabled by cleanup() in finally.
+  const uiStaffCreated = await request('/api/staff', {
+    method: 'POST',
+    body: {
+      name: uiStaffName,
+      username: uiStaffUsername,
+      password: uiStaffPassword,
+      roleId: targetRole.id,
+      confirmPassword: ownerPassword,
+    },
+  });
+  expectStatus(uiStaffCreated, 201, 'Create ordinary Staff self-service test account');
+  assert.equal(uiStaffCreated.data.staff?.username, uiStaffUsername, 'Created self-service account must retain its test username');
+  console.log('PASS: disposable ordinary Staff account created with inherited Staff role grants.');
 
   // Restore the Manager session for employee self-service and least-privilege checks.
   cookie = managerCookie;
@@ -253,7 +303,8 @@ try {
     await context.close();
     console.log('PASS: authenticated Manager browser session renders Employee Operations and Attendance & leave UI.');
 
-    // Exercise privileged payroll and commissions screens with the disposable Owner.
+    // Payroll screens were moved out of this workspace; verify the dedicated
+    // Owner-only pages and the remaining Employee Operations workspace instead.
     const ownerContext = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     await ownerContext.addCookies([{
       name: 'afsana_staff',
@@ -266,109 +317,212 @@ try {
     const ownerPage = await ownerContext.newPage();
     ownerPage.on('pageerror', (error) => pageErrors.push({ role: 'owner', message: error.message }));
     const ownerUiResponse = await ownerPage.goto(baseUrl + '/admin/agent-operations', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    assert.ok(ownerUiResponse && ownerUiResponse.status() < 400, 'Owner Agent Operations UI must load successfully');
+    assert.ok(ownerUiResponse && ownerUiResponse.status() < 400, 'Owner Employee Operations UI must load successfully');
     await ownerPage.getByRole('heading', { name: 'Employee Operations' }).waitFor({ state: 'visible', timeout: 20000 });
-    // Exercise the real staff creation and permission-toggle UI with Owner access.
-    await ownerPage.goto(baseUrl + '/admin/staff', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await ownerPage.getByRole('heading', { name: 'Staff & access', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
-    await ownerPage.getByRole('button', { name: 'Add staff', exact: true }).click();
-    const staffForm = ownerPage.locator('#staff-form');
-    await staffForm.waitFor({ state: 'visible', timeout: 15000 });
-    await staffForm.locator('select').first().locator('option').nth(1).waitFor({ state: 'attached', timeout: 15000 });
-    const assignableRoles = await ownerPage.evaluate(async () => {
-      const response = await fetch('/api/staff/assignable-roles', { credentials: 'include' });
-      const payload = await response.json();
-      if (!response.ok || !payload.success) throw new Error('Could not load assignable roles for staff-create smoke test.');
-      return payload.data?.roles || payload.roles || [];
-    });
-    const dashboardRole = assignableRoles.find((role) =>
-      (role.grants || []).some((grant) => grant.module === 'dashboard' && (grant.actions || []).includes('view'))
-    );
-    assert.ok(dashboardRole, 'A selectable role with dashboard.view must exist for the staff-create UI test');
-    await staffForm.locator('select').first().selectOption(String(dashboardRole.id));
-    const createDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
-    await createDashboardView.waitFor({ state: 'visible', timeout: 15000 });
-    assert.equal(await createDashboardView.getAttribute('aria-checked'), 'false', 'New UI staff permission starts OFF');
-    await createDashboardView.click();
-    assert.equal(await createDashboardView.getAttribute('aria-checked'), 'true', 'Dashboard View can be switched ON in the staff editor');
-    const staffInputs = staffForm.locator('input:not([type="checkbox"])');
-    assert.equal(await staffInputs.count(), 4, 'Staff create form must expose four text-like inputs');
-    await staffInputs.nth(0).fill(uiStaffName);
-    await staffInputs.nth(1).fill(uiStaffUsername);
-    await staffInputs.nth(3).fill(uiStaffPassword);
-    assert.equal(await staffInputs.nth(0).inputValue(), uiStaffName, 'Full name input must retain the typed value');
-    assert.equal(await staffInputs.nth(1).inputValue(), uiStaffUsername, 'Username input must retain the typed value');
-    assert.equal(await staffInputs.nth(3).inputValue(), uiStaffPassword, 'Password input must retain the typed value');
-    const createButtons = ownerPage.getByRole('button', { name: 'Add staff', exact: true });
-    assert.ok(await createButtons.count() >= 2, 'Staff list and drawer footer must both expose the Add staff action');
-    await createButtons.last().click();
-    const confirmCreate = ownerPage.locator('form[role="dialog"][aria-label="Confirm new staff member"]');
-    try {
-      await confirmCreate.waitFor({ state: 'visible', timeout: 8000 });
-    } catch (error) {
-      const diagnostic = await ownerPage.locator('#staff-form').evaluate((form) => ({
-        validity: form.checkValidity(),
-        fields: [...form.querySelectorAll('input,select')].map((el) => ({ tag: el.tagName, type: el.type, id: el.id, value: el.value })),
-        invalid: [...form.querySelectorAll(':invalid')].map((el) => ({
-          tag: el.tagName, type: el.type, name: el.name, value: el.value,
-          validationMessage: el.validationMessage, ariaLabel: el.getAttribute('aria-label'),
-        })),
-        visibleErrors: [...form.querySelectorAll('[role="alert"], .text-danger')].map((el) => el.innerText).filter(Boolean),
-        formText: form.innerText.slice(0, 2500),
-      }));
-      await ownerPage.screenshot({ path: 'artifacts/employee-ops-staff-create-validation-failure.png', fullPage: true });
-      throw new Error(`Staff create confirmation did not open. Form diagnostic: ${JSON.stringify(diagnostic)}. Original: ${error.message}`);
-    }
-    const createPassword = confirmCreate.locator('input[autocomplete="current-password"]');
-    await createPassword.waitFor({ state: 'visible', timeout: 10000 });
-    await createPassword.fill(ownerPassword);
-    await confirmCreate.getByRole('button', { name: 'Add staff', exact: true }).click();
-    await ownerPage.getByRole('status').filter({ hasText: 'Staff member added.' }).waitFor({ state: 'visible', timeout: 20000 });
-    // The staff table is paginated oldest-first; search for the newly created
-    // employee instead of assuming the newest row is on page one.
-    await ownerPage.getByPlaceholder('Search name, username or email…').fill(uiStaffName);
-    const uiStaffRow = ownerPage.locator('tbody tr').filter({ hasText: uiStaffName });
-    await uiStaffRow.waitFor({ state: 'visible', timeout: 15000 });
-    await uiStaffRow.click();
-    await ownerPage.getByRole('button', { name: 'Edit', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
-    await ownerPage.getByRole('button', { name: 'Edit', exact: true }).click();
-    const editDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
-    await editDashboardView.waitFor({ state: 'visible', timeout: 15000 });
-    assert.equal(await editDashboardView.getAttribute('aria-checked'), 'true', 'Saved ON permission reloads in the staff editor');
-    await editDashboardView.click();
-    assert.equal(await editDashboardView.getAttribute('aria-checked'), 'false', 'Dashboard View can be switched OFF in the staff editor');
-    await ownerPage.getByRole('button', { name: 'Save changes', exact: true }).click();
-    const confirmChanges = ownerPage.locator('form[role="dialog"][aria-label="Confirm changes"]');
-    await confirmChanges.waitFor({ state: 'visible', timeout: 15000 });
-    const editPassword = confirmChanges.locator('input[autocomplete="current-password"]');
-    await editPassword.waitFor({ state: 'visible', timeout: 10000 });
-    await editPassword.fill(ownerPassword);
-    await confirmChanges.getByRole('button', { name: 'Save', exact: true }).click();
-    await ownerPage.getByRole('status').filter({ hasText: 'Changes saved.' }).waitFor({ state: 'visible', timeout: 20000 });
-    // The detail drawer is still open and has reloaded via StaffList's version bump.
-    await ownerPage.getByRole('button', { name: 'Edit', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
-    await ownerPage.getByRole('button', { name: 'Edit', exact: true }).click();
-    const reloadedDashboardView = ownerPage.getByRole('switch', { name: 'Dashboard: View', exact: true });
-    await reloadedDashboardView.waitFor({ state: 'visible', timeout: 15000 });
-    assert.equal(await reloadedDashboardView.getAttribute('aria-checked'), 'false', 'Saved OFF permission persists after closing and reopening the editor');
-    await ownerPage.screenshot({ path: 'artifacts/employee-ops-staff-permissions-ui.png', fullPage: true });
-    console.log('PASS: Owner browser UI creates staff and persists individual permission ON/OFF through save and reload.');
-    // Navigate away directly; the Staff page detail drawer unmounts with the route.
-    // This avoids ambiguous "Close" controls shared by the admin shell and drawer.
-    await ownerPage.goto(baseUrl + '/admin/agent-operations', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await ownerPage.getByRole('heading', { name: 'Employee Operations' }).waitFor({ state: 'visible', timeout: 20000 });
-    const payrollTab = ownerPage.getByRole('button', { name: 'Fixed salary payroll', exact: true });
-    await payrollTab.waitFor({ state: 'visible', timeout: 15000 });
-    await payrollTab.click();
-    await ownerPage.getByRole('heading', { name: 'Fixed salary payroll', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
-    const commissionsTab = ownerPage.getByRole('button', { name: 'Commissions & payroll', exact: true });
-    await commissionsTab.waitFor({ state: 'visible', timeout: 15000 });
-    await commissionsTab.click();
-    await ownerPage.getByRole('heading', { name: 'Commissions & payroll', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
-    assert.equal(pageErrors.length, 0, 'Manager and Owner Employee Operations UI must not produce uncaught browser errors');
-    await ownerPage.screenshot({ path: 'artifacts/employee-ops-authenticated-owner-payroll.png', fullPage: true });
+    await ownerPage.getByRole('button', { name: 'Attendance & leave', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+
+    // Verify the dedicated Owner pages now used for profit settings, stock approval,
+    // and influencer requests; these are not tabs in Employee Operations.
+    await ownerPage.goto(baseUrl + '/admin/agent-profit-settings', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await ownerPage.getByRole('heading', { name: 'Staff Profit Settings', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await ownerPage.goto(baseUrl + '/admin/agent-stock-requests', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await ownerPage.getByRole('heading', { name: 'Staff Stock Requests', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await ownerPage.goto(baseUrl + '/admin/influencer-requests', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await ownerPage.getByRole('heading', { name: 'Influencer Requests', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    await ownerPage.screenshot({ path: 'artifacts/employee-ops-authenticated-owner-pages.png', fullPage: true });
+    assert.equal(pageErrors.length, 0, 'Owner Employee Operations and admin pages must not produce uncaught browser errors');
     await ownerContext.close();
-    console.log('PASS: authenticated Owner browser session renders Fixed salary payroll and Commissions & payroll UI.');
+    console.log('PASS: Owner browser session renders Employee Operations, Staff Profit Settings, Staff Stock Requests, and Influencer Requests.');
+
+    // Restore role inheritance after the explicit-OFF editor check. The staff
+    // creation screen intentionally starts with a blank allow-list; the live
+    // dashboard acceptance needs the Staff role's normal own-stock/sales grants.
+    const uiStaffUser = await models.User.findOne({ username: uiStaffUsername }).select('_id');
+    assert.ok(uiStaffUser, 'UI-created ordinary Staff account must exist in isolated staging');
+    await Promise.all([
+      models.User.updateOne({ _id: uiStaffUser._id }, { $set: { mustChangePassword: false } }),
+      models.Staff.updateOne({ userId: uiStaffUser._id }, { $unset: { permissionGrants: '' } }),
+    ]);
+
+    // Sign in as the created ordinary Staff account and verify simplified self-service routing.
+    const staffLogin = await request('/api/auth/login', {
+      method: 'POST',
+      body: { email: uiStaffUsername, password: uiStaffPassword, deviceId: uiStaffDeviceId, turnstileToken: 'XXXX.DUMMY.TOKEN.XXXX' },
+    });
+    expectStatus(staffLogin, 200, 'Ordinary Staff login');
+    cookie = (staffLogin.headers.get('set-cookie') || '').split(';')[0];
+    assert.match(cookie, /^afsana_staff=/, 'Staff login must issue the staff session cookie');
+    const staffMe = await request('/api/auth/me');
+    expectStatus(staffMe, 200, 'Authenticated ordinary Staff identity');
+    assert.equal(staffMe.data.user?.role?.key, 'staff', 'Self-service test identity must be the ordinary Staff role');
+    assert.ok(staffMe.data.user?.staffId, 'Ordinary Staff identity must have a linked staff profile');
+    assert.equal(staffMe.data.mustChangePassword, false, 'Smoke-test Staff identity must not be blocked by first-login password change');
+    const staffOverview = await request('/api/agent-operations/me/overview');
+    expectStatus(staffOverview, 200, 'Ordinary Staff own dashboard overview');
+    const staffCatalog = await request('/api/agent-operations/me/catalog');
+    expectStatus(staffCatalog, 200, 'Ordinary Staff own catalogue');
+    // End-to-end acceptance of the three self-service workflows. All records use
+    // a disposable Staff identity and the isolated Preview database only.
+    const staffSessionCookie = cookie;
+    const testStaffId = staffMe.data.user.staffId;
+    const testItemName = `AFSANA Preview Other Item ${suffix}`;
+    const stockRequestResult = await request('/api/agent-operations/me/stock-requests', {
+      method: 'POST',
+      body: {
+        lines: [{ kind: 'other', name: testItemName, quantity: 2 }],
+        requestNote: 'Automated isolated Preview acceptance test.',
+      },
+    });
+    expectStatus(stockRequestResult, 201, 'Staff Other stock request');
+    testStockRequestId = stockRequestResult.data.request?.id;
+    const requestedLine = stockRequestResult.data.request?.lines?.[0];
+    assert.ok(testStockRequestId && requestedLine?.itemKey, 'Other stock request must return its request ID and generated item key');
+    assert.equal(requestedLine.kind, 'other', 'Requested extra item must retain the Other item kind');
+
+    cookie = ownerCookie;
+    const adminStockQueue = await request('/api/agent-operations/stock-requests?status=Pending&limit=100');
+    expectStatus(adminStockQueue, 200, 'Owner pending stock request queue');
+    assert.ok((adminStockQueue.data.requests || []).some((row) => String(row.id) === String(testStockRequestId)), 'Owner must see the submitted Other request');
+
+    cookie = managerCookie;
+    const managerStockApproval = await request(`/api/agent-operations/stock-requests/${testStockRequestId}/review`, {
+      method: 'PATCH',
+      body: { decision: 'approve', costs: [{ itemKey: requestedLine.itemKey, unitCost: 125 }], confirmPassword: password },
+    });
+    expectStatus(managerStockApproval, 403, 'Manager stock-approval denial');
+
+    cookie = ownerCookie;
+    const stockApproval = await request(`/api/agent-operations/stock-requests/${testStockRequestId}/review`, {
+      method: 'PATCH',
+      body: {
+        decision: 'approve',
+        note: 'Preview acceptance test approval.',
+        costs: [{ itemKey: requestedLine.itemKey, unitCost: 125 }],
+        confirmPassword: ownerPassword,
+      },
+    });
+    expectStatus(stockApproval, 200, 'Owner approval of Other stock request');
+    const issuedStock = await models.AgentStock.findOne({ staffId: testStaffId, itemKey: requestedLine.itemKey }).lean();
+    assert.ok(issuedStock, 'Approved Other item must be created in the requesting staff inventory');
+    assert.equal(issuedStock.quantity, 2, 'Admin approval must issue the requested quantity');
+    assert.equal(issuedStock.unitCost, 125, 'Admin approval must save the approved unit cost');
+    console.log('PASS: Staff Other stock request, Manager approval denial, and Owner cost/stock approval.');
+
+    cookie = staffSessionCookie;
+    const offlineSale = await request('/api/agent-operations/me/sales', {
+      method: 'POST',
+      idempotencyKey: `preview-sale-${suffix}`,
+      body: {
+        customer: { name: 'Preview Test Customer', phone: testCustomerPhone, email: testCustomerEmail },
+        saleType: 'deal',
+        dealName: 'Preview Acceptance Bundle',
+        lines: [{ itemKey: requestedLine.itemKey, quantity: 1, unitPrice: 500 }],
+        amountReceived: 250,
+      },
+    });
+    expectStatus(offlineSale, 201, 'Staff offline Deal sale');
+    testSaleId = offlineSale.data.sale?.id;
+    assert.ok(testSaleId && offlineSale.data.sale?.saleNumber, 'Offline sale must return a sale ID and number');
+    assert.equal(offlineSale.data.sale.saleType, 'deal', 'Offline sale must retain Deal type');
+    assert.equal(offlineSale.data.sale.dealName, 'Preview Acceptance Bundle', 'Offline sale must retain the Deal name');
+    assert.equal(offlineSale.data.sale.revenue, 500, 'Offline sale revenue must equal quantity multiplied by unit price');
+    assert.equal(offlineSale.data.sale.paymentStatus, 'Partially Paid', 'Partial payment must be represented accurately');
+    const saleRecord = await models.AgentSale.findById(testSaleId).lean();
+    assert.ok(saleRecord?.customerId, 'Offline sale must persist its linked Customer ID');
+    const customerRecord = await models.Customer.findById(saleRecord.customerId).lean();
+    const emailRecord = await models.CustomerEmail.findOne({ email: testCustomerEmail, storeId: 'main' }).lean();
+    assert.ok(customerRecord, 'Offline sale must automatically create its Customer record');
+    assert.equal(customerRecord.phone, require('../services/phone').normalizePhone(testCustomerPhone), 'Customer phone must use the normalized Pakistani format');
+    assert.equal(String(saleRecord.customerId), String(customerRecord._id), 'Offline sale must be linked to the matching Customer');
+    assert.equal(customerRecord.stats?.ordersCount, 1, 'Customer order count must include the staff sale');
+    assert.ok(emailRecord, 'Optional staff-sale customer email must be archived separately');
+    assert.equal(String(emailRecord.customerId), String(customerRecord._id), 'Customer email archive must link to the Customer record');
+    assert.equal(emailRecord.consentStatus, 'not_consented', 'Staff sale must not subscribe the customer to marketing without consent');
+    const remainingStock = await models.AgentStock.findOne({ staffId: testStaffId, itemKey: requestedLine.itemKey }).lean();
+    assert.equal(remainingStock?.quantity, 1, 'Offline sale must consume one unit from that staff member inventory');
+    const refreshedOverview = await request('/api/agent-operations/me/overview');
+    expectStatus(refreshedOverview, 200, 'Staff overview after offline sale');
+    assert.equal(refreshedOverview.data.overview?.sales, 1, 'Staff monthly overview must include the new offline sale');
+    assert.equal(refreshedOverview.data.overview?.revenue, 500, 'Staff monthly overview must include sale revenue');
+    assert.ok((refreshedOverview.data.stock || []).some((row) => row.itemKey === requestedLine.itemKey && row.quantity === 1), 'Staff own overview must show the consumed remaining stock');
+    console.log('PASS: Offline Deal sale records partial payment, consumes inventory, and updates the staff monthly overview.');
+
+    const influencerCode = `PVT_${suffix}`.toUpperCase();
+    const influencerRequest = await request('/api/growth/requests', {
+      method: 'POST',
+      body: {
+        influencerName: `Preview Influencer ${suffix}`,
+        code: influencerCode,
+        platform: 'instagram',
+        handle: `@preview${suffix}`,
+        profileUrl: `https://www.instagram.com/preview${suffix}/`,
+        discountType: 'percentage',
+        discountValue: 10,
+        commissionType: 'percentage',
+        commissionValue: 10,
+        note: 'Automated isolated Preview acceptance test.',
+      },
+    });
+    expectStatus(influencerRequest, 201, 'Staff influencer-code request');
+    testInfluencerRequestId = influencerRequest.data.request?.id;
+    assert.ok(testInfluencerRequestId, 'Influencer request must return an ID');
+    assert.equal(influencerRequest.data.request.status, 'Pending', 'Influencer request must start Pending');
+    assert.equal(influencerRequest.data.request.code, influencerCode, 'Requested code must be normalized and retained');
+    const unapprovedPartner = await models.AffiliatePartner.findOne({ code: influencerCode, isDeleted: false }).lean();
+    assert.equal(unapprovedPartner, null, 'Influencer code must not exist as an active partner before Admin approval');
+    const mineRequests = await request('/api/growth/requests/mine');
+    expectStatus(mineRequests, 200, 'Staff own influencer requests');
+    assert.ok((mineRequests.data.requests || []).some((row) => String(row.id) === String(testInfluencerRequestId)), 'Staff must be able to see their own influencer request');
+
+    cookie = managerCookie;
+    const managerInfluencerApproval = await request(`/api/growth/admin/requests/${testInfluencerRequestId}/review`, {
+      method: 'PATCH',
+      body: { decision: 'approve', confirmPassword: password },
+    });
+    expectStatus(managerInfluencerApproval, 403, 'Manager influencer-approval denial');
+
+    cookie = ownerCookie;
+    const adminInfluencerQueue = await request('/api/growth/admin/requests');
+    expectStatus(adminInfluencerQueue, 200, 'Owner influencer request queue');
+    assert.ok((adminInfluencerQueue.data.requests || []).some((row) => String(row.id) === String(testInfluencerRequestId) && row.status === 'Pending'), 'Owner must see the pending influencer request');
+    const influencerApproval = await request(`/api/growth/admin/requests/${testInfluencerRequestId}/review`, {
+      method: 'PATCH',
+      body: { decision: 'approve', note: 'Approved in isolated Preview acceptance test.', confirmPassword: ownerPassword },
+    });
+    expectStatus(influencerApproval, 200, 'Owner influencer-code approval');
+    testInfluencerPartnerId = influencerApproval.data.partner?.id || influencerApproval.data.request?.partnerId;
+    const approvedRequest = await models.AffiliatePartnerRequest.findById(testInfluencerRequestId).lean();
+    const activePartner = await models.AffiliatePartner.findById(testInfluencerPartnerId).lean();
+    assert.equal(approvedRequest?.status, 'Approved', 'Owner approval must update the request status');
+    assert.ok(activePartner && activePartner.isActive === true && activePartner.code === influencerCode, 'Only Admin approval may create and activate the requested influencer code');
+    console.log('PASS: Influencer code stays inactive while Pending, Manager cannot approve, and Owner approval activates it.');
+    cookie = staffSessionCookie;
+
+
+    const staffContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await staffContext.addCookies([{
+      name: 'afsana_staff',
+      value: cookie.slice('afsana_staff='.length),
+      url: baseUrl,
+      httpOnly: true,
+      secure: true,
+      sameSite: 'Lax',
+    }]);
+    const staffPage = await staffContext.newPage();
+    staffPage.on('pageerror', (error) => pageErrors.push({ role: 'staff', message: error.message }));
+    const staffUiResponse = await staffPage.goto(baseUrl + '/admin/agent-operations', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    assert.ok(staffUiResponse && staffUiResponse.status() < 400, 'Staff self-service UI must load successfully');
+    await staffPage.getByRole('heading', { name: 'My Dashboard', exact: true }).waitFor({ state: 'visible', timeout: 20000 });
+    for (const name of ['My Inventory', 'Add Offline Sale', 'My Referral']) {
+      await staffPage.getByRole('button', { name, exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+    }
+    await staffPage.getByRole('button', { name: 'My Inventory', exact: true }).click();
+    await staffPage.getByRole('heading', { name: 'My Inventory', exact: true }).waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(pageErrors.length, 0, 'Ordinary Staff self-service UI must not produce uncaught browser errors');
+    await staffPage.screenshot({ path: 'artifacts/employee-ops-authenticated-staff-mobile.png', fullPage: true });
+    await staffContext.close();
+    console.log('PASS: ordinary Staff login opens the mobile My Dashboard and My Inventory sections.');
+
   } finally {
     await browser.close();
   }

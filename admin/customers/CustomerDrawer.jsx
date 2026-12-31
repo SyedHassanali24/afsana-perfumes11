@@ -87,6 +87,17 @@ export default function CustomerDrawer({ customerId, onClose, onChanged }) {
                 </li>))}</ul>
             )}
           </div>
+
+          {data.staffSalesVisible && <div className="space-y-2">
+            <p className="text-sm text-[#182308]">Staff sales</p>
+            {!(data.staffSales || []).length ? <p className="text-sm text-[#182308]-muted">No offline staff sales yet.</p> : (
+              <ul className="space-y-2">{data.staffSales.map((sale) => (
+                <li key={sale.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 border border-[#263e0e]/10 rounded-sm px-3 py-2 text-sm">
+                  <span className="text-[#182308]">{sale.saleNumber}<span className="block text-xs text-[#182308]-muted">{sale.saleType === "deal" ? sale.dealName || "Deal sale" : "Staff sale"} · {day(sale.createdAt)} · {money(sale.total)}</span></span>
+                  <StatusPill status={sale.status} />
+                </li>))}</ul>
+            )}
+          </div>}
         </div>
       )}
     </Drawer>

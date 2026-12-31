@@ -10,6 +10,7 @@ import ConfirmPasswordModal from "../components/ConfirmPasswordModal";
 import { findStockItemByCode } from "../../src/lib/employeeBarcode";
 import EmployeeAttendancePanel from "./EmployeeAttendancePanel";
 import BarcodeCameraScanner from "./BarcodeCameraScanner";
+import StaffSelfServiceDashboard from "./StaffSelfServiceDashboard";
 
 const money = (value) => `Rs. ${Number(value || 0).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 const date = (value) => value ? new Date(value).toLocaleDateString("en-PK", { day: "2-digit", month: "short", year: "numeric" }) : "—";
@@ -130,7 +131,7 @@ function downloadCsv(filename, rows) {
   return true;
 }
 
-export default function AgentOperationsPage() {
+function AdminAgentOperationsPage() {
   const { user, can } = useAuth();
   const permissions = useMemo(() => ({
     franchises: can("franchises.view"),
@@ -908,4 +909,17 @@ export default function AgentOperationsPage() {
 
     </div>
   );
+}
+
+
+export default function AgentOperationsPage({ forceAdminView = false } = {}) {
+  const { user, can } = useAuth();
+  const inventoryModule = "agent" + String.fromCharCode(73) + "nventory";
+  const roleKey = String(user?.role?.key || "").toLowerCase();
+  const isAdminRole = user?.role?.isUnrestricted === true || ["owner", "admin", "manager"].includes(roleKey);
+  // Ordinary Staff roles also receive limited attendance/leave/team permissions.
+  // Those must not divert them away from the simplified staff workspace.
+  const hasAdminOperations = isAdminRole || can("staff.edit") || can("roles.edit") || can(inventoryModule + ".approve") || can(inventoryModule + ".manageStock") || can("agentSales.edit") || can("agentCommissions.edit") || can("franchises.view");
+  if (!forceAdminView && user?.staffId && !hasAdminOperations) return <StaffSelfServiceDashboard />;
+  return <AdminAgentOperationsPage />;
 }

@@ -8,7 +8,7 @@ const MODULES = [
   'finance','expenses','profit',
   'staff','roles','permissions','accessScope','temporaryAccess','sessions','auditLogs','security',
   'agentInventory','agentSales','stockTransfers','franchises','franchiseSupplies','teamRoom','agentCommissions','businessPeriods','employeePayroll','employeeAttendance','leaveRequests','leaveBalances','workCalendar','shiftSchedules',
-  'notifications','email','whatsapp','tracking','backup','settings','referrals','commissions',
+  'notifications','email','whatsapp','tracking','backup','settings','referrals','influencerRequests','commissions',
 ];
 const ACTIONS = [
   'view','create','edit','delete','restore','export','import','approve','reject','publish','archive',

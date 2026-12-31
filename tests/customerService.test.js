@@ -23,6 +23,7 @@ stub('database/models/index.js', {
     findByIdAndUpdate: (id, u) => ({ lean: async () => { const d = DB.find((x) => x._id === id); Object.assign(d, u.$set); return copy(d); } }),
   },
   Order: { find: () => chain([{ _id: 'o1', orderNumber: 'AFS-1', status: 'New', total: 1000 }]) },
+  AgentSale: { find: (filter) => { seen.staffSaleFilter = filter; return chain([{ _id: 's1', saleNumber: 'ASL-1', revenue: 2500, paymentStatus: 'Paid', soldAt: new Date('2026-12-31T00:00:00Z'), saleType: 'product' }]); } },
 });
 stub('services/audit.js', { audit: async (c, e) => { seen.audit = e; } });
 const C = require('../services/customerService');
@@ -49,6 +50,13 @@ test('customers service: get hides phone/address, lists orders, refuses bad / un
   DB = fresh();
   const r = await C.get(A, all, 'U', new Set(['customer.phone', 'customer.address']));
   assert.equal(JSON.stringify(r).includes('03001111111'), false); assert.deepEqual(r.hidden, { phone: true, address: true }); assert.equal(r.orders.length, 1);
+  assert.equal(r.staffSalesVisible, false); assert.equal(r.staffSales.length, 0, 'staff sale details are hidden without agentSales.view');
+  const withStaffSales = await C.get(A, all, 'U', new Set(), true);
+  assert.equal(withStaffSales.staffSalesVisible, true); assert.equal(withStaffSales.staffSales[0].saleNumber, 'ASL-1');
+  assert.equal(seen.staffSaleFilter.staffId, undefined, 'unrestricted access can see all staff sales for this customer');
+  const ownStaffSales = await C.get(A, all, 'U', new Set(), 'staff-7');
+  assert.equal(ownStaffSales.staffSalesVisible, true);
+  assert.equal(seen.staffSaleFilter.staffId, 'staff-7', 'scoped access is restricted to the permitted staff member');
   await assert.rejects(() => C.get('zzz', all, 'U', new Set()), /not found/i);
   await assert.rejects(() => C.get('c'.repeat(24), all, 'U', new Set()), /not found/i);
   await assert.rejects(() => C.get(B, [{ kind: 'cities', values: ['Karachi'] }], 'U', new Set()), /not found/i);
@@ -73,4 +81,34 @@ test('customers handler: 4 staff-only routes with the right permissions', () => 
     'PATCH /admin/:id customers.edit',
   ]);
   assert.ok(routes[0].query && routes[1].query && routes[3].body, 'lead/customer queries and update body are validated');
+});
+
+test('customer detail: staff sales inherit agent-sales scope', async () => {
+  const { routes } = require('../cloudflare/api/customers/index.js').handler;
+  const route = routes.find((r) => r.method === 'GET' && r.path === '/admin/:id');
+  const originalGet = C.get;
+  let received;
+  C.get = async (...args) => { received = args; return { customer: {}, orders: [], staffSalesVisible: true, staffSales: [], hidden: {} }; };
+  try {
+    await route.handler({
+      params: { id: A },
+      ctx: {
+        user: { _id: 'U' }, staff: { _id: 'staff-7' },
+        perms: { deniedFields: new Set(), can: () => [{ kind: 'assigned', values: [] }] },
+      },
+      scopes: all,
+    });
+    assert.equal(received[4], 'staff-7', 'assigned manager access is limited to the linked staff profile');
+    await route.handler({
+      params: { id: A },
+      ctx: {
+        user: { _id: 'U' }, staff: null,
+        perms: { deniedFields: new Set(), can: () => [{ kind: 'all', values: [] }] },
+      },
+      scopes: all,
+    });
+    assert.equal(received[4], true, 'unrestricted access is explicitly represented');
+  } finally {
+    C.get = originalGet;
+  }
 });

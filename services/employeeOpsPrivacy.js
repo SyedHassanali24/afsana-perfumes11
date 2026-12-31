@@ -20,7 +20,7 @@ function visibleStockLines(lines, perms) {
   const profitAllowed = canViewProfit(perms);
   const costsAllowed = canViewCosts(perms);
   return (lines || []).map((line) => {
-    const { unitCost, lineCost, lineProfit, ...safe } = line;
+    const { unitCost, lineCost, lineProfit, staffProfitUnit, staffProfit, ...safe } = line;
     return {
       ...safe,
       ...(costsAllowed ? { unitCost, lineCost } : {}),
