@@ -12,7 +12,11 @@ const routes = [
   { method: 'GET', path: '/admin', permission: ['customers', 'view'], query: S.customerQuery,
     handler: async ({ query, ctx, scopes }) => redact(await C.list(query, scopes, ctx.user._id, ctx.perms.deniedFields), ctx.perms.deniedFields) },
   { method: 'GET', path: '/admin/:id', permission: ['customers', 'view'],
-    handler: async ({ params, ctx, scopes }) => redact(await C.get(params.id, scopes, ctx.user._id, ctx.perms.deniedFields, ctx.perms.can('agentSales', 'view')), ctx.perms.deniedFields) },
+    handler: async ({ params, ctx, scopes }) => {
+      const access = ctx.perms.can('agentSales', 'view');
+      const canViewStaffSales = Array.isArray(access) ? access.length > 0 : access === true;
+      return redact(await C.get(params.id, scopes, ctx.user._id, ctx.perms.deniedFields, canViewStaffSales), ctx.perms.deniedFields);
+    } },
   { method: 'PATCH', path: '/admin/:id', permission: ['customers', 'edit'], body: S.customerPatch,
     handler: async ({ params, body, ctx, scopes }) => redact(await C.update(ctx, params.id, body, scopes), ctx.perms.deniedFields) },
 ];

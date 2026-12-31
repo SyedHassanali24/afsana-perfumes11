@@ -23,6 +23,7 @@ stub('database/models/index.js', {
     findByIdAndUpdate: (id, u) => ({ lean: async () => { const d = DB.find((x) => x._id === id); Object.assign(d, u.$set); return copy(d); } }),
   },
   Order: { find: () => chain([{ _id: 'o1', orderNumber: 'AFS-1', status: 'New', total: 1000 }]) },
+  AgentSale: { find: () => chain([{ _id: 's1', saleNumber: 'ASL-1', revenue: 2500, paymentStatus: 'Paid', soldAt: new Date('2026-12-31T00:00:00Z'), saleType: 'product' }]) },
 });
 stub('services/audit.js', { audit: async (c, e) => { seen.audit = e; } });
 const C = require('../services/customerService');
@@ -49,6 +50,9 @@ test('customers service: get hides phone/address, lists orders, refuses bad / un
   DB = fresh();
   const r = await C.get(A, all, 'U', new Set(['customer.phone', 'customer.address']));
   assert.equal(JSON.stringify(r).includes('03001111111'), false); assert.deepEqual(r.hidden, { phone: true, address: true }); assert.equal(r.orders.length, 1);
+  assert.equal(r.staffSalesVisible, false); assert.equal(r.staffSales.length, 0, 'staff sale details are hidden without agentSales.view');
+  const withStaffSales = await C.get(A, all, 'U', new Set(), true);
+  assert.equal(withStaffSales.staffSalesVisible, true); assert.equal(withStaffSales.staffSales[0].saleNumber, 'ASL-1');
   await assert.rejects(() => C.get('zzz', all, 'U', new Set()), /not found/i);
   await assert.rejects(() => C.get('c'.repeat(24), all, 'U', new Set()), /not found/i);
   await assert.rejects(() => C.get(B, [{ kind: 'cities', values: ['Karachi'] }], 'U', new Set()), /not found/i);
