@@ -45,8 +45,9 @@ let cookie;
 let managerCookie;
 let ownerCookie;
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body, idempotencyKey } = {}) {
   const headers = { accept: 'application/json' };
+  if (idempotencyKey) headers['idempotency-key'] = idempotencyKey;
   if (cookie) headers.cookie = cookie;
   if (method !== 'GET' && method !== 'HEAD') headers['x-requested-with'] = 'afsana';
   if (body !== undefined) headers['content-type'] = 'application/json';
@@ -404,6 +405,7 @@ try {
     cookie = staffSessionCookie;
     const offlineSale = await request('/api/agent-operations/me/sales', {
       method: 'POST',
+      idempotencyKey: `preview-sale-${suffix}`,
       body: {
         customer: { name: 'Preview Test Customer' },
         saleType: 'deal',
