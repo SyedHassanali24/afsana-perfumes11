@@ -85,7 +85,7 @@ async function cleanup() {
       ]);
     }
     await Promise.all([
-      models.Customer.deleteMany({ phone: testCustomerPhone, storeId: 'main' }),
+      models.Customer.deleteMany({ storeId: 'main', $or: [{ phone: testCustomerPhone }, { email: testCustomerEmail }] }),
       models.CustomerEmail.deleteMany({ email: testCustomerEmail, storeId: 'main' }),
     ]);
     if (testInfluencerPartnerId) {
@@ -427,11 +427,13 @@ try {
     assert.equal(offlineSale.data.sale.dealName, 'Preview Acceptance Bundle', 'Offline sale must retain the Deal name');
     assert.equal(offlineSale.data.sale.revenue, 500, 'Offline sale revenue must equal quantity multiplied by unit price');
     assert.equal(offlineSale.data.sale.paymentStatus, 'Partially Paid', 'Partial payment must be represented accurately');
-    const customerRecord = await models.Customer.findOne({ phone: testCustomerPhone, email: testCustomerEmail, storeId: 'main' }).lean();
     const saleRecord = await models.AgentSale.findById(testSaleId).lean();
+    assert.ok(saleRecord?.customerId, 'Offline sale must persist its linked Customer ID');
+    const customerRecord = await models.Customer.findById(saleRecord.customerId).lean();
     const emailRecord = await models.CustomerEmail.findOne({ email: testCustomerEmail, storeId: 'main' }).lean();
     assert.ok(customerRecord, 'Offline sale must automatically create its Customer record');
-    assert.equal(String(saleRecord?.customerId), String(customerRecord._id), 'Offline sale must be linked to the matching Customer');
+    assert.equal(customerRecord.phone, require('../services/phone').normalizePhone(testCustomerPhone), 'Customer phone must use the normalized Pakistani format');
+    assert.equal(String(saleRecord.customerId), String(customerRecord._id), 'Offline sale must be linked to the matching Customer');
     assert.equal(customerRecord.stats?.ordersCount, 1, 'Customer order count must include the staff sale');
     assert.ok(emailRecord, 'Optional staff-sale customer email must be archived separately');
     assert.equal(String(emailRecord.customerId), String(customerRecord._id), 'Customer email archive must link to the Customer record');
