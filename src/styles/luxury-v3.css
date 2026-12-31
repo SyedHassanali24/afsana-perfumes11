@@ -6885,20 +6885,6 @@
 }
 
 
-/* ORBIT 05 / 05 — dark-green copy for the final scent choice only */
-.afsana-ref-finder-state.is-final-orbit .afsana-ref-finder-step{
-  color:#1d5638!important;
-}
-.afsana-ref-finder-state.is-final-orbit h3{
-  color:#123d2a!important;
-}
-.afsana-ref-finder-state.is-final-orbit .afsana-ref-finder-sub{
-  color:#28593d!important;
-}
-.afsana-ref-finder-state.is-final-orbit .afsana-orbit-hint{
-  color:#356c49!important;
-}
-
 /* AFSANA staff self-service: black + deep navy dashboard theme. */
 .afsana-staff-self-service{
   color:#eaf1ff;
