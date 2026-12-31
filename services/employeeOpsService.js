@@ -326,14 +326,19 @@ async function createSale(ctx, body, requestKey) {
       );
     }
     const [sale] = await AgentSale.create([{
-      saleNumber, staffId,
+      saleNumber, staffId, customerId: customerRecord._id,
       customer: { name: customerName, phone: customerPhone, ...(customerEmail ? { email: customerEmail } : {}) },
       lines, saleType: body.saleType || 'product', dealName: body.saleType === 'deal' ? body.dealName : '',
       revenue, cost, profit, margin: pct(profit, revenue), staffProfit, staffMargin, staffProfitConfigured, paymentStatus, amountReceived,
       note: body.note || '', soldAt, createdBy: ctx.user._id,
     }], { session });
+    await Customer.updateOne(
+      { _id: customerRecord._id, storeId: 'main', isDeleted: false },
+      { $inc: { 'stats.ordersCount': 1, 'stats.totalSpent': revenue }, $max: { 'stats.lastOrderAt': soldAt } },
+      { session },
+    );
     await createForSaleCommission(sale, ctx, session);
-    await audit(ctx, { action: 'agent_sale.created', module: 'agentSales', recordId: sale._id, newValue: { saleNumber, revenue, cost, profit } }, session);
+    await audit(ctx, { action: 'agent_sale.created', module: 'agentSales', recordId: sale._id, newValue: { saleNumber, revenue, cost, profit, customerId: String(customerRecord._id) } }, session);
     return { sale: { id: sale._id, saleNumber, saleType: sale.saleType, dealName: sale.dealName, lines: visibleStockLines(lines, ctx.perms), revenue, ...(exposeCosts ? { cost } : {}), ...(exposeProfit ? { profit, margin: sale.margin } : {}), staffProfit, staffMargin, staffProfitConfigured, paymentStatus, amountReceived, soldAt: sale.soldAt } };
   });
 }

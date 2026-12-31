@@ -79,6 +79,7 @@ const immutableMovement = function () { throw new Error('Agent stock movements a
 const agentSaleSchema = new Schema({
   saleNumber: { type: String, required: true, unique: true },
   staffId: { type: ObjectId, ref: 'Staff', required: true, index: true },
+  customerId: { type: ObjectId, ref: 'Customer', index: true },
   customer: {
     name: { type: String, required: true, trim: true, maxlength: 100 },
     phone: { type: String, trim: true, maxlength: 30 },
