@@ -1322,3 +1322,26 @@
 @media(max-width:640px){
   .afsana-reference-topbar-inner{column-gap:5px!important}
 }
+
+
+/* ORBIT 05 / 05 — last-loaded, high-specificity dark-green text override. */
+#finderSection .afsana-ref-finder-state[data-orbit-step="5"] .afsana-ref-finder-step,
+#finderSection .afsana-ref-finder-state.is-final-orbit .afsana-ref-finder-step{
+  color:#194629!important;
+  -webkit-text-fill-color:#194629!important;
+}
+#finderSection .afsana-ref-finder-state[data-orbit-step="5"] h3,
+#finderSection .afsana-ref-finder-state.is-final-orbit h3{
+  color:#123d2a!important;
+  -webkit-text-fill-color:#123d2a!important;
+}
+#finderSection .afsana-ref-finder-state[data-orbit-step="5"] .afsana-ref-finder-sub,
+#finderSection .afsana-ref-finder-state.is-final-orbit .afsana-ref-finder-sub{
+  color:#28593d!important;
+  -webkit-text-fill-color:#28593d!important;
+}
+#finderSection .afsana-ref-finder-state[data-orbit-step="5"] .afsana-orbit-hint,
+#finderSection .afsana-ref-finder-state.is-final-orbit .afsana-orbit-hint{
+  color:#356c49!important;
+  -webkit-text-fill-color:#356c49!important;
+}
