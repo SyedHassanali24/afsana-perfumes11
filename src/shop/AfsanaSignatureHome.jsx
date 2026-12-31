@@ -432,7 +432,7 @@ function Finder({ section = {} }){
             <div className="afsana-ref-finder-progress" role="progressbar" aria-label="Scent discovery progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow={Math.min(step,5)}>
               <span style={{width:(step/5*100)+'%'}}/>
             </div>
-            <div className={'afsana-ref-finder-state'+(isTransitioning?' is-transitioning':'')} key={step}>
+            <div className={'afsana-ref-finder-state'+(isTransitioning?' is-transitioning':'')+(step===4?' is-final-orbit':'')} key={step}>
               {step<5 ? <>
                 <p className="afsana-ref-finder-step">{(c.stepLabel||'ORBIT')} {String(step+1).padStart(2,'0')} / 05</p>
                 <h3 ref={stepHeadingRef} tabIndex="-1">{c['step'+(step+1)+'Title']||prompt[0]}</h3>
