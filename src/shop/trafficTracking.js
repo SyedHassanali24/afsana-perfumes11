@@ -1,5 +1,58 @@
 // First-party, anonymous storefront analytics. No customer identity, IP address, or GPS is stored.
 let activeSession = null;
+let pendingAnalyticsEvents = [];
+let analyticsFlushTimer = null;
+let analyticsFlushListenersInstalled = false;
+const ANALYTICS_BATCH_SIZE = 10;
+const ANALYTICS_BATCH_DELAY_MS = 4000;
+
+function postAnalyticsBatch(events) {
+  if (!events.length) return;
+  try {
+    fetch('/api/analytics/events', {
+      method: 'POST',
+      credentials: 'omit',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'afsana' },
+      body: JSON.stringify({ events }),
+    }).catch(() => {});
+  } catch {
+    // Optional analytics must never interrupt shopping or checkout.
+  }
+}
+
+export function flushAnalyticsEvents() {
+  if (typeof window === 'undefined') return;
+  if (analyticsFlushTimer !== null) {
+    window.clearTimeout(analyticsFlushTimer);
+    analyticsFlushTimer = null;
+  }
+  while (pendingAnalyticsEvents.length) {
+    postAnalyticsBatch(pendingAnalyticsEvents.splice(0, ANALYTICS_BATCH_SIZE));
+  }
+}
+
+function ensureAnalyticsFlushListeners() {
+  if (analyticsFlushListenersInstalled || typeof window === 'undefined') return;
+  analyticsFlushListenersInstalled = true;
+  window.addEventListener('pagehide', flushAnalyticsEvents);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushAnalyticsEvents();
+    });
+  }
+}
+
+function queueAnalyticsEvent(payload) {
+  pendingAnalyticsEvents.push(payload);
+  if (pendingAnalyticsEvents.length >= ANALYTICS_BATCH_SIZE) {
+    flushAnalyticsEvents();
+    return;
+  }
+  if (analyticsFlushTimer === null) {
+    analyticsFlushTimer = window.setTimeout(flushAnalyticsEvents, ANALYTICS_BATCH_DELAY_MS);
+  }
+}
 let lastTrackedLocation = '';
 let fallbackIdentity = null;
 const REF_KEY = 'afsana_referral_code_v1';
@@ -119,17 +172,8 @@ export function sendAnalyticsEvent(event, extra = {}) {
     affiliateCode: base.affiliateCode || '',
     ...extra,
   };
-  try {
-    fetch('/api/analytics/events', {
-      method: 'POST',
-      credentials: 'omit',
-      keepalive: true,
-      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'afsana' },
-      body: JSON.stringify(payload),
-    }).catch(() => {});
-  } catch {
-    // Optional analytics must never interrupt shopping or checkout.
-  }
+  ensureAnalyticsFlushListeners();
+  queueAnalyticsEvent(payload);
 }
 export function trackStorefrontPageView(pathname, search = '') {
   if (typeof window === 'undefined' || isAdminRoute()) return;

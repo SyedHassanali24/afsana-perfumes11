@@ -2,7 +2,7 @@ import { sendAnalyticsEvent } from '../shop/trafficTracking';
 import { safeApiPath, shouldCaptureApiError } from './apiTelemetry';
 // Single fetch wrapper for the whole frontend. Cookies carry the session (HTTP-only), never tokens in JS.
 export class ApiError extends Error {
-  constructor(status, code, message, details) { super(message); this.status = status; this.code = code; this.details = details; }
+  constructor(status, code, message, details, apiPath = '') { super(message); this.status = status; this.code = code; this.details = details; this.apiPath = apiPath ? safeApiPath(apiPath) : ''; }
 }
 
 const API_ORIGIN = (import.meta.env.VITE_API_ORIGIN || window.location.origin).replace(/\/$/, "");
@@ -270,7 +270,7 @@ async function executeRequest(url, path, options) {
         continue;
       }
       if (shouldCaptureApiError(path, 0)) sendAnalyticsEvent('api_error', { apiPath: safeApiPath(path), errorType: 'NETWORK', errorMessage: 'A storefront API request could not connect.', status: '0' });
-      throw new ApiError(0, 'NETWORK', 'Network error. Please check your connection.', { attempts: maxAttempts });
+      throw new ApiError(0, 'NETWORK', 'Network error. Please check your connection.', { attempts: maxAttempts }, path);
     }
 
     if (retryable && RETRYABLE_HTTP_STATUSES.has(res.status) && attempt + 1 < maxAttempts) {
@@ -288,7 +288,7 @@ async function executeRequest(url, path, options) {
     const staffPath = !/^\/(account|cart|wishlist|returns\/mine)(\/|$)/.test(path);
     if (staffPath && res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/me')) window.dispatchEvent(new Event('afsana:unauthorized'));
     if (staffPath && e.code === 'PASSWORD_CHANGE_REQUIRED') window.dispatchEvent(new Event('afsana:must-change-password'));
-    throw new ApiError(res.status, e.code || 'ERROR', e.message || 'Something went wrong. Please try again.', e.details);
+    throw new ApiError(res.status, e.code || 'ERROR', e.message || 'Something went wrong. Please try again.', e.details, path);
   }
   return data;
 }

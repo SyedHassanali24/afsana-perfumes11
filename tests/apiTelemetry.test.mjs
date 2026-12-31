@@ -26,3 +26,9 @@ test('records useful API route context without query strings or personal identif
   assert.equal(safeApiPath('/staff/12345'), '/staff/:id');
   assert.equal(safeApiPath('/account/forgot-password/person@example.com'), '/account/forgot-password/:value');
 });
+
+test('keeps product and customer API routes safe when attached to rejected API errors', () => {
+  assert.equal(safeApiPath('/products/dragon?utm_source=campaign'), '/products/:slug');
+  assert.equal(safeApiPath('/account/orders/AFS-000015?email=buyer@example.com'), '/account/orders/:ref');
+  assert.equal(safeApiPath('/orders/track/AFS-000015?phone=03001234567'), '/orders/track/:ref');
+});
