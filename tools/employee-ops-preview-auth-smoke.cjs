@@ -21,6 +21,8 @@ if (!mongoUri) throw new Error('MONGODB_URI is required for isolated Preview smo
 if (database !== 'afsana_preview_employee_ops') throw new Error('Refusing to use a non-preview database.');
 
 const suffix = crypto.randomBytes(6).toString('hex');
+const testCustomerPhone = `0300${crypto.randomInt(1000000, 9999999)}`;
+const testCustomerEmail = `preview.customer.${suffix}@example.invalid`;
 const username = `preview.manager.${suffix}`;
 const email = `${username}@example.invalid`;
 const password = `Preview-${crypto.randomBytes(18).toString('base64url')}9A`;
@@ -82,6 +84,10 @@ async function cleanup() {
         models.AffiliatePartnerRequest.collection.deleteMany({ staffId: uiStaff._id }),
       ]);
     }
+    await Promise.all([
+      models.Customer.deleteMany({ phone: testCustomerPhone, storeId: 'main' }),
+      models.CustomerEmail.deleteMany({ email: testCustomerEmail, storeId: 'main' }),
+    ]);
     if (testInfluencerPartnerId) {
       await models.AffiliatePartner.collection.updateOne(
         { _id: testInfluencerPartnerId },
@@ -407,7 +413,7 @@ try {
       method: 'POST',
       idempotencyKey: `preview-sale-${suffix}`,
       body: {
-        customer: { name: 'Preview Test Customer' },
+        customer: { name: 'Preview Test Customer', phone: testCustomerPhone, email: testCustomerEmail },
         saleType: 'deal',
         dealName: 'Preview Acceptance Bundle',
         lines: [{ itemKey: requestedLine.itemKey, quantity: 1, unitPrice: 500 }],
@@ -421,6 +427,15 @@ try {
     assert.equal(offlineSale.data.sale.dealName, 'Preview Acceptance Bundle', 'Offline sale must retain the Deal name');
     assert.equal(offlineSale.data.sale.revenue, 500, 'Offline sale revenue must equal quantity multiplied by unit price');
     assert.equal(offlineSale.data.sale.paymentStatus, 'Partially Paid', 'Partial payment must be represented accurately');
+    const customerRecord = await models.Customer.findOne({ phone: testCustomerPhone, email: testCustomerEmail, storeId: 'main' }).lean();
+    const saleRecord = await models.AgentSale.findById(testSaleId).lean();
+    const emailRecord = await models.CustomerEmail.findOne({ email: testCustomerEmail, storeId: 'main' }).lean();
+    assert.ok(customerRecord, 'Offline sale must automatically create its Customer record');
+    assert.equal(String(saleRecord?.customerId), String(customerRecord._id), 'Offline sale must be linked to the matching Customer');
+    assert.equal(customerRecord.stats?.ordersCount, 1, 'Customer order count must include the staff sale');
+    assert.ok(emailRecord, 'Optional staff-sale customer email must be archived separately');
+    assert.equal(String(emailRecord.customerId), String(customerRecord._id), 'Customer email archive must link to the Customer record');
+    assert.equal(emailRecord.consentStatus, 'not_consented', 'Staff sale must not subscribe the customer to marketing without consent');
     const remainingStock = await models.AgentStock.findOne({ staffId: testStaffId, itemKey: requestedLine.itemKey }).lean();
     assert.equal(remainingStock?.quantity, 1, 'Offline sale must consume one unit from that staff member inventory');
     const refreshedOverview = await request('/api/agent-operations/me/overview');
