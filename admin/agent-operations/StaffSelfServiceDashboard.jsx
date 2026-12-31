@@ -145,9 +145,9 @@ export default function StaffSelfServiceDashboard() {
   const tabs = [
     ["overview", "Overview"], ["inventory", "My Inventory"], ["sale", "Add Offline Sale"], ["referral", "My Referral"],
   ];
-  if (loading && !overview) return <div className="space-y-4"><div className="h-8 w-56 animate-pulse rounded bg-slate-100"/><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[0,1,2,3].map((n) => <div key={n} className="h-28 animate-pulse rounded-2xl bg-slate-100"/>)}</div></div>;
+  if (loading && !overview) return <div className="afsana-staff-self-service space-y-4"><div className="h-8 w-56 animate-pulse rounded bg-slate-100"/><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[0,1,2,3].map((n) => <div key={n} className="h-28 animate-pulse rounded-2xl bg-slate-100"/>)}</div></div>;
 
-  return <div className="mx-auto max-w-6xl space-y-5">
+  return <div className="afsana-staff-self-service mx-auto max-w-6xl space-y-5">
     <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
       <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-amber-700">AFSANA · Staff workspace</p><h1 className="mt-1 text-2xl font-semibold text-slate-900">My Dashboard</h1><p className="mt-1 text-sm text-slate-500">Welcome{user?.name ? ", " + user.name : ""}. Your stock, offline sales and performance.</p></div>
       <button className={button + " border border-slate-200 bg-white text-slate-700"} onClick={refresh} disabled={loading}><RefreshCw className="h-4 w-4"/> Refresh</button>
