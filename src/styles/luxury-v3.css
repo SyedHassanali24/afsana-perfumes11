@@ -6391,3 +6391,8 @@
   .afsana-staff-self-service{padding:12px;border-radius:18px}
   .afsana-staff-self-service .text-2xl{font-size:1.3rem;line-height:1.5rem}
 }
+
+.afsana-staff-self-service nav[aria-label="Staff dashboard sections"] button.bg-white{
+  background:#173b6b!important;
+  color:#f4f8ff!important;
+}
