@@ -163,6 +163,15 @@ const ORBIT_ROOT = [
   orbitItem('amber-resin','Amber Resin','Golden warmth with a rich, glowing character.','🟠','#ff9b43','warm',['amber','resin','warm','rich'])
 ];
 
+// Editorial ingredient photography used throughout the five-orbit selection flow.
+// These four images represent the same visual subjects from the approved GUI concept.
+const ORBIT_IMAGES = {
+  floral: 'https://images.unsplash.com/photo-1789933292101-b72f552fde64?auto=format&fit=crop&fm=jpg&q=80&w=1400',
+  woods: 'https://images.unsplash.com/photo-1648478734719-46d7006653a9?auto=format&fit=crop&fm=jpg&q=80&w=1400',
+  fresh: 'https://images.unsplash.com/photo-1789223102078-e755ab3c0778?auto=format&fit=crop&fm=jpg&q=80&w=1400',
+  warm: 'https://images.unsplash.com/photo-1686043626878-9e391a70632d?auto=format&fit=crop&fm=jpg&q=80&w=1400'
+};
+
 const ORBIT_DECKS = {
   floral: [
     [
@@ -423,7 +432,7 @@ function Finder({ section = {} }){
             <div className="afsana-ref-finder-progress" role="progressbar" aria-label="Scent discovery progress" aria-valuemin="0" aria-valuemax="5" aria-valuenow={Math.min(step,5)}>
               <span style={{width:(step/5*100)+'%'}}/>
             </div>
-            <div className={'afsana-ref-finder-state'+(isTransitioning?' is-transitioning':'')} key={step}>
+            <div className={'afsana-ref-finder-state'+(isTransitioning?' is-transitioning':'')+(step===4?' is-final-orbit':'')} key={step}>
               {step<5 ? <>
                 <p className="afsana-ref-finder-step">{(c.stepLabel||'ORBIT')} {String(step+1).padStart(2,'0')} / 05</p>
                 <h3 ref={stepHeadingRef} tabIndex="-1">{c['step'+(step+1)+'Title']||prompt[0]}</h3>
@@ -443,9 +452,22 @@ function Finder({ section = {} }){
                       aria-pressed={selectedChoiceId===option.id}
                     >
                       <span className="afsana-orbit-option-face">
-                        <span className="afsana-orbit-symbol" aria-hidden="true">{option.symbol}</span>
-                        <strong>{option.name}</strong>
-                        <small>{option.description}</small>
+                        <span className="afsana-orbit-image-wrap" aria-hidden="true">
+                          <img
+                            className="afsana-orbit-image"
+                            src={ORBIT_IMAGES[option.branch] || ORBIT_IMAGES.fresh}
+                            alt=""
+                            width="1200"
+                            height="1500"
+                            loading="lazy"
+                            decoding="async"
+                          />
+                          <span className="afsana-orbit-image-label">
+                            <small>{String(index+1).padStart(2,'0')} / {option.branch.toUpperCase()}</small>
+                            <strong>{option.name}</strong>
+                          </span>
+                        </span>
+                        <small className="afsana-orbit-card-description">{option.description}</small>
                       </span>
                     </button>)}
                   </div>
