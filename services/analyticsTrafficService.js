@@ -60,7 +60,7 @@ const EVENT_TYPES = [
   'js_error', 'api_error', 'image_error', 'not_found', 'page_performance', 'availability_check',
 ];
 
-async function recordEvent(input = {}, geo = {}, userAgent = '') {
+function toEventDocument(input = {}, geo = {}, userAgent = '') {
   const event = EVENT_TYPES.includes(input.event) ? input.event : 'page_view';
   const attribution = normalizeAttribution(input);
   const device = deviceDetails(userAgent);
@@ -106,12 +106,23 @@ async function recordEvent(input = {}, geo = {}, userAgent = '') {
     }
   }
   if (input.isNoResults === true) meta.isNoResults = true;
-  await AnalyticsEvent.create({
+  return {
     event,
     sessionRef: clean(input.sessionRef, 100),
     visitorRef: clean(input.visitorRef, 100),
     meta,
-  });
+  };
+}
+
+async function recordEvents(inputs = [], geo = {}, userAgent = '') {
+  const documents = inputs.slice(0, 10).map((input) => toEventDocument(input, geo, userAgent));
+  if (!documents.length) return { accepted: 0 };
+  await AnalyticsEvent.insertMany(documents, { ordered: true });
+  return { accepted: documents.length };
+}
+
+async function recordEvent(input = {}, geo = {}, userAgent = '') {
+  await recordEvents([input], geo, userAgent);
   return { accepted: true };
 }
 
@@ -656,5 +667,5 @@ async function getAnalyticsInsights(days = 30, now = new Date()) {
 }
 
 module.exports = {
-  recordEvent, recordPageView, getTrafficSources, getAnalyticsInsights, sourceIdentity, deviceDetails,
+  recordEvent, recordEvents, recordPageView, getTrafficSources, getAnalyticsInsights, sourceIdentity, deviceDetails,
 };
