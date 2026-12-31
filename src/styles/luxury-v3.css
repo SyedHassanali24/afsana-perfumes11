@@ -6321,3 +6321,53 @@
   .afsana-scent-dna-node{animation:none!important}
 }
 
+/* ORBIT prompt — deep charcoal and high-contrast ivory / antique-gold type */
+.afsana-ref-finder:not(.afsana-ref-finder-result) .afsana-ref-finder-box{
+  border-color:rgba(207,173,121,.34);
+  color:#f8f1e5;
+  background:linear-gradient(145deg,#1b1712 0%,#100e0b 58%,#090807 100%);
+  box-shadow:0 32px 90px rgba(0,0,0,.42),inset 0 1px rgba(238,215,180,.08);
+}
+.afsana-ref-finder:not(.afsana-ref-finder-result) .afsana-ref-finder-progress{
+  background:rgba(238,215,180,.15);
+}
+.afsana-ref-finder:not(.afsana-ref-finder-result) .afsana-ref-finder-progress span{
+  background:linear-gradient(90deg,#9d7445,#d9b77e,#f0d9ad);
+  box-shadow:0 0 16px rgba(217,183,126,.24);
+}
+.afsana-ref-finder:not(.afsana-ref-finder-result) .afsana-ref-finder-step{
+  color:#e7c58e!important;
+  font-weight:850;
+  letter-spacing:.22em;
+}
+.afsana-ref-finder:not(.afsana-ref-finder-result) .afsana-ref-finder-box h3{
+  color:#fff8ec!important;
+  text-shadow:0 1px 0 rgba(0,0,0,.25);
+}
+.afsana-ref-finder:not(.afsana-ref-finder-result) .afsana-ref-finder-sub{
+  color:#e5d7c1!important;
+}
+.afsana-ref-finder:not(.afsana-ref-finder-result) .afsana-orbit-hint{
+  color:#efd9b3!important;
+  font-weight:700;
+}
+.afsana-ref-finder:not(.afsana-ref-finder-result) .afsana-ref-finder-footer button{
+  border-color:rgba(218,185,132,.58);
+  color:#f4e5cc;
+  background:rgba(211,174,116,.09);
+}
+.afsana-ref-finder:not(.afsana-ref-finder-result) .afsana-ref-finder-footer button:hover:not(:disabled){
+  border-color:#e3c18c;
+  color:#fff8ec;
+  background:rgba(211,174,116,.2);
+}
+.afsana-ref-finder:not(.afsana-ref-finder-result) .afsana-orbit-pick-count{
+  color:#e9d8bc;
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.15em;
+}
+.afsana-ref-finder:not(.afsana-ref-finder-result) .afsana-ref-finder-footer button:focus-visible{
+  outline:2px solid #e7c58e;
+  outline-offset:3px;
+}
