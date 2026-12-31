@@ -11,6 +11,8 @@ const routes = [
     handler: () => M.summary() },
   { method: 'GET', path: '/admin/contacts', permission: ['campaigns', 'view'], query: S.emailContactsQuery,
     handler: ({ query }) => M.listContacts(query) },
+  { method: 'GET', path: '/admin/staff-contacts', permission: ['campaigns', 'view'],
+    handler: () => M.listStaffEmails() },
   { method: 'GET', path: '/admin/contacts/export', permission: ['campaigns', 'view'],
     handler: () => M.exportContacts() },
   { method: 'GET', path: '/admin/campaigns', permission: ['campaigns', 'view'],

@@ -1,6 +1,6 @@
 'use strict';
 
-const { CustomerEmail, Campaign, CampaignRecipient, Order, Customer, User, Setting } = require('../database/models');
+const { CustomerEmail, Campaign, CampaignRecipient, Order, Customer, User, Staff, Setting } = require('../database/models');
 const { paging, pageMeta, escapeRegex } = require('../middleware/pagination');
 const { E } = require('../middleware/errors');
 const { sendOpenMail } = require('./otpMailer');
@@ -126,6 +126,28 @@ async function subscribe({ email, name }) {
     { upsert: true },
   );
   return { subscribed: true };
+}
+
+async function listStaffEmails() {
+  const rows = await Staff.find({ storeId: 'main', isDeleted: false })
+    .populate('userId', 'email')
+    .select('name status department jobTitle userId createdAt')
+    .sort({ name: 1 })
+    .limit(1000)
+    .lean();
+  return {
+    staffEmails: rows
+      .filter((row) => row.userId && row.userId.email)
+      .map((row) => ({
+        id: String(row._id),
+        name: row.name || '',
+        email: String(row.userId.email).trim().toLowerCase(),
+        department: row.department || '',
+        jobTitle: row.jobTitle || '',
+        status: row.status || 'Active',
+        createdAt: row.createdAt || null,
+      })),
+  };
 }
 
 async function summary() {
@@ -362,6 +384,6 @@ async function getCampaign(id) {
 }
 
 module.exports = {
-  subscribe, summary, listContacts, exportContacts, listCampaigns,
+  subscribe, summary, listContacts, listStaffEmails, exportContacts, listCampaigns,
   createCampaign, startCampaign, processNext, getCampaign, syncHistoricalEmails,
 };

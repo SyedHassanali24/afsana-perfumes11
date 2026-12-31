@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const {
   User, Staff, Role, Product, ProductVariant, AgentStock, AgentStockRequest, AgentStockMovement,
-  AgentSale, AgentStockTransfer, Franchise, FranchiseStock, FranchiseSupply, TeamRoom, TeamMessage,
+  AgentSale, Customer, CustomerEmail, AgentStockTransfer, Franchise, FranchiseStock, FranchiseSupply, TeamRoom, TeamMessage,
   nextNumber,
 } = require('../database/models');
 const { E } = require('../middleware/errors');
@@ -286,9 +286,48 @@ async function createSale(ctx, body, requestKey) {
     const amountReceived = body.amountReceived === undefined ? revenue : asNumber(body.amountReceived);
     if (amountReceived > revenue) throw E.badRequest('Amount received cannot exceed sale total.');
     const paymentStatus = amountReceived >= revenue ? 'Paid' : amountReceived > 0 ? 'Partially Paid' : 'Pending';
+    const customerPhone = normalizePhone(body.customer.phone);
+    const customerEmail = String(body.customer.email || '').trim().toLowerCase();
+    const customerName = String(body.customer.name || '').trim();
+    let customerRecord = await Customer.findOne({
+      phone: customerPhone, storeId: 'main', isDeleted: false,
+    }).session(session);
+    if (!customerRecord && customerEmail) {
+      customerRecord = await Customer.findOne({
+        email: customerEmail, storeId: 'main', isDeleted: false,
+      }).session(session);
+    }
+    if (customerRecord) {
+      const customerPatch = { name: customerName };
+      if (!customerRecord.phone) customerPatch.phone = customerPhone;
+      if (customerEmail) customerPatch.email = customerEmail;
+      await Customer.updateOne({ _id: customerRecord._id }, { $set: customerPatch }, { session });
+      customerRecord = await Customer.findById(customerRecord._id).session(session);
+    } else {
+      const [createdCustomer] = await Customer.create([{
+        name: customerName, phone: customerPhone,
+        ...(customerEmail ? { email: customerEmail } : {}),
+        storeId: 'main',
+      }], { session });
+      customerRecord = createdCustomer;
+    }
+    if (customerEmail) {
+      const seenAt = new Date();
+      await CustomerEmail.updateOne(
+        { email: customerEmail, storeId: 'main' },
+        {
+          $set: { name: customerName, customerId: customerRecord._id, lastSeenAt: seenAt },
+          $setOnInsert: {
+            email: customerEmail, source: 'staff-sale',
+            consentStatus: 'not_consented', firstSeenAt: seenAt,
+          },
+        },
+        { upsert: true, session },
+      );
+    }
     const [sale] = await AgentSale.create([{
       saleNumber, staffId,
-      customer: { name: body.customer.name, ...(body.customer.phone ? { phone: normalizePhone(body.customer.phone) } : {}), email: body.customer.email },
+      customer: { name: customerName, phone: customerPhone, ...(customerEmail ? { email: customerEmail } : {}) },
       lines, saleType: body.saleType || 'product', dealName: body.saleType === 'deal' ? body.dealName : '',
       revenue, cost, profit, margin: pct(profit, revenue), staffProfit, staffMargin, staffProfitConfigured, paymentStatus, amountReceived,
       note: body.note || '', soldAt, createdBy: ctx.user._id,

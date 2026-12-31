@@ -36,7 +36,7 @@ const stockReviewBody = z.object({
 const saleBody = z.object({
   customer: z.object({
     name: z.string().trim().min(2).max(100),
-    phone: phone.optional(),
+    phone,
     email: z.preprocess((v) => v === '' ? undefined : v, z.string().trim().email().max(254).optional()),
   }),
   saleType: z.enum(['product', 'deal']).default('product'),

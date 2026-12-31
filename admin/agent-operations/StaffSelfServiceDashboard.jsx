@@ -38,7 +38,7 @@ export default function StaffSelfServiceDashboard() {
   const [counts, setCounts] = useState({});
   const [other, setOther] = useState({ name: "", quantity: "1", note: "" });
   const [sale, setSale] = useState({
-    customerName: "", phone: "", saleType: "product", dealName: "",
+    customerName: "", phone: "", email: "", saleType: "product", dealName: "",
     lines: [{ itemKey: "", quantity: "1", unitPrice: "" }], amountReceived: "",
   });
 
@@ -105,11 +105,11 @@ export default function StaffSelfServiceDashboard() {
         itemKey: line.itemKey, quantity: Number(line.quantity), unitPrice: Number(line.unitPrice),
       }));
       const result = await employeeOpsApi.createSale({
-        customer: { name: sale.customerName.trim(), ...(sale.phone.trim() ? { phone: sale.phone.trim() } : {}) },
+        customer: { name: sale.customerName.trim(), phone: sale.phone.trim(), ...(sale.email.trim() ? { email: sale.email.trim().toLowerCase() } : {}) },
         saleType: sale.saleType, ...(sale.saleType === "deal" ? { dealName: sale.dealName.trim() } : {}),
         lines, ...(sale.amountReceived !== "" ? { amountReceived: Number(sale.amountReceived) } : {}),
       });
-      setSale({ customerName: "", phone: "", saleType: "product", dealName: "", lines: [{ itemKey: "", quantity: "1", unitPrice: "" }], amountReceived: "" });
+      setSale({ customerName: "", phone: "", email: "", saleType: "product", dealName: "", lines: [{ itemKey: "", quantity: "1", unitPrice: "" }], amountReceived: "" });
       flash("Offline sale saved. Inventory and overview have been updated.");
       setTab("overview");
       await refresh();
@@ -204,7 +204,8 @@ export default function StaffSelfServiceDashboard() {
       <form className="space-y-4" onSubmit={submitSale}>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-medium text-slate-600">Customer name<input className={field + " mt-1.5"} required minLength={2} maxLength={100} value={sale.customerName} onChange={(e) => setSale((v) => ({ ...v, customerName: e.target.value }))} placeholder="Customer name"/></label>
-          <label className="text-xs font-medium text-slate-600">Phone (optional)<input className={field + " mt-1.5"} value={sale.phone} onChange={(e) => setSale((v) => ({ ...v, phone: e.target.value }))} placeholder="03xx-xxxxxxx"/></label>
+          <label className="text-xs font-medium text-slate-600">Customer phone<input className={field + " mt-1.5"} required type="tel" inputMode="tel" autoComplete="tel" minLength={10} maxLength={15} value={sale.phone} onChange={(e) => setSale((v) => ({ ...v, phone: e.target.value }))} placeholder="03xx-xxxxxxx"/></label>
+          <label className="text-xs font-medium text-slate-600">Customer email (optional)<input className={field + " mt-1.5"} type="email" autoComplete="email" maxLength={254} value={sale.email} onChange={(e) => setSale((v) => ({ ...v, email: e.target.value }))} placeholder="customer@example.com"/></label>
           <label className="text-xs font-medium text-slate-600">Sale type<select className={field + " mt-1.5"} value={sale.saleType} onChange={(e) => setSale((v) => ({ ...v, saleType: e.target.value }))}><option value="product">Normal product sale</option><option value="deal">Deal / bundle sale</option></select></label>
           {sale.saleType === "deal" && <label className="text-xs font-medium text-slate-600">Deal name<input className={field + " mt-1.5"} required value={sale.dealName} onChange={(e) => setSale((v) => ({ ...v, dealName: e.target.value }))} placeholder="Select or write deal name"/></label>}
         </div>

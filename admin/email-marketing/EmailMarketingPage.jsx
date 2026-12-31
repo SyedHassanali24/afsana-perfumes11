@@ -17,6 +17,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default function EmailMarketingPage() {
   const [search, setSearch] = useState('');
+  const [emailAudience, setEmailAudience] = useState('customers');
   const [consentStatus, setConsentStatus] = useState('');
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState(initialDraft);
@@ -29,17 +30,19 @@ export default function EmailMarketingPage() {
 
   const summaryQuery = useApi(() => emailMarketingApi.summary(), []);
   const contactsQuery = useApi(() => emailMarketingApi.contacts({ q, consentStatus, page, limit: PAGE_SIZE }), [q, consentStatus, page]);
+  const staffQuery = useApi(() => emailMarketingApi.staffContacts(), []);
   const campaignsQuery = useApi(() => emailMarketingApi.campaigns(), []);
 
   const summary = summaryQuery.data || {};
   const contacts = contactsQuery.data?.contacts || [];
+  const staffEmails = staffQuery.data?.staffEmails || [];
   const pagination = contactsQuery.data?.pagination;
   const campaigns = campaignsQuery.data?.campaigns || [];
   const optedInCount = Number(summary.subscribed || 0);
   const activeCampaign = campaigns.find((c) => c.status === 'Active');
 
   const setDraftField = (key) => (event) => setDraft((old) => ({ ...old, [key]: event.target.value }));
-  const refreshAll = () => { summaryQuery.reload(); contactsQuery.reload(); campaignsQuery.reload(); };
+  const refreshAll = () => { summaryQuery.reload(); contactsQuery.reload(); staffQuery.reload(); campaignsQuery.reload(); };
   const flash = (type, text) => setNotice({ type, text });
 
   const downloadBackup = async () => {
@@ -107,7 +110,7 @@ export default function EmailMarketingPage() {
   const columns = useMemo(() => [
     { key: 'email', header: 'Email', render: (r) => <span className="font-medium">{r.email}</span> },
     { key: 'name', header: 'Customer', render: (r) => r.name || '—' },
-    { key: 'source', header: 'Source', render: (r) => r.source === 'order-history' ? 'Past order' : r.source === 'newsletter' ? 'Newsletter' : 'Checkout' },
+    { key: 'source', header: 'Source', render: (r) => r.source === 'staff-sale' ? 'Staff sale' : r.source === 'order-history' ? 'Past order' : r.source === 'newsletter' ? 'Newsletter' : r.source === 'customer-account' ? 'Customer account' : 'Checkout' },
     { key: 'orderCount', header: 'Orders', align: 'right', render: (r) => Number(r.orderCount || 0) },
     { key: 'consentStatus', header: 'Marketing permission', render: (r) => {
       const map = { subscribed: ['Subscribed', 'success'], not_consented: ['No consent', 'warning'], unsubscribed: ['Unsubscribed', 'danger'] };
@@ -121,8 +124,8 @@ export default function EmailMarketingPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl text-[#182308]">Customer Email Marketing</h1>
-          <p className="mt-1 text-sm text-[#5f654f]">Customer email archive, permission tracking and AFSANA offer campaigns.</p>
+          <h1 className="font-display text-2xl text-[#182308]">Email Center</h1>
+          <p className="mt-1 text-sm text-[#5f654f]">Staff and customer email records are kept in two separate lists.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" icon={RefreshCw} onClick={refreshAll}>Refresh</Button>
@@ -132,6 +135,13 @@ export default function EmailMarketingPage() {
 
       {notice && <p role="status" className={`rounded-xl border px-4 py-3 text-sm ${notice.type === 'error' ? 'border-rose-200 bg-rose-50 text-rose-700' : notice.type === 'warning' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}>{notice.text}</p>}
 
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Email lists">
+        <button type="button" role="tab" aria-selected={emailAudience === 'customers'} onClick={() => setEmailAudience('customers')}
+          className={`rounded-xl border px-4 py-2 text-sm font-semibold ${emailAudience === 'customers' ? 'border-[#263e0e] bg-[#263e0e] text-white' : 'border-[#263e0e]/15 bg-white text-[#263e0e]'}`}>Customers Emails</button>
+        <button type="button" role="tab" aria-selected={emailAudience === 'staff'} onClick={() => setEmailAudience('staff')}
+          className={`rounded-xl border px-4 py-2 text-sm font-semibold ${emailAudience === 'staff' ? 'border-[#263e0e] bg-[#263e0e] text-white' : 'border-[#263e0e]/15 bg-white text-[#263e0e]'}`}>Staff Emails</button>
+      </div>
+      {emailAudience === 'customers' && <>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <Metric icon={Users} label="Archived emails" value={summary.total ?? '—'} detail="Historical orders + new signups" />
         <Metric icon={UserCheck} label="Can receive offers" value={summary.subscribed ?? '—'} detail="Explicit email permission" />
@@ -201,6 +211,24 @@ export default function EmailMarketingPage() {
           </div>
         </div>
       </Card>
+      </>}
+      {emailAudience === 'staff' && (
+        <Card padded={false}>
+          <div className="border-b border-[#263e0e]/10 p-4 sm:p-5">
+            <h2 className="text-base font-semibold text-[#182308]">Staff Emails</h2>
+            <p className="mt-1 text-xs text-[#5f654f]">Account emails for staff members only. These addresses are never added to Customer Emails or customer offer campaigns.</p>
+          </div>
+          <div className="p-4 sm:p-5">
+            {staffQuery.error ? <div className="py-8 text-center text-sm text-rose-700">{staffQuery.error.message} <button className="ml-2 underline" onClick={staffQuery.reload}>Retry</button></div>
+              : <DataTable loading={staffQuery.loading} rows={staffEmails.map((r) => ({ ...r, id: r.id }))} columns={[
+                { key: 'name', header: 'Staff member', render: (r) => <span className="font-medium">{r.name || '—'}</span> },
+                { key: 'email', header: 'Staff email', render: (r) => <span className="font-medium">{r.email}</span> },
+                { key: 'department', header: 'Department', render: (r) => r.department || r.jobTitle || '—' },
+                { key: 'status', header: 'Status', render: (r) => <StatusPill status={r.status} /> },
+              ]} emptyMessage="No staff email addresses found." />}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

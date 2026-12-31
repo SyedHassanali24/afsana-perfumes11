@@ -202,6 +202,7 @@ export const emailMarketingApi = {
   subscribe: (body) => api('/email-marketing/subscribe', { method: 'POST', body }),
   summary: () => api('/email-marketing/admin/summary'),
   contacts: (query) => api('/email-marketing/admin/contacts', { query }),
+  staffContacts: () => api('/email-marketing/admin/staff-contacts'),
   exportContacts: () => api('/email-marketing/admin/contacts/export'),
   campaigns: () => api('/email-marketing/admin/campaigns'),
   createCampaign: (body) => api('/email-marketing/admin/campaigns', { method: 'POST', body }),

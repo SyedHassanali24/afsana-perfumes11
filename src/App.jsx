@@ -27,6 +27,7 @@ const BackupPage = lazy(() => import('../admin/backup/BackupPage'));
 const StoragePage = lazy(() => import('../admin/storage/StoragePage'));
 const SettingsPage = lazy(() => import('../admin/settings/SettingsPage'));
 const StaffPage = lazy(() => import('../admin/staff/StaffPage'));
+const StaffManagementPage = lazy(() => import('../admin/agent-operations/StaffManagementPage'));
 const AgentOperationsPage = lazy(() => import('../admin/agent-operations/AgentOperationsPage'));
 const AgentProfitSettingsPage = lazy(() => import('../admin/agent-operations/AgentProfitSettingsPage'));
 const AgentStockRequestsPage = lazy(() => import('../admin/agent-operations/AgentStockRequestsPage'));
@@ -352,6 +353,7 @@ export default function App() {
           <Route path="/admin/settings" element={page('settings.view', <SettingsPage />)} />
           <Route path="/admin/backup" element={page('backup.export', <BackupPage />)} />
           <Route path="/admin/storage" element={page('backup.export', <StoragePage />)} />
+          <Route path="/admin/staff-management" element={page(undefined, <StaffManagementPage />)} />
           <Route path="/admin/staff" element={page(undefined, <StaffPage />)} />
           <Route path="/admin/agent-operations" element={page(undefined, <AgentOperationsPage />)} />
           <Route path="/admin/team-room" element={page("teamRoom.view", <AgentOperationsPage forceAdminView />)} />
