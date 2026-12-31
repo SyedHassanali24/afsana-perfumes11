@@ -88,7 +88,7 @@ export default function CustomerDrawer({ customerId, onClose, onChanged }) {
             )}
           </div>
 
-          <div className="space-y-2">
+          {data.staffSalesVisible && <div className="space-y-2">
             <p className="text-sm text-[#182308]">Staff sales</p>
             {!(data.staffSales || []).length ? <p className="text-sm text-[#182308]-muted">No offline staff sales yet.</p> : (
               <ul className="space-y-2">{data.staffSales.map((sale) => (
@@ -97,7 +97,7 @@ export default function CustomerDrawer({ customerId, onClose, onChanged }) {
                   <StatusPill status={sale.status} />
                 </li>))}</ul>
             )}
-          </div>
+          </div>}
         </div>
       )}
     </Drawer>

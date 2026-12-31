@@ -8,6 +8,7 @@ import { Field, Input, Select, Textarea } from '../components/FormFields';
 import useApi from '../../src/hooks/useApi';
 import useDebounce from '../../src/hooks/useDebounce';
 import { emailMarketingApi } from '../../src/services';
+import { useAuth } from '../../src/auth/AuthContext';
 
 const PAGE_SIZE = 15;
 const initialDraft = { name: '', subject: '', message: '', ctaText: '', ctaUrl: '' };
@@ -16,6 +17,8 @@ const csvCell = (value) => '"' + String(value ?? '').replace(/"/g, '""') + '"';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export default function EmailMarketingPage() {
+  const { can } = useAuth();
+  const canViewStaffEmails = can('staff.view');
   const [search, setSearch] = useState('');
   const [emailAudience, setEmailAudience] = useState('customers');
   const [consentStatus, setConsentStatus] = useState('');
@@ -30,7 +33,7 @@ export default function EmailMarketingPage() {
 
   const summaryQuery = useApi(() => emailMarketingApi.summary(), []);
   const contactsQuery = useApi(() => emailMarketingApi.contacts({ q, consentStatus, page, limit: PAGE_SIZE }), [q, consentStatus, page]);
-  const staffQuery = useApi(() => emailMarketingApi.staffContacts(), []);
+  const staffQuery = useApi(() => canViewStaffEmails ? emailMarketingApi.staffContacts() : Promise.resolve({ staffEmails: [] }), [canViewStaffEmails]);
   const campaignsQuery = useApi(() => emailMarketingApi.campaigns(), []);
 
   const summary = summaryQuery.data || {};
@@ -138,8 +141,8 @@ export default function EmailMarketingPage() {
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Email lists">
         <button type="button" role="tab" aria-selected={emailAudience === 'customers'} onClick={() => setEmailAudience('customers')}
           className={`rounded-xl border px-4 py-2 text-sm font-semibold ${emailAudience === 'customers' ? 'border-[#263e0e] bg-[#263e0e] text-white' : 'border-[#263e0e]/15 bg-white text-[#263e0e]'}`}>Customers Emails</button>
-        <button type="button" role="tab" aria-selected={emailAudience === 'staff'} onClick={() => setEmailAudience('staff')}
-          className={`rounded-xl border px-4 py-2 text-sm font-semibold ${emailAudience === 'staff' ? 'border-[#263e0e] bg-[#263e0e] text-white' : 'border-[#263e0e]/15 bg-white text-[#263e0e]'}`}>Staff Emails</button>
+        {canViewStaffEmails && <button type="button" role="tab" aria-selected={emailAudience === 'staff'} onClick={() => setEmailAudience('staff')}
+          className={`rounded-xl border px-4 py-2 text-sm font-semibold ${emailAudience === 'staff' ? 'border-[#263e0e] bg-[#263e0e] text-white' : 'border-[#263e0e]/15 bg-white text-[#263e0e]'}`}>Staff Emails</button>}
       </div>
       {emailAudience === 'customers' && <>
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -212,7 +215,7 @@ export default function EmailMarketingPage() {
         </div>
       </Card>
       </>}
-      {emailAudience === 'staff' && (
+      {canViewStaffEmails && emailAudience === 'staff' && (
         <Card padded={false}>
           <div className="border-b border-[#263e0e]/10 p-4 sm:p-5">
             <h2 className="text-base font-semibold text-[#182308]">Staff Emails</h2>
