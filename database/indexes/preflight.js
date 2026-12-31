@@ -60,6 +60,7 @@ const CHECKS = [
   ['agentCommissionRules.active.store/staff', models.AgentCommissionRule, { storeId: 1, staffId: 1 }, { isActive: true }],
   ['agentCommissionEntries.store/sale', models.AgentCommissionEntry, { storeId: 1, saleId: 1 }, {}],
   ['agentCommissionSettlements.settlementNumber', models.AgentCommissionSettlement, { settlementNumber: 1 }, {}],
+  ['agentProductProfitRules.store/ruleKey', models.AgentProductProfitRule, { storeId: 1, ruleKey: 1 }, {}],
   ['agentStocks.store/staff/itemKey', models.AgentStock, { storeId: 1, staffId: 1, itemKey: 1 }, {}],
   ['agentSales.saleNumber', models.AgentSale, { saleNumber: 1 }, {}],
   ['idempotencyRecords.store/actor/scope/key', models.IdempotencyRecord, { storeId: 1, actorId: 1, scope: 1, key: 1 }, {}],

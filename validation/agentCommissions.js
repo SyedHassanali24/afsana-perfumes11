@@ -25,6 +25,21 @@ const rulePatch = z.object({
   isActive: z.boolean().optional(),
 }).refine((value) => Object.keys(value).length > 0, 'Change at least one rule field.');
 
+
+const productProfitRulesBody = z.object({
+  defaultBottleProfit: z.number().min(0).max(10000000),
+  defaultTesterBoxProfit: z.number().min(0).max(10000000),
+  overrides: z.array(z.object({
+    itemKey: z.string().trim().min(1).max(100),
+    kind: z.enum(['product', 'testerbox', 'other', 'bag', 'box', 'accessory']),
+    label: z.string().trim().min(1).max(160),
+    unitProfit: z.number().min(0).max(10000000),
+  })).max(500).default([]),
+}).superRefine((value, ctx) => {
+  const keys = value.overrides.map((row) => row.itemKey);
+  if (new Set(keys).size !== keys.length) ctx.addIssue({ code: 'custom', path: ['overrides'], message: 'Each item can have only one profit override.' });
+});
+
 const listQuery = z.object({
   staffId: objectId.optional(),
   period: period.optional(),
@@ -46,4 +61,4 @@ const settlementBody = z.object({
   }
 });
 
-module.exports = { ruleBody, rulePatch, listQuery, settlementBody };
+module.exports = { ruleBody, rulePatch, listQuery, settlementBody, productProfitRulesBody };

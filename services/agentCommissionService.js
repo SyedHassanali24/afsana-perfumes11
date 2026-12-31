@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 const {
-  AgentCommissionRule, AgentCommissionEntry, AgentCommissionSettlement, Staff, nextNumber,
+  AgentCommissionRule, AgentCommissionEntry, AgentCommissionSettlement, AgentProductProfitRule, Staff, nextNumber,
 } = require('../database/models');
 const { E } = require('../middleware/errors');
 const { paging, pageMeta } = require('../middleware/pagination');
@@ -109,6 +109,74 @@ async function updateRule(ctx, ruleId, body) {
   });
 }
 
+
+async function resolveProductProfit(stock, session) {
+  const exactQuery = AgentProductProfitRule.findOne({
+    storeId: 'main', ruleKey: 'item:' + id(stock.itemKey), isActive: true,
+  });
+  if (session) exactQuery.session(session);
+  const exact = await exactQuery.lean();
+  if (exact) return Number(exact.unitProfit);
+
+  const defaultKey = stock.kind === 'testerbox' ? 'default:testerbox' :
+    stock.kind === 'product' ? 'default:bottle' : null;
+  if (!defaultKey) return null;
+  const defaultQuery = AgentProductProfitRule.findOne({ storeId: 'main', ruleKey: defaultKey, isActive: true });
+  if (session) defaultQuery.session(session);
+  const fallback = await defaultQuery.lean();
+  return fallback ? Number(fallback.unitProfit) : null;
+}
+
+async function listProductProfitRules(ctx) {
+  if (!canAll(ctx, 'view')) throw E.forbidden('Product profit settings are visible only to administrators with all-employee access.');
+  const rules = await AgentProductProfitRule.find({ storeId: 'main', isActive: true }).sort({ scope: 1, label: 1 }).limit(600).lean();
+  const bottle = rules.find((r) => r.ruleKey === 'default:bottle');
+  const tester = rules.find((r) => r.ruleKey === 'default:testerbox');
+  return {
+    defaultBottleProfit: bottle?.unitProfit ?? null,
+    defaultTesterBoxProfit: tester?.unitProfit ?? null,
+    overrides: rules.filter((r) => r.scope === 'item').map((r) => ({
+      itemKey: r.itemKey, kind: r.kind, label: r.label, unitProfit: r.unitProfit,
+    })),
+  };
+}
+
+async function saveProductProfitRules(ctx, body) {
+  if (!canAll(ctx, 'edit')) throw E.forbidden('Product profit settings require all-employee edit permission.');
+  return withTx(async (session) => {
+    const specs = [
+      { ruleKey: 'default:bottle', scope: 'bottle_default', kind: 'product', label: 'All perfume bottles', unitProfit: body.defaultBottleProfit, itemKey: '' },
+      { ruleKey: 'default:testerbox', scope: 'testerbox_default', kind: 'testerbox', label: 'All tester boxes', unitProfit: body.defaultTesterBoxProfit, itemKey: '' },
+      ...body.overrides.map((row) => ({
+        ruleKey: 'item:' + row.itemKey, scope: 'item', itemKey: row.itemKey,
+        kind: row.kind, label: row.label, unitProfit: row.unitProfit,
+      })),
+    ];
+    const activeKeys = specs.map((row) => row.ruleKey);
+    await AgentProductProfitRule.updateMany(
+      { storeId: 'main', isActive: true, ruleKey: { $nin: activeKeys } },
+      { $set: { isActive: false, updatedBy: ctx.user._id } },
+      { session },
+    );
+    for (const row of specs) {
+      await AgentProductProfitRule.updateOne(
+        { storeId: 'main', ruleKey: row.ruleKey },
+        { $set: { ...row, isActive: true, updatedBy: ctx.user._id }, $setOnInsert: { createdBy: ctx.user._id } },
+        { upsert: true, session },
+      );
+    }
+    await audit(ctx, {
+      action: 'agent_product_profit.rules_updated', module: 'agentCommissions',
+      newValue: {
+        defaultBottleProfit: body.defaultBottleProfit,
+        defaultTesterBoxProfit: body.defaultTesterBoxProfit,
+        overrides: body.overrides.map((row) => ({ itemKey: row.itemKey, label: row.label, unitProfit: row.unitProfit })),
+      },
+    }, session);
+    return { saved: true, count: specs.length };
+  });
+}
+
 function periodFilter(period) {
   return period ? { period } : {};
 }
@@ -191,4 +259,4 @@ async function settle(ctx, body, requestKey) {
   });
 }
 
-module.exports = { createForSaleCommission, listRules, createRule, updateRule, listLedger, listSettlements, settle };
+module.exports = { createForSaleCommission, listRules, createRule, updateRule, resolveProductProfit, listProductProfitRules, saveProductProfitRules, listLedger, listSettlements, settle };

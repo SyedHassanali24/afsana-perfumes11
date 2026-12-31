@@ -28,6 +28,9 @@ const StoragePage = lazy(() => import('../admin/storage/StoragePage'));
 const SettingsPage = lazy(() => import('../admin/settings/SettingsPage'));
 const StaffPage = lazy(() => import('../admin/staff/StaffPage'));
 const AgentOperationsPage = lazy(() => import('../admin/agent-operations/AgentOperationsPage'));
+const AgentProfitSettingsPage = lazy(() => import('../admin/agent-operations/AgentProfitSettingsPage'));
+const AgentStockRequestsPage = lazy(() => import('../admin/agent-operations/AgentStockRequestsPage'));
+const InfluencerRequestsPage = lazy(() => import('../admin/growth/InfluencerRequestsPage'));
 const MyAccountPage = lazy(() => import('../admin/account/MyAccountPage'));
 import RequireCustomer from './customer/RequireCustomer';
 const CustomerLoginPage = lazy(() => import('./customer/CustomerLoginPage'));
@@ -351,6 +354,10 @@ export default function App() {
           <Route path="/admin/storage" element={page('backup.export', <StoragePage />)} />
           <Route path="/admin/staff" element={page(undefined, <StaffPage />)} />
           <Route path="/admin/agent-operations" element={page(undefined, <AgentOperationsPage />)} />
+          <Route path="/admin/team-room" element={page("teamRoom.view", <AgentOperationsPage forceAdminView />)} />
+          <Route path="/admin/agent-profit-settings" element={page("agentCommissions.edit", <AgentProfitSettingsPage />)} />
+          <Route path="/admin/agent-stock-requests" element={page("agentInventory.approve", <AgentStockRequestsPage />)} />
+          <Route path="/admin/influencer-requests" element={page("referrals.view", <InfluencerRequestsPage />)} />
           <Route path="/admin/account" element={page(undefined, <MyAccountPage />)} />
           <Route path="/admin/*" element={<Navigate to="/admin" replace />} />
           </Route>

@@ -6,7 +6,7 @@ const model = (name, schema) => m(mongoose, name, schema);
 
 const stockLineSchema = new Schema({
   itemKey: { type: String, required: true, trim: true, maxlength: 100 },
-  kind: { type: String, enum: ['product', 'bag', 'box', 'accessory'], required: true },
+  kind: { type: String, enum: ['product', 'bag', 'box', 'accessory', 'testerbox', 'other'], required: true },
   variantId: { type: ObjectId, ref: 'ProductVariant' },
   productId: { type: ObjectId, ref: 'Product' },
   name: { type: String, required: true, trim: true, maxlength: 160 },
@@ -18,12 +18,14 @@ const stockLineSchema = new Schema({
   lineCost: { type: Number, min: 0, default: 0 },
   lineTotal: { type: Number, min: 0, default: 0 },
   lineProfit: { type: Number, default: 0 },
+  staffProfitUnit: { type: Number, min: 0, default: null },
+  staffProfit: { type: Number, min: 0, default: null },
 }, { _id: false });
 
 const agentStockSchema = new Schema({
   staffId: { type: ObjectId, ref: 'Staff', required: true, index: true },
   itemKey: { type: String, required: true, trim: true, maxlength: 100 },
-  kind: { type: String, enum: ['product', 'bag', 'box', 'accessory'], required: true },
+  kind: { type: String, enum: ['product', 'bag', 'box', 'accessory', 'testerbox', 'other'], required: true },
   variantId: { type: ObjectId, ref: 'ProductVariant' },
   productId: { type: ObjectId, ref: 'Product' },
   name: { type: String, required: true, trim: true, maxlength: 160 },
@@ -55,7 +57,7 @@ storeScoped(agentStockRequestSchema);
 const agentStockMovementSchema = new Schema({
   staffId: { type: ObjectId, ref: 'Staff', required: true, index: true },
   itemKey: { type: String, required: true, maxlength: 100 },
-  kind: { type: String, enum: ['product', 'bag', 'box', 'accessory'], required: true },
+  kind: { type: String, enum: ['product', 'bag', 'box', 'accessory', 'testerbox', 'other'], required: true },
   name: { type: String, required: true, maxlength: 160 },
   variantId: { type: ObjectId, ref: 'ProductVariant' },
   delta: { type: Number, required: true },
@@ -79,14 +81,19 @@ const agentSaleSchema = new Schema({
   staffId: { type: ObjectId, ref: 'Staff', required: true, index: true },
   customer: {
     name: { type: String, required: true, trim: true, maxlength: 100 },
-    phone: { type: String, required: true, trim: true, maxlength: 30 },
+    phone: { type: String, trim: true, maxlength: 30 },
     email: { type: String, trim: true, lowercase: true, maxlength: 254 },
   },
   lines: { type: [stockLineSchema], required: true, validate: (v) => Array.isArray(v) && v.length > 0 && v.length <= 30 },
+  saleType: { type: String, enum: ['product', 'deal'], default: 'product', index: true },
+  dealName: { type: String, trim: true, maxlength: 120, default: '' },
   revenue: { type: Number, min: 0, required: true },
   cost: { type: Number, min: 0, required: true },
   profit: { type: Number, required: true },
   margin: { type: Number, min: 0, max: 100, default: 0 },
+  staffProfit: { type: Number, min: 0, default: null },
+  staffMargin: { type: Number, min: 0, max: 100, default: null },
+  staffProfitConfigured: { type: Boolean, default: false },
   paymentStatus: { type: String, enum: ['Paid', 'Pending', 'Partially Paid'], default: 'Paid', index: true },
   amountReceived: { type: Number, min: 0, default: 0 },
   note: { type: String, trim: true, maxlength: 500, default: '' },
@@ -133,7 +140,7 @@ const franchiseStockSchema = new Schema({
   franchiseId: { type: ObjectId, ref: 'Franchise', required: true, index: true },
   agentStaffId: { type: ObjectId, ref: 'Staff', required: true, index: true },
   itemKey: { type: String, required: true, maxlength: 100 },
-  kind: { type: String, enum: ['product', 'bag', 'box', 'accessory'], required: true },
+  kind: { type: String, enum: ['product', 'bag', 'box', 'accessory', 'testerbox', 'other'], required: true },
   variantId: { type: ObjectId, ref: 'ProductVariant' },
   name: { type: String, required: true, maxlength: 160 },
   quantity: { type: Number, min: 0, default: 0 },

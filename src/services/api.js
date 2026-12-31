@@ -148,6 +148,7 @@ function needsIdempotencyKey(method, path) {
   if (method !== 'POST') return false;
   const clean = String(path || '').split('?')[0];
   return clean === '/agent-operations/sales' ||
+    clean === '/agent-operations/me/sales' ||
     clean === '/agent-operations/transfers' ||
     clean === '/agent-operations/franchise-supplies' ||
     /^\/agent-operations\/franchise-supplies\/[^/]+\/payments$/.test(clean) ||

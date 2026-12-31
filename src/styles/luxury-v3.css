@@ -6371,3 +6371,78 @@
   outline:2px solid #e7c58e;
   outline-offset:3px;
 }
+
+/* AFSANA staff self-service: black + deep navy dashboard theme. */
+.afsana-staff-self-service{
+  color:#eaf1ff;
+  color-scheme:dark;
+  padding:clamp(12px,2.2vw,24px);
+  border:1px solid #1a3153;
+  border-radius:24px;
+  background:
+    radial-gradient(ellipse at 92% 0%,rgba(31,79,145,.22),transparent 36%),
+    linear-gradient(145deg,#080d18 0%,#071120 48%,#0b1930 100%);
+  box-shadow:0 24px 64px rgba(0,0,0,.28),inset 0 1px 0 rgba(176,205,255,.05);
+}
+.afsana-staff-self-service .bg-white{background-color:#0d1a2e!important}
+.afsana-staff-self-service .bg-slate-50{background-color:#0a1425!important}
+.afsana-staff-self-service .bg-slate-100{background-color:#14243d!important}
+.afsana-staff-self-service .bg-slate-900{background-color:#173c70!important}
+.afsana-staff-self-service .border-slate-200{border-color:#294365!important}
+.afsana-staff-self-service .border-slate-100{border-color:#203652!important}
+.afsana-staff-self-service .text-slate-900{color:#f2f6ff!important}
+.afsana-staff-self-service .text-slate-800{color:#e0eaff!important}
+.afsana-staff-self-service .text-slate-700{color:#c9d8f0!important}
+.afsana-staff-self-service .text-slate-600{color:#b7c8e2!important}
+.afsana-staff-self-service .text-slate-500{color:#91a8c9!important}
+.afsana-staff-self-service .text-amber-700,
+.afsana-staff-self-service .text-amber-800{color:#9fc7ff!important}
+.afsana-staff-self-service .text-amber-900{color:#d7e8ff!important}
+.afsana-staff-self-service .bg-amber-50{background-color:#102846!important}
+.afsana-staff-self-service .border-amber-200{border-color:#315987!important}
+.afsana-staff-self-service .bg-amber-700{background-color:#1d4ed8!important}
+.afsana-staff-self-service .bg-amber-700:hover{background-color:#2563eb!important}
+.afsana-staff-self-service .bg-emerald-50{background-color:#0c2b29!important}
+.afsana-staff-self-service .text-emerald-800,
+.afsana-staff-self-service .text-emerald-700{color:#9ce8d2!important}
+.afsana-staff-self-service .border-emerald-200{border-color:#1d6257!important}
+.afsana-staff-self-service .bg-rose-50{background-color:#351a29!important}
+.afsana-staff-self-service .text-rose-700{color:#ffc0d1!important}
+.afsana-staff-self-service .border-rose-200{border-color:#71314c!important}
+.afsana-staff-self-service .bg-amber-50.text-amber-800{color:#a9ceff!important}
+.afsana-staff-self-service .shadow-sm{box-shadow:0 10px 28px rgba(0,0,0,.22),inset 0 1px 0 rgba(190,213,255,.035)!important}
+.afsana-staff-self-service .divide-y > :not([hidden]) ~ :not([hidden]){border-color:#203652!important}
+.afsana-staff-self-service .border-b,
+.afsana-staff-self-service .border-t{border-color:#203652!important}
+.afsana-staff-self-service input,
+.afsana-staff-self-service select,
+.afsana-staff-self-service textarea{
+  color:#edf4ff!important;
+  background-color:#081426!important;
+  border-color:#2a4568!important;
+}
+.afsana-staff-self-service input::placeholder,
+.afsana-staff-self-service textarea::placeholder{color:#7890b1!important}
+.afsana-staff-self-service select option{color:#edf4ff;background:#0b1729}
+.afsana-staff-self-service input:focus,
+.afsana-staff-self-service select:focus,
+.afsana-staff-self-service textarea:focus{
+  border-color:#68a6ff!important;
+  outline:none;
+  box-shadow:0 0 0 3px rgba(59,130,246,.2)!important;
+}
+.afsana-staff-self-service button{transition:background-color .18s ease,border-color .18s ease,color .18s ease,transform .18s ease}
+.afsana-staff-self-service button:hover:not(:disabled){border-color:#4778b1}
+.afsana-staff-self-service .bg-slate-900.text-white:hover:not(:disabled){background-color:#24569a!important}
+.afsana-staff-self-service nav[aria-label="Staff dashboard sections"]{background:#081426!important;border-color:#294365!important}
+.afsana-staff-self-service nav[aria-label="Staff dashboard sections"] button[aria-current="page"]{background:#173b6b!important;color:#f4f8ff!important}
+.afsana-staff-self-service a{color:#9fc7ff}
+@media(max-width:640px){
+  .afsana-staff-self-service{padding:12px;border-radius:18px}
+  .afsana-staff-self-service .text-2xl{font-size:1.3rem;line-height:1.5rem}
+}
+
+.afsana-staff-self-service nav[aria-label="Staff dashboard sections"] button.bg-white{
+  background:#173b6b!important;
+  color:#f4f8ff!important;
+}

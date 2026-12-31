@@ -19,6 +19,22 @@ agentCommissionRuleSchema.index({ storeId: 1, staffId: 1, isActive: 1, updatedAt
 storeScoped(agentCommissionRuleSchema);
 agentCommissionRuleSchema.index({ storeId: 1, staffId: 1 }, { unique: true, partialFilterExpression: { isActive: true } });
 
+
+const agentProductProfitRuleSchema = new Schema({
+  ruleKey: { type: String, required: true, trim: true, maxlength: 140 },
+  scope: { type: String, enum: ['bottle_default', 'testerbox_default', 'item'], required: true },
+  itemKey: { type: String, trim: true, maxlength: 100, default: '' },
+  kind: { type: String, enum: ['product', 'testerbox', 'other', 'bag', 'box', 'accessory'], required: true },
+  label: { type: String, required: true, trim: true, maxlength: 160 },
+  unitProfit: { type: Number, required: true, min: 0, max: 10000000 },
+  isActive: { type: Boolean, default: true, index: true },
+  createdBy: { type: ObjectId, ref: 'User', required: true },
+  updatedBy: { type: ObjectId, ref: 'User' },
+}, { timestamps: true });
+agentProductProfitRuleSchema.index({ storeId: 1, ruleKey: 1 }, { unique: true });
+agentProductProfitRuleSchema.index({ storeId: 1, isActive: 1, scope: 1 });
+storeScoped(agentProductProfitRuleSchema);
+
 const agentCommissionEntrySchema = new Schema({
   saleId: { type: ObjectId, ref: 'AgentSale', required: true },
   saleNumber: { type: String, required: true, trim: true, maxlength: 40 },
@@ -58,6 +74,7 @@ storeScoped(agentCommissionSettlementSchema);
 
 module.exports = {
   AgentCommissionRule: model('AgentCommissionRule', agentCommissionRuleSchema),
+  AgentProductProfitRule: model('AgentProductProfitRule', agentProductProfitRuleSchema),
   AgentCommissionEntry: model('AgentCommissionEntry', agentCommissionEntrySchema),
   AgentCommissionSettlement: model('AgentCommissionSettlement', agentCommissionSettlementSchema),
 };
