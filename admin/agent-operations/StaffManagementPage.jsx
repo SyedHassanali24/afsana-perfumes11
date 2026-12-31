@@ -11,14 +11,14 @@ export default function StaffManagementPage() {
   const [active, setActive] = useState("people");
   const isManagement = user?.role?.isUnrestricted === true
     || ["owner", "admin", "manager"].includes(String(user?.role?.key || "").toLowerCase())
-    || ["staff.view", "roles.view", "auditLogs.view", "agentSales.edit", "agentCommissions.edit", "agentInventory.approve", "referrals.view", "franchises.view", "employeePayroll.view"].some((permission) => can(permission));
+    || ["staff.edit", "roles.edit", "agentInventory.approve", "agentInventory.manageStock", "agentSales.edit", "agentCommissions.edit", "franchises.view"].some((permission) => can(permission));
 
   // Ordinary staff accounts use the same simple self-service workspace from this single menu entry.
   if (!isManagement) return <AgentOperationsPage />;
 
   const tabs = [
-    { id: "people", label: "Staff & Roles", visible: can("staff.view") || can("roles.view") || can("auditLogs.view"), content: <StaffPage /> },
-    { id: "operations", label: "Employee Operations", visible: can("dashboard.view") || can("agentInventory.view") || can("agentSales.view") || can("stockTransfers.view") || can("franchises.view") || can("employeePayroll.view") || can("employeeAttendance.view"), content: <AgentOperationsPage forceAdminView /> },
+    { id: "people", label: "Staff & Roles", visible: can("staff.view") || can("staff.edit") || can("roles.view") || can("roles.edit") || can("auditLogs.view"), content: <StaffPage /> },
+    { id: "operations", label: "Employee Operations", visible: can("dashboard.view") || can("agentInventory.view") || can("agentInventory.approve") || can("agentInventory.manageStock") || can("agentSales.view") || can("stockTransfers.view") || can("franchises.view") || can("employeePayroll.view") || can("employeeAttendance.view"), content: <AgentOperationsPage forceAdminView /> },
     { id: "profit", label: "Profit Settings", visible: can("agentCommissions.edit"), content: <AgentProfitSettingsPage /> },
     { id: "stock", label: "Stock Requests", visible: can("agentInventory.approve"), content: <AgentStockRequestsPage /> },
     { id: "influencers", label: "Influencer Requests", visible: can("referrals.view"), content: <InfluencerRequestsPage /> },
