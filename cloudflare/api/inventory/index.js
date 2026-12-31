@@ -3,7 +3,7 @@ const { paging, pageMeta, escapeRegex } = require('../../../middleware/paginatio
 const { redact } = require('../../../middleware/redact');
 const { Inventory, InventoryTransaction, Product } = require('../../../database/models');
 const S = require('../../../validation/schemas');
-const { adjustStock } = require('../../../services/inventoryService');
+const { adjustStock, setLowStockThreshold } = require('../../../services/inventoryService');
 const { E } = require('../../../middleware/errors');
 const { audit } = require('../../../services/audit');
 const { scopeFilter } = require('../../../middleware/permissions');
@@ -37,7 +37,7 @@ const routes = [
         Inventory.countDocuments(filter),
       ]);
       const items = rows.map((i) => ({ id: i._id, variantId: i.variantId && i.variantId._id, productId: i.productId && i.productId._id, productName: i.productId && i.productId.name, sku: i.variantId && i.variantId.sku, label: i.variantId && i.variantId.label,
-        current: i.current, reserved: i.reserved, available: i.current - i.reserved, damaged: i.damaged, incoming: i.incoming, lowStockThreshold: i.lowStockThreshold, status: stockStatus(i) }));
+        current: i.current, reserved: i.reserved, available: i.current - i.reserved, damaged: i.damaged, incoming: i.incoming, lowStockThreshold: i.lowStockThreshold, status: stockStatus(i), updatedAt: i.updatedAt }));
       return { items: redact(items, ctx.perms.deniedFields), pagination: pageMeta(total, page, limit) };
     } },
   { method: 'GET', path: '/history', permission: ['inventory', 'view'], query: S.historyQuery,
@@ -63,7 +63,12 @@ const routes = [
     } },
 ];
 routes.push({ method: 'PATCH', path: '/:variantId/threshold', invalidateTags: ['products'], permission: ['inventory', 'edit'], body: S.thresholdBody,
-  async handler({ params, body, ctx, scopes }) {
+  async handler({ params, body, ctx, scopes, req }) {
+    // Only the dedicated Admin PWA sends expectedUpdatedAt and an Idempotency-Key.
+    // The existing /admin dashboard retains its original update path unchanged.
+    if (body.expectedUpdatedAt) {
+      return setLowStockThreshold(ctx, { variantId: params.variantId, ...body }, scopes, req.headers['idempotency-key']);
+    }
     const inv = await Inventory.findOneAndUpdate({ variantId: params.variantId, ...scopeFilter(scopes, ctx.user._id, SCOPE_MAP) }, { $set: { lowStockThreshold: body.lowStockThreshold } }, { new: false });
     if (!inv) throw E.notFound('No inventory record for this size.');
     await audit(ctx, { action: 'inventory.threshold_changed', module: 'inventory', recordId: params.variantId, oldValue: { lowStockThreshold: inv.lowStockThreshold }, newValue: { lowStockThreshold: body.lowStockThreshold } });

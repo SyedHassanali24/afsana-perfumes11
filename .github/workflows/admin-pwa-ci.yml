@@ -1,0 +1,67 @@
+name: AFSANA Admin PWA Isolation Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "admin-app/**"
+      - "src/admin-app/**"
+      - "src/offline/**"
+      - "admin/catalog/**"
+      - "src/services/api.js"
+      - "src/services/index.js"
+      - "src/offline/adminOfflineSync.js"
+      - "admin/inventory/**"
+      - "cloudflare/api/inventory/**"
+      - "services/inventoryService.js"
+      - "validation/schemas.js"
+      - "src/auth/AuthContext.jsx"
+      - "src/hooks/useApi.js"
+      - "public/admin-app/**"
+      - "public/_headers"
+      - "vite.config.js"
+      - "tests/adminPwaIsolation.test.js"
+      - "tests/offlineInventoryThresholdService.test.js"
+      - "docs/ADMIN_PWA_ROLLOUT.md"
+      - ".github/workflows/admin-pwa-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: afsana-admin-pwa-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout feature branch
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --include=dev --ignore-scripts
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build storefront and isolated admin PWA
+        run: npm run build
+
+      - name: Verify isolated PWA build output
+        run: |
+          test -s dist/admin-app/index.html
+          test -s dist/admin-app/manifest.webmanifest
+          test -s dist/admin-app/sw.js
+          test -s dist/admin-app-build-manifest.json
+          echo "PASS: storefront and separate AFSANA Admin PWA build outputs exist."
