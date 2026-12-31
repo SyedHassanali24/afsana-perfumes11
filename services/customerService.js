@@ -35,15 +35,19 @@ async function findScoped(id, scopes, uid) {
 }
 
 // GET one: profile + last 20 orders. The order rows carry no phone or address.
-async function get(id, scopes, uid, denied, canViewStaffSales = false) {
+async function get(id, scopes, uid, denied, staffSalesAccess = null) {
   const c = await findScoped(id, scopes, uid);
   const orderScope = scopeFilter(scopes, uid, ORDER_SCOPE_MAP);
   const [orders, staffSales] = await Promise.all([
     Order.find({ $and: [{ customerId: c._id }, orderScope] })
       .select('orderNumber status total paymentStatus createdAt')
       .sort({ createdAt: -1 }).limit(20).lean(),
-    canViewStaffSales
-      ? AgentSale.find({ customerId: c._id, storeId: 'main' })
+    staffSalesAccess !== null
+      ? AgentSale.find({
+        customerId: c._id,
+        storeId: 'main',
+        ...(staffSalesAccess === true ? {} : { staffId: staffSalesAccess }),
+      })
         .select('saleNumber revenue paymentStatus soldAt saleType dealName')
         .sort({ soldAt: -1 }).limit(20).lean()
       : Promise.resolve([]),
@@ -51,7 +55,7 @@ async function get(id, scopes, uid, denied, canViewStaffSales = false) {
   const { customer, hidden } = R.shapeCustomer(c, denied);
   return {
     customer, orders,
-    staffSalesVisible: !!canViewStaffSales,
+    staffSalesVisible: staffSalesAccess !== null,
     staffSales: staffSales.map((sale) => ({
       id: String(sale._id), saleNumber: sale.saleNumber,
       total: Number(sale.revenue || 0), status: sale.paymentStatus || 'Paid',
