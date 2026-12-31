@@ -58,7 +58,11 @@ async function request(path, { method = 'GET', body } = {}) {
 }
 
 function expectStatus(result, expected, label) {
-  assert.equal(result.status, expected, `${label}: expected HTTP ${expected}, received ${result.status}; code=${result.data?.error?.code || 'unknown'}`);
+  const error = result.data?.error || {};
+  const details = Array.isArray(error.details) ? error.details : error.details ? [error.details] : [];
+  const detailText = details.map((item) => typeof item === 'string' ? item : JSON.stringify(item)).join('; ');
+  assert.equal(result.status, expected,
+    `${label}: expected HTTP ${expected}, received ${result.status}; code=${error.code || 'unknown'}; message=${error.message || 'none'}${detailText ? `; details=${detailText}` : ''}`);
 }
 
 async function cleanup() {
