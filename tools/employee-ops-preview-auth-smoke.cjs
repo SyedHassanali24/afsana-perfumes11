@@ -37,6 +37,10 @@ let permissionTestUserId;
 let permissionTestStaffId;
 let ownerUserId;
 let ownerStaffId;
+let testStockRequestId;
+let testSaleId;
+let testInfluencerRequestId;
+let testInfluencerPartnerId;
 let cookie;
 let managerCookie;
 let ownerCookie;
@@ -61,6 +65,24 @@ async function cleanup() {
   const uiStaffUser = await models.User.findOne({ username: uiStaffUsername }).select('_id');
   if (uiStaffUser) {
     const uiStaff = await models.Staff.findOne({ userId: uiStaffUser._id }).select('_id');
+    if (uiStaff) {
+      // Remove only records created for this disposable test identity. Raw collection
+      // cleanup is intentional here because append-only movement middleware is tested
+      // separately and this database is explicitly isolated Preview staging.
+      await Promise.all([
+        models.AgentSale.collection.deleteMany({ staffId: uiStaff._id }),
+        models.AgentStockRequest.collection.deleteMany({ staffId: uiStaff._id }),
+        models.AgentStock.collection.deleteMany({ staffId: uiStaff._id }),
+        models.AgentStockMovement.collection.deleteMany({ staffId: uiStaff._id }),
+        models.AffiliatePartnerRequest.collection.deleteMany({ staffId: uiStaff._id }),
+      ]);
+    }
+    if (testInfluencerPartnerId) {
+      await models.AffiliatePartner.collection.updateOne(
+        { _id: testInfluencerPartnerId },
+        { $set: { isDeleted: true, isActive: false } },
+      );
+    }
     await models.Session.deleteMany({ userId: uiStaffUser._id });
     if (uiStaff) {
       await models.EmployeeAttendance.deleteMany({ staffId: uiStaff._id });
@@ -328,6 +350,131 @@ try {
     expectStatus(staffOverview, 200, 'Ordinary Staff own dashboard overview');
     const staffCatalog = await request('/api/agent-operations/me/catalog');
     expectStatus(staffCatalog, 200, 'Ordinary Staff own catalogue');
+    // End-to-end acceptance of the three self-service workflows. All records use
+    // a disposable Staff identity and the isolated Preview database only.
+    const staffSessionCookie = cookie;
+    const testStaffId = staffMe.data.user.staffId;
+    const testItemName = `AFSANA Preview Other Item ${suffix}`;
+    const stockRequestResult = await request('/api/agent-operations/me/stock-requests', {
+      method: 'POST',
+      body: {
+        lines: [{ kind: 'other', name: testItemName, quantity: 2 }],
+        requestNote: 'Automated isolated Preview acceptance test.',
+      },
+    });
+    expectStatus(stockRequestResult, 201, 'Staff Other stock request');
+    testStockRequestId = stockRequestResult.data.request?.id;
+    const requestedLine = stockRequestResult.data.request?.lines?.[0];
+    assert.ok(testStockRequestId && requestedLine?.itemKey, 'Other stock request must return its request ID and generated item key');
+    assert.equal(requestedLine.kind, 'other', 'Requested extra item must retain the Other item kind');
+
+    cookie = ownerCookie;
+    const adminStockQueue = await request('/api/agent-operations/stock-requests?status=Pending&limit=100');
+    expectStatus(adminStockQueue, 200, 'Owner pending stock request queue');
+    assert.ok((adminStockQueue.data.requests || []).some((row) => String(row.id) === String(testStockRequestId)), 'Owner must see the submitted Other request');
+
+    cookie = managerCookie;
+    const managerStockApproval = await request(`/api/agent-operations/stock-requests/${testStockRequestId}/review`, {
+      method: 'PATCH',
+      body: { decision: 'approve', costs: [{ itemKey: requestedLine.itemKey, unitCost: 125 }], confirmPassword: password },
+    });
+    expectStatus(managerStockApproval, 403, 'Manager stock-approval denial');
+
+    cookie = ownerCookie;
+    const stockApproval = await request(`/api/agent-operations/stock-requests/${testStockRequestId}/review`, {
+      method: 'PATCH',
+      body: {
+        decision: 'approve',
+        note: 'Preview acceptance test approval.',
+        costs: [{ itemKey: requestedLine.itemKey, unitCost: 125 }],
+        confirmPassword: ownerPassword,
+      },
+    });
+    expectStatus(stockApproval, 200, 'Owner approval of Other stock request');
+    const issuedStock = await models.AgentStock.findOne({ staffId: testStaffId, itemKey: requestedLine.itemKey }).lean();
+    assert.ok(issuedStock, 'Approved Other item must be created in the requesting staff inventory');
+    assert.equal(issuedStock.quantity, 2, 'Admin approval must issue the requested quantity');
+    assert.equal(issuedStock.unitCost, 125, 'Admin approval must save the approved unit cost');
+    console.log('PASS: Staff Other stock request, Manager approval denial, and Owner cost/stock approval.');
+
+    cookie = staffSessionCookie;
+    const offlineSale = await request('/api/agent-operations/me/sales', {
+      method: 'POST',
+      body: {
+        customer: { name: 'Preview Test Customer' },
+        saleType: 'deal',
+        dealName: 'Preview Acceptance Bundle',
+        lines: [{ itemKey: requestedLine.itemKey, quantity: 1, unitPrice: 500 }],
+        amountReceived: 250,
+      },
+    });
+    expectStatus(offlineSale, 201, 'Staff offline Deal sale');
+    testSaleId = offlineSale.data.sale?.id;
+    assert.ok(testSaleId && offlineSale.data.sale?.saleNumber, 'Offline sale must return a sale ID and number');
+    assert.equal(offlineSale.data.sale.saleType, 'deal', 'Offline sale must retain Deal type');
+    assert.equal(offlineSale.data.sale.dealName, 'Preview Acceptance Bundle', 'Offline sale must retain the Deal name');
+    assert.equal(offlineSale.data.sale.revenue, 500, 'Offline sale revenue must equal quantity multiplied by unit price');
+    assert.equal(offlineSale.data.sale.paymentStatus, 'Partially Paid', 'Partial payment must be represented accurately');
+    const remainingStock = await models.AgentStock.findOne({ staffId: testStaffId, itemKey: requestedLine.itemKey }).lean();
+    assert.equal(remainingStock?.quantity, 1, 'Offline sale must consume one unit from that staff member inventory');
+    const refreshedOverview = await request('/api/agent-operations/me/overview');
+    expectStatus(refreshedOverview, 200, 'Staff overview after offline sale');
+    assert.equal(refreshedOverview.data.overview?.sales, 1, 'Staff monthly overview must include the new offline sale');
+    assert.equal(refreshedOverview.data.overview?.revenue, 500, 'Staff monthly overview must include sale revenue');
+    assert.ok((refreshedOverview.data.stock || []).some((row) => row.itemKey === requestedLine.itemKey && row.quantity === 1), 'Staff own overview must show the consumed remaining stock');
+    console.log('PASS: Offline Deal sale records partial payment, consumes inventory, and updates the staff monthly overview.');
+
+    const influencerCode = `PVT_${suffix}`.toUpperCase();
+    const influencerRequest = await request('/api/growth/requests', {
+      method: 'POST',
+      body: {
+        influencerName: `Preview Influencer ${suffix}`,
+        code: influencerCode,
+        platform: 'instagram',
+        handle: `@preview${suffix}`,
+        profileUrl: `https://www.instagram.com/preview${suffix}/`,
+        discountType: 'percentage',
+        discountValue: 10,
+        commissionType: 'percentage',
+        commissionValue: 10,
+        note: 'Automated isolated Preview acceptance test.',
+      },
+    });
+    expectStatus(influencerRequest, 201, 'Staff influencer-code request');
+    testInfluencerRequestId = influencerRequest.data.request?.id;
+    assert.ok(testInfluencerRequestId, 'Influencer request must return an ID');
+    assert.equal(influencerRequest.data.request.status, 'Pending', 'Influencer request must start Pending');
+    assert.equal(influencerRequest.data.request.code, influencerCode, 'Requested code must be normalized and retained');
+    const unapprovedPartner = await models.AffiliatePartner.findOne({ code: influencerCode, isDeleted: false }).lean();
+    assert.equal(unapprovedPartner, null, 'Influencer code must not exist as an active partner before Admin approval');
+    const mineRequests = await request('/api/growth/requests/mine');
+    expectStatus(mineRequests, 200, 'Staff own influencer requests');
+    assert.ok((mineRequests.data.requests || []).some((row) => String(row.id) === String(testInfluencerRequestId)), 'Staff must be able to see their own influencer request');
+
+    cookie = managerCookie;
+    const managerInfluencerApproval = await request(`/api/growth/admin/requests/${testInfluencerRequestId}/review`, {
+      method: 'PATCH',
+      body: { decision: 'approve', confirmPassword: password },
+    });
+    expectStatus(managerInfluencerApproval, 403, 'Manager influencer-approval denial');
+
+    cookie = ownerCookie;
+    const adminInfluencerQueue = await request('/api/growth/admin/requests');
+    expectStatus(adminInfluencerQueue, 200, 'Owner influencer request queue');
+    assert.ok((adminInfluencerQueue.data.requests || []).some((row) => String(row.id) === String(testInfluencerRequestId) && row.status === 'Pending'), 'Owner must see the pending influencer request');
+    const influencerApproval = await request(`/api/growth/admin/requests/${testInfluencerRequestId}/review`, {
+      method: 'PATCH',
+      body: { decision: 'approve', note: 'Approved in isolated Preview acceptance test.', confirmPassword: ownerPassword },
+    });
+    expectStatus(influencerApproval, 200, 'Owner influencer-code approval');
+    testInfluencerPartnerId = influencerApproval.data.partner?.id || influencerApproval.data.request?.partnerId;
+    const approvedRequest = await models.AffiliatePartnerRequest.findById(testInfluencerRequestId).lean();
+    const activePartner = await models.AffiliatePartner.findById(testInfluencerPartnerId).lean();
+    assert.equal(approvedRequest?.status, 'Approved', 'Owner approval must update the request status');
+    assert.ok(activePartner && activePartner.isActive === true && activePartner.code === influencerCode, 'Only Admin approval may create and activate the requested influencer code');
+    console.log('PASS: Influencer code stays inactive while Pending, Manager cannot approve, and Owner approval activates it.');
+    cookie = staffSessionCookie;
+
 
     const staffContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await staffContext.addCookies([{
