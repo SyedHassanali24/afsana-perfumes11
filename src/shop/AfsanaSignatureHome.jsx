@@ -166,9 +166,10 @@ const ORBIT_ROOT = [
 // Editorial ingredient photography used throughout the five-orbit selection flow.
 // These four images represent the same visual subjects from the approved GUI concept.
 const ORBIT_IMAGES = {
-  floral: 'https://images.unsplash.com/photo-1789933292101-b72f552fde64?auto=format&fit=crop&fm=jpg&q=80&w=1400',
-  woods: 'https://images.unsplash.com/photo-1648478734719-46d7006653a9?auto=format&fit=crop&fm=jpg&q=80&w=1400',
-  fresh: 'https://images.unsplash.com/photo-1789223102078-e755ab3c0778?auto=format&fit=crop&fm=jpg&q=80&w=1400',
+  // Reuse the supplied Pinterest visuals across ORBIT 02–05 as well as ORBIT 01.
+  floral: 'https://i.pinimg.com/736x/fa/56/41/fa5641429fa91c670f02755d068989f7.jpg',
+  woods: 'https://i.pinimg.com/736x/73/75/57/737557fbf2dd9eef89d0d320375dd5aa.jpg',
+  fresh: 'https://i.pinimg.com/736x/da/bd/e8/dabde84058b870c24d8e2f1c55b0ab67.jpg',
   warm: 'https://images.unsplash.com/photo-1686043626878-9e391a70632d?auto=format&fit=crop&fm=jpg&q=80&w=1400'
 };
 
