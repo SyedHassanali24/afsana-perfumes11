@@ -6959,3 +6959,23 @@
   background:#173b6b!important;
   color:#f4f8ff!important;
 }
+
+
+/* ORBIT image cards — larger ingredient photography on every screen size. */
+#finderSection .afsana-orbit-image-wrap{
+  height:clamp(230px,24vw,320px)!important;
+}
+#finderSection .afsana-orbit-option-face{
+  min-height:clamp(300px,31vw,390px)!important;
+}
+#finderSection .afsana-orbit-image{
+  object-position:center 48%!important;
+}
+#finderSection .afsana-orbit-card-description{
+  padding:16px 18px 19px!important;
+  font-size:14px!important;
+}
+@media(max-width:640px){
+  #finderSection .afsana-orbit-image-wrap{height:clamp(210px,62vw,290px)!important}
+  #finderSection .afsana-orbit-option-face{min-height:290px!important}
+}
