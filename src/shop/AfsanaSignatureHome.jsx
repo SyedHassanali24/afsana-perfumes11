@@ -497,7 +497,7 @@ function Finder({ section = {} }){
                         <span className="afsana-orbit-image-wrap" aria-hidden="true">
                           <img
                             className="afsana-orbit-image"
-                            src={ORBIT_STEP_IMAGES[step]?.[index] || ORBIT_IMAGES[option.branch] || ORBIT_IMAGES.fresh}
+                            src={ORBIT_STEP_IMAGES[step]?.[{floral:0,woods:1,fresh:2,warm:3}[option.branch]] || ORBIT_IMAGES[option.branch] || ORBIT_IMAGES.fresh}
                             referrerPolicy="no-referrer"
                             onError={(event)=>{
                               const fallback=ORBIT_IMAGES[option.branch]||ORBIT_IMAGES.fresh;
