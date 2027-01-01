@@ -172,6 +172,16 @@ const ORBIT_IMAGES = {
   warm: 'https://images.unsplash.com/photo-1686043626878-9e391a70632d?auto=format&fit=crop&fm=jpg&q=80&w=1400'
 };
 
+/* ORBIT 01 / 05 — shuffled user-supplied image references for the four root choices.
+   The fourth choice keeps its matching editorial image as a fallback because the supplied
+   Pinterest pin pages do not expose a direct image URL. */
+const ORBIT_ROOT_IMAGES = {
+  floral: 'https://i.pinimg.com/736x/fa/56/41/fa5641429fa91c670f02755d068989f7.jpg',
+  woods: 'https://i.pinimg.com/736x/73/75/57/737557fbf2dd9eef89d0d320375dd5aa.jpg',
+  fresh: 'https://i.pinimg.com/736x/da/bd/e8/dabde84058b870c24d8e2f1c55b0ab67.jpg',
+  warm: ORBIT_IMAGES.warm
+};
+
 const ORBIT_DECKS = {
   floral: [
     [
@@ -455,7 +465,12 @@ function Finder({ section = {} }){
                         <span className="afsana-orbit-image-wrap" aria-hidden="true">
                           <img
                             className="afsana-orbit-image"
-                            src={ORBIT_IMAGES[option.branch] || ORBIT_IMAGES.fresh}
+                            src={(step===0 ? ORBIT_ROOT_IMAGES[option.branch] : '') || ORBIT_IMAGES[option.branch] || ORBIT_IMAGES.fresh}
+                            referrerPolicy="no-referrer"
+                            onError={(event)=>{
+                              const fallback=ORBIT_IMAGES[option.branch]||ORBIT_IMAGES.fresh;
+                              if(event.currentTarget.src!==fallback)event.currentTarget.src=fallback;
+                            }}
                             alt=""
                             width="1200"
                             height="1500"

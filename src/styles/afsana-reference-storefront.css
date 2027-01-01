@@ -1355,3 +1355,18 @@
   color:#111111!important;
   -webkit-text-fill-color:#111111!important;
 }
+
+
+/* ORBIT 01 / 05 — green and black copy only; all other orbit steps stay untouched. */
+#finderSection .afsana-ref-finder-state[data-orbit-step="1"] .afsana-ref-finder-step,
+#finderSection .afsana-ref-finder-state[data-orbit-step="1"] .afsana-ref-finder-sub,
+#finderSection .afsana-ref-finder-state[data-orbit-step="1"] .afsana-orbit-hint,
+#finderSection .afsana-ref-finder-state[data-orbit-step="1"] .afsana-orbit-pick-count{
+  color:#315b3d!important;
+  -webkit-text-fill-color:#315b3d!important;
+}
+#finderSection .afsana-ref-finder-state[data-orbit-step="1"] h3,
+#finderSection .afsana-ref-finder-state[data-orbit-step="1"] .afsana-orbit-card-description{
+  color:#171a16!important;
+  -webkit-text-fill-color:#171a16!important;
+}
