@@ -166,21 +166,52 @@ const ORBIT_ROOT = [
 // Editorial ingredient photography used throughout the five-orbit selection flow.
 // These four images represent the same visual subjects from the approved GUI concept.
 const ORBIT_IMAGES = {
-  // Reuse the supplied Pinterest visuals across ORBIT 02–05 as well as ORBIT 01.
-  floral: 'https://i.pinimg.com/736x/fa/56/41/fa5641429fa91c670f02755d068989f7.jpg',
-  woods: 'https://i.pinimg.com/736x/73/75/57/737557fbf2dd9eef89d0d320375dd5aa.jpg',
-  fresh: 'https://i.pinimg.com/736x/da/bd/e8/dabde84058b870c24d8e2f1c55b0ab67.jpg',
-  warm: 'https://images.unsplash.com/photo-1686043626878-9e391a70632d?auto=format&fit=crop&fm=jpg&q=80&w=1400'
+  floral: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=1400&q=88',
+  woods: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1400&q=88',
+  fresh: 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=1400&q=88',
+  warm: 'https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1400&q=88'
 };
 
-/* ORBIT 01 / 05 — shuffled user-supplied image references for the four root choices.
-   The fourth choice keeps its matching editorial image as a fallback because the supplied
-   Pinterest pin pages do not expose a direct image URL. */
+// Every orbit has its own four ingredient-led photographs. No image is reused
+// between ORBIT 01–05; the order follows the four choices shown in that orbit.
+const ORBIT_STEP_IMAGES = [
+  [
+    'https://i.pinimg.com/736x/fa/56/41/fa5641429fa91c670f02755d068989f7.jpg',
+    'https://i.pinimg.com/736x/73/75/57/737557fbf2dd9eef89d0d320375dd5aa.jpg',
+    'https://i.pinimg.com/736x/da/bd/e8/dabde84058b870c24d8e2f1c55b0ab67.jpg',
+    'https://images.unsplash.com/photo-1608571423902-eed4a5ad8108?auto=format&fit=crop&w=1400&q=88'
+  ],
+  [
+    'https://images.unsplash.com/photo-1490750967868-88aa4486c946?auto=format&fit=crop&w=1400&q=88',
+    'https://images.unsplash.com/photo-1501004318641-b39e6451bec6?auto=format&fit=crop&w=1400&q=88',
+    'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1400&q=88',
+    'https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?auto=format&fit=crop&w=1400&q=88'
+  ],
+  [
+    'https://images.unsplash.com/photo-1523438885200-e635ba2c371e?auto=format&fit=crop&w=1400&q=88',
+    'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1400&q=88',
+    'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1400&q=88',
+    'https://images.unsplash.com/photo-1497250681960-ef046c08a56e?auto=format&fit=crop&w=1400&q=88'
+  ],
+  [
+    'https://images.unsplash.com/photo-1494972308805-463bc619d34e?auto=format&fit=crop&w=1400&q=88',
+    'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1400&q=88',
+    'https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=1400&q=88',
+    'https://images.unsplash.com/photo-1615634260167-c8cdede054de?auto=format&fit=crop&w=1400&q=88'
+  ],
+  [
+    'https://images.unsplash.com/photo-1527061011665-3652c757a4d4?auto=format&fit=crop&w=1400&q=88',
+    'https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=1400&q=88',
+    'https://images.unsplash.com/photo-1500534623283-312aade485b7?auto=format&fit=crop&w=1400&q=88',
+    'https://images.unsplash.com/photo-1608528577891-eb055944f2e3?auto=format&fit=crop&w=1400&q=88'
+  ]
+];
+
 const ORBIT_ROOT_IMAGES = {
-  floral: 'https://i.pinimg.com/736x/fa/56/41/fa5641429fa91c670f02755d068989f7.jpg',
-  woods: 'https://i.pinimg.com/736x/73/75/57/737557fbf2dd9eef89d0d320375dd5aa.jpg',
-  fresh: 'https://i.pinimg.com/736x/da/bd/e8/dabde84058b870c24d8e2f1c55b0ab67.jpg',
-  warm: ORBIT_IMAGES.warm
+  floral: ORBIT_STEP_IMAGES[0][0],
+  woods: ORBIT_STEP_IMAGES[0][1],
+  fresh: ORBIT_STEP_IMAGES[0][2],
+  warm: ORBIT_STEP_IMAGES[0][3]
 };
 
 const ORBIT_DECKS = {
@@ -466,7 +497,7 @@ function Finder({ section = {} }){
                         <span className="afsana-orbit-image-wrap" aria-hidden="true">
                           <img
                             className="afsana-orbit-image"
-                            src={(step===0 ? ORBIT_ROOT_IMAGES[option.branch] : '') || ORBIT_IMAGES[option.branch] || ORBIT_IMAGES.fresh}
+                            src={ORBIT_STEP_IMAGES[step]?.[index] || ORBIT_IMAGES[option.branch] || ORBIT_IMAGES.fresh}
                             referrerPolicy="no-referrer"
                             onError={(event)=>{
                               const fallback=ORBIT_IMAGES[option.branch]||ORBIT_IMAGES.fresh;
